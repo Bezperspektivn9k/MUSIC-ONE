@@ -1718,7 +1718,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ),
           const SizedBox(height: 14),
           Wrap(spacing: 8, children: [
-            ChoiceChip(label: const Text('Треки'), selected: _catalogMode == 0, onSelected: (_) => setState(() => _catalogMode = 0)),
+            ChoiceChip(label: const Text('Треки'), selected: _catalogMode == 0, onSelected: (_) { setState(() => _catalogMode = 0); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); else setState(() { _catalogLoading = false; _searching = false; }); }),
             ChoiceChip(label: const Text('Исполнители'), selected: _catalogMode == 1, onSelected: (_) { setState(() => _catalogMode = 1); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
             ChoiceChip(label: const Text('Альбомы'), selected: _catalogMode == 2, onSelected: (_) { setState(() => _catalogMode = 2); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
           ]),
