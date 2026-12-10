@@ -2669,8 +2669,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             child: Row(
               mainAxisAlignment: _sidebarCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
-                Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
                 if (!_sidebarCollapsed) ...[
+                  Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
                   const SizedBox(width: 9),
                   const Expanded(child: Text('MUSIC ONE', style: TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
@@ -2691,7 +2691,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       setState(() => _sidebarCollapsed = false);
                       _saveAppearance();
                     },
-                    icon: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                    icon: Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
                   ),
               ],
             ),
