@@ -2044,6 +2044,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               },
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
             const SizedBox(width: 9),
+            IconButton(
+              tooltip: 'Перемешать плейлист',
+              onPressed: activeTracks == null || activeTracks.isEmpty
+                  ? null
+                  : () => _playCollection(activeTracks, shuffle: true),
+              icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
+            ),
             IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
             IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
             IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
