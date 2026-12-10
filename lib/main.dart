@@ -758,7 +758,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       var suffix = 2;
       while (_playlists.keys.any((name) => name.toLowerCase() == finalName.toLowerCase())) {
         final ending = ' ($suffix)';
-        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length))}$ending';
+        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length).toInt())}$ending';
         suffix++;
       }
       setState(() {
