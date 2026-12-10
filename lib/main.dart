@@ -270,6 +270,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   int _catalogMode = 0;
+  int _searchRequestId = 0;
+  int _catalogRequestId = 0;
   bool _catalogLoading = false;
   String? _catalogError;
   int _playCount = 0;
@@ -805,6 +807,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await _savePlaylists();
   }
 
+  Future<void> _duplicatePlaylist(String sourceName) async {
+    final source = _playlists[sourceName];
+    if (source == null) return;
+    var suffix = 2;
+    var newName = '$sourceName (копия)';
+    if (newName.length > 40) newName = sourceName.substring(0, sourceName.length.clamp(1, 30)) + ' (копия)';
+    while (_playlists.keys.any((name) => name.toLowerCase() == newName.toLowerCase())) {
+      final ending = ' ($suffix)';
+      final baseLimit = 40 - ending.length;
+      final base = newName.length > baseLimit ? newName.substring(0, baseLimit) : newName;
+      newName = '$base$ending';
+      suffix++;
+    }
+    setState(() {
+      _playlists[newName] = List<MusicTrack>.from(source);
+      _activePlaylistName = newName;
+    });
+    await _savePlaylists();
+    if (mounted) _showMessage('Создана копия «$newName».');
+  }
+
   Future<void> _renamePlaylist(String oldName) async {
     final controller = TextEditingController(text: oldName);
     final newName = await showDialog<String>(
@@ -934,6 +957,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _runCatalogSearch(String query) async {
+    final requestId = ++_catalogRequestId;
     final clean = query.trim();
     if (clean.isEmpty) {
       setState(() {
@@ -954,24 +978,25 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     try {
       if (_catalogMode == 1) {
         final rows = await _service.searchArtists(clean);
-        if (!mounted) return;
+        if (!mounted || requestId != _catalogRequestId) return;
         setState(() { _artistResults = rows; _catalogLoading = false; });
       } else {
         final rows = await _service.searchAlbums(clean);
-        if (!mounted) return;
+        if (!mounted || requestId != _catalogRequestId) return;
         setState(() { _albumResults = rows; _catalogLoading = false; });
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _catalogRequestId) return;
       setState(() { _catalogLoading = false; _catalogError = error.toString(); });
     }
   }
 
   Future<void> _openCatalogTracks(Future<List<MusicTrack>> Function() load, String label) async {
+    final requestId = ++_catalogRequestId;
     setState(() { _catalogLoading = true; _catalogError = null; });
     try {
       final rows = await load();
-      if (!mounted) return;
+      if (!mounted || requestId != _catalogRequestId) return;
       setState(() {
         _searchResults = rows;
         _searchError = null;
@@ -983,13 +1008,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       });
       if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _catalogRequestId) return;
       setState(() { _catalogLoading = false; _catalogError = error.toString(); });
       _showMessage('Не удалось загрузить треки: $error');
     }
   }
 
   Future<void> _search(String query) async {
+    final requestId = ++_searchRequestId;
     if (query.trim().isEmpty) {
       setState(() {
         _searchResults = [];
@@ -1003,13 +1029,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     try {
       final tracks = await _service.search(query.trim());
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searchResults = tracks;
         _searching = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _searchRequestId) return;
       setState(() {
         _searching = false;
         _searchError = error.toString();
@@ -1723,11 +1749,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               tooltip: 'Действия с плейлистом',
               onSelected: (action) {
                 if (action == 'export') _exportPlaylist(entry.key);
+                if (action == 'duplicate') _duplicatePlaylist(entry.key);
                 if (action == 'rename') _renamePlaylist(entry.key);
                 if (action == 'delete') _deletePlaylist(entry.key);
               },
               itemBuilder: (context) => const [
                 PopupMenuItem(value: 'export', child: Text('Экспортировать')),
+                PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
                 PopupMenuItem(value: 'rename', child: Text('Переименовать')),
                 PopupMenuItem(value: 'delete', child: Text('Удалить')),
               ],
