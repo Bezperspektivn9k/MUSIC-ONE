@@ -279,6 +279,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   double _sidebarWidth = 205;
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
+  Timer? _sleepTimer;
+  DateTime? _sleepTimerEnd;
   Timer? _sessionSaveTimer;
   Duration _pendingResumePosition = Duration.zero;
   bool _sessionRestored = false;
@@ -359,6 +361,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sleepTimer?.cancel();
     _sessionSaveTimer?.cancel();
     _stateSubscription?.cancel();
     _positionSubscription?.cancel();
@@ -599,6 +602,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       };
       await prefs.setString('music_one_playback_session', jsonEncode(payload));
     } catch (_) {}
+  }
+
+  void _setSleepTimer(int minutes) {
+    _sleepTimer?.cancel();
+    if (minutes <= 0) {
+      setState(() => _sleepTimerEnd = null);
+      _schedulePlaybackSessionSave();
+      return;
+    }
+    setState(() => _sleepTimerEnd = DateTime.now().add(Duration(minutes: minutes)));
+    _sleepTimer = Timer(Duration(minutes: minutes), () async {
+      await _player.pause();
+      if (mounted) setState(() => _sleepTimerEnd = null);
+      _schedulePlaybackSessionSave();
+    });
+  }
+
+  void _clearQueue() {
+    final current = _currentTrack;
+    setState(() {
+      _queue = current == null ? [] : [current];
+      _queueIndex = current == null ? -1 : 0;
+    });
+    _schedulePlaybackSessionSave();
   }
 
   void _setShuffle(bool value) {
@@ -1066,6 +1093,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onSelectQueueTrack: _playQueueTrack,
         onRemoveQueueTrack: _removeQueueTrack,
         onReorderQueue: _reorderQueue,
+        onClearQueue: _clearQueue,
+        onSleepTimerChanged: _setSleepTimer,
+        sleepTimerEnd: _sleepTimerEnd,
         accent: _accent,
         background: _background,
         shuffle: _shuffle,
@@ -2081,6 +2111,9 @@ class SongScreen extends StatefulWidget {
   final Future<void> Function(MusicTrack) onSelectQueueTrack;
   final ValueChanged<MusicTrack> onRemoveQueueTrack;
   final void Function(int, int) onReorderQueue;
+  final VoidCallback onClearQueue;
+  final ValueChanged<int> onSleepTimerChanged;
+  final DateTime? sleepTimerEnd;
   final Color accent;
   final Color background;
   final bool shuffle;
@@ -2106,6 +2139,9 @@ class SongScreen extends StatefulWidget {
     required this.onSelectQueueTrack,
     required this.onRemoveQueueTrack,
     required this.onReorderQueue,
+    required this.onClearQueue,
+    required this.onSleepTimerChanged,
+    required this.sleepTimerEnd,
     required this.accent,
     required this.background,
     required this.shuffle,
@@ -2210,12 +2246,57 @@ class _SongScreenState extends State<SongScreen> {
             _setting('Видеоклип', _showVideo, (v) => setSheetState(() => _showVideo = v)),
             _setting('Информация об исполнителе', _showArtist, (v) => setSheetState(() => _showArtist = v)),
             _setting('Очередь воспроизведения', _showQueue, (v) => setSheetState(() => _showQueue = v)),
+            const Divider(color: Colors.white12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.bedtime_outlined, color: Colors.white70),
+              title: const Text('Таймер сна', style: TextStyle(fontSize: 14)),
+              subtitle: Text(
+                widget.sleepTimerEnd == null
+                    ? 'Музыка будет остановлена по таймеру'
+                    : 'Остановит музыку в ${widget.sleepTimerEnd!.hour.toString().padLeft(2, '0')}:${widget.sleepTimerEnd!.minute.toString().padLeft(2, '0')}',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              onTap: _openSleepTimer,
+            ),
           ]),
         ),
       ),
     ).then((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  void _openSleepTimer() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF20231F),
+        title: const Text('Таймер сна'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final minutes in [15, 30, 45, 60, 90])
+              ListTile(
+                title: Text('$minutes минут'),
+                onTap: () {
+                  Navigator.pop(dialogContext);
+                  widget.onSleepTimerChanged(minutes);
+                },
+              ),
+            if (widget.sleepTimerEnd != null)
+              ListTile(
+                leading: const Icon(Icons.timer_off_outlined),
+                title: const Text('Отключить таймер'),
+                onTap: () {
+                  Navigator.pop(dialogContext);
+                  widget.onSleepTimerChanged(0);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _cover({double size = 340}) {
@@ -2582,6 +2663,13 @@ class _SongScreenState extends State<SongScreen> {
                                               child: Text('ДАЛЕЕ В ОЧЕРЕДИ', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
                                             ),
                                             Text('${widget.queue.length} треков', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                                            const SizedBox(width: 8),
+                                            IconButton(
+                                              tooltip: 'Очистить очередь',
+                                              visualDensity: VisualDensity.compact,
+                                              onPressed: widget.onClearQueue,
+                                              icon: const Icon(Icons.clear_all_rounded, color: Colors.white54, size: 20),
+                                            ),
                                           ],
                                         ),
                                         const SizedBox(height: 12),
