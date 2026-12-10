@@ -759,29 +759,63 @@ class _MusicHomePageState extends State<MusicHomePage> {
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
             ]),
             const SizedBox(height: 20),
-            const Text('НАСТРОЕНИЕ И ЖАНРЫ',
-              style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
-                fontWeight: FontWeight.w800, letterSpacing: 1.6)),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final genre in <({String label, String query, IconData icon})>[
-                (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded),
-                (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded),
-                (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded),
-                (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded),
-                (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded),
-                (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded),
-                (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded),
-                (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded),
-              ])
-                ActionChip(
-                  avatar: Icon(genre.icon, size: 16, color: _accent),
-                  label: Text(genre.label, style: const TextStyle(fontSize: 11)),
-                  backgroundColor: const Color(0xFF211F1B),
-                  side: BorderSide(color: Colors.white.withValues(alpha: .07)),
-                  onPressed: () => _openGenre(genre.query),
-                ),
+            Row(children: [
+              const Expanded(child: Text('СЛУШАЙ ПО НАСТРОЕНИЮ',
+                style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
+                  fontWeight: FontWeight.w800, letterSpacing: 1.6))),
+              Text('ВЫБЕРИ СВОЁ', style: TextStyle(color: _accent.withValues(alpha: .8),
+                fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
             ]),
+            const SizedBox(height: 11),
+            SizedBox(
+              height: 82,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final genre in <({String label, String query, IconData icon, Color color})>[
+                    (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded, color: Color(0xFF9B7048)),
+                    (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded, color: Color(0xFF914C4C)),
+                    (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded, color: Color(0xFF526E9A)),
+                    (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded, color: Color(0xFF80639A)),
+                    (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded, color: Color(0xFF8A7948)),
+                    (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded, color: Color(0xFF4F827D)),
+                    (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded, color: Color(0xFF637C65)),
+                    (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded, color: Color(0xFF777777)),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 9),
+                      child: Material(
+                        color: genre.color.withValues(alpha: .18),
+                        borderRadius: BorderRadius.circular(5),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _openGenre(genre.query),
+                          child: SizedBox(
+                            width: 116,
+                            child: Stack(children: [
+                              Positioned(right: -7, bottom: -13,
+                                child: Icon(genre.icon, size: 58,
+                                  color: genre.color.withValues(alpha: .35))),
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Icon(genre.icon, size: 19, color: _accent),
+                                    Text(genre.label, maxLines: 1,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                                  ],
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(height: 21),
             if (featured != null)
               Material(
