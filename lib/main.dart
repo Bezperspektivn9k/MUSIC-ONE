@@ -918,6 +918,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SongScreen(
         track: track,
+        getCurrentTrack: () => _currentTrack ?? track,
         player: _player,
         queue: _queue,
         getPosition: () => _position,
@@ -1931,6 +1932,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
 
 class SongScreen extends StatefulWidget {
   final MusicTrack track;
+  final MusicTrack Function() getCurrentTrack;
   final AudioPlayer player;
   final List<MusicTrack> queue;
   final Duration Function() getPosition;
@@ -1955,6 +1957,7 @@ class SongScreen extends StatefulWidget {
   const SongScreen({
     super.key,
     required this.track,
+    required this.getCurrentTrack,
     required this.player,
     required this.queue,
     required this.getPosition,
@@ -1993,6 +1996,7 @@ class _SongScreenState extends State<SongScreen> {
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _playing = false;
+  String? _lastTrackId;
   Timer? _timer;
 
   @override
@@ -2001,6 +2005,7 @@ class _SongScreenState extends State<SongScreen> {
     _volume = widget.volumePercent;
     _shuffle = widget.shuffle;
     _repeat = widget.repeatOne;
+    _lastTrackId = widget.getCurrentTrack().id;
     _sync();
     _timer = Timer.periodic(const Duration(milliseconds: 350), (_) => _sync());
   }
@@ -2010,11 +2015,13 @@ class _SongScreenState extends State<SongScreen> {
     final position = widget.getPosition();
     final duration = widget.getDuration();
     final playing = widget.isPlaying();
-    if (position == _position && duration == _duration && playing == _playing) return;
+    final trackId = widget.getCurrentTrack().id;
+    if (position == _position && duration == _duration && playing == _playing && trackId == _lastTrackId) return;
     setState(() {
       _position = position;
       _duration = duration;
       _playing = playing;
+      _lastTrackId = trackId;
     });
   }
 
@@ -2098,9 +2105,9 @@ class _SongScreenState extends State<SongScreen> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
-        child: widget.track.image.isNotEmpty
+        child: widget.getCurrentTrack().image.isNotEmpty
             ? Image.network(
-                widget.track.image,
+                widget.getCurrentTrack().image,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => _coverFallback(),
               )
@@ -2138,7 +2145,7 @@ class _SongScreenState extends State<SongScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          widget.track.title,
+          widget.getCurrentTrack().title,
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -2147,7 +2154,7 @@ class _SongScreenState extends State<SongScreen> {
         if (_showArtist) ...[
           const SizedBox(height: 9),
           Text(
-            widget.track.artist,
+            widget.getCurrentTrack().artist,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -2277,10 +2284,13 @@ class _SongScreenState extends State<SongScreen> {
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
       itemCount: widget.queue.length,
-      onReorder: widget.onReorderQueue,
+      onReorder: (oldIndex, newIndex) {
+        widget.onReorderQueue(oldIndex, newIndex);
+        setState(() {});
+      },
       itemBuilder: (context, index) {
         final item = widget.queue[index];
-        final active = item.id == widget.track.id;
+        final active = item.id == widget.getCurrentTrack().id;
         return Material(
           key: ValueKey(item.id),
           color: active ? widget.accent.withValues(alpha: 0.09) : Colors.transparent,
@@ -2304,7 +2314,10 @@ class _SongScreenState extends State<SongScreen> {
                 else IconButton(
                   tooltip: 'Убрать из очереди',
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => widget.onRemoveQueueTrack(item),
+                  onPressed: () {
+                    widget.onRemoveQueueTrack(item);
+                    setState(() {});
+                  },
                   icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 19),
                 ),
               ],
