@@ -1573,7 +1573,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 22, wide ? 34 : 18, 34),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: Text('$greeting, что послушаем?',
+              Expanded(child: Text('$greeting, $_displayName. Что послушаем?',
                 style: TextStyle(fontSize: wide ? 34 : 27, height: 1.08,
                   fontWeight: FontWeight.w800, letterSpacing: -1.2))),
               if (_loading)
@@ -2009,6 +2009,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Слушать всё'),
             )),
+            IconButton(
+              tooltip: 'Перемешать',
+              onPressed: activeTracks == null || activeTracks.isEmpty
+                  ? null
+                  : () => _playCollection(activeTracks, shuffle: true),
+              icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
+            ),
             if (activeName == '__recent__')
               IconButton(
                 tooltip: 'Очистить историю',
