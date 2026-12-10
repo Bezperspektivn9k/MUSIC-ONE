@@ -539,8 +539,13 @@ class _MusicHomePageState extends State<MusicHomePage> {
           subtitle: Text('${entry.value.length} треков'),
           onTap: () async {
             final exists = entry.value.any((item) => item.id == track.id);
-            if (!exists) { setState(() => _playlists[entry.key]!.add(track)); await _savePlaylists(); }
-            if (mounted) Navigator.pop(sheetContext);
+            if (!exists) {
+              setState(() => _playlists[entry.key]!.add(track));
+              await _savePlaylists();
+            }
+            if (!sheetContext.mounted) return;
+            Navigator.pop(sheetContext);
+            if (!mounted) return;
             _showMessage(exists ? 'Трек уже есть в этом плейлисте.' : 'Добавлено в «${entry.key}».');
           },
         )),
