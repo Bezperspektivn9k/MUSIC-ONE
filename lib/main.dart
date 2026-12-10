@@ -1121,6 +1121,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _playOrToggleTrack(MusicTrack track) async {
+    if (_currentTrack?.id == track.id) {
+      await _togglePlayback();
+    } else {
+      await _playTrack(track);
+    }
+  }
+
   Future<void> _playCollection(List<MusicTrack> tracks, {bool shuffle = false}) async {
     final unique = <String, MusicTrack>{};
     for (final track in tracks) {
@@ -1402,6 +1410,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _homePage() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1050;
         final featured = _currentTrack ?? (_popular.isNotEmpty ? _popular.first : null);
+        final featuredProgress = _duration.inMilliseconds > 0
+            ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
+            : 0.0;
         final tracks = _popular.take(wide ? 10 : 6).toList();
         final mixSource = <MusicTrack>[
           ..._recentTracks,
@@ -1422,7 +1433,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         Widget trackCard(MusicTrack track, {double width = 150}) => SizedBox(
               width: width,
               child: InkWell(
-                onTap: () => _playTrack(track),
+                onTap: () => _playOrToggleTrack(track),
                 borderRadius: BorderRadius.circular(7),
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -1505,7 +1516,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   borderRadius: BorderRadius.circular(5),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    onTap: () => _playTrack(track),
+                    onTap: () => _playOrToggleTrack(track),
                     child: SizedBox(height: 58, child: Row(children: [
                       SizedBox(width: 58, height: 58,
                         child: track.image.isNotEmpty
@@ -1620,7 +1631,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 borderRadius: BorderRadius.circular(3),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => _playTrack(featured),
+                  onTap: () => _playOrToggleTrack(featured),
                   child: Container(
                     height: wide ? 164 : 132,
                     decoration: BoxDecoration(
@@ -1649,6 +1660,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                           const SizedBox(height: 5),
                           Text(featured.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Color(0xFFAAA49A), fontSize: 12)),
+                           if (_currentTrack?.id == featured.id && _duration.inMilliseconds > 0) ...[
+                             const SizedBox(height: 10),
+                             Padding(
+                               padding: const EdgeInsets.only(right: 12),
+                               child: ClipRRect(
+                                 borderRadius: BorderRadius.circular(4),
+                                 child: LinearProgressIndicator(
+                                   value: featuredProgress,
+                                   minHeight: 3,
+                                   backgroundColor: Colors.white12,
+                                   valueColor: AlwaysStoppedAnimation<Color>(_accent),
+                                 ),
+                               ),
+                             ),
+                           ],
                         ]),
                       )),
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -2280,7 +2306,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
-              onTap: () => _playTrack(track),
+              onTap: () => _playOrToggleTrack(track),
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: _compactMode ? 0 : 4),
               visualDensity: _compactMode ? VisualDensity.compact : VisualDensity.standard,
               leading: ClipRRect(
