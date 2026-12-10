@@ -241,8 +241,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _searchController = TextEditingController();
-  final TextEditingController _artistPreferenceController = TextEditingController();
-  final Random _random = Random();
+controller  final Random _random = Random();
 
   List<MusicTrack> _popular = [];
   List<MusicTrack> _searchResults = [];
@@ -252,10 +251,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
   List<MusicArtist> _preferredArtists = [];
-  List<MusicArtist> _artistPreferenceResults = [];
-  bool _artistPreferenceSearching = false;
-  String? _artistPreferenceError;
-  bool _recommendationsLoading = false;
+artist search state  bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   int _catalogMode = 0;
@@ -340,8 +336,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
     _searchController.dispose();
-    _artistPreferenceController.dispose();
-    _player.dispose();
+dispose    _player.dispose();
     super.dispose();
   }
 
@@ -444,47 +439,12 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await _loadPersonalRecommendations();
   }
 
-  Future<void> _searchPreferredArtists() async {
-    final query = _artistPreferenceController.text.trim();
-    if (query.isEmpty) return;
-    setState(() {
-      _artistPreferenceSearching = true;
-      _artistPreferenceError = null;
-      _artistPreferenceResults = [];
-    });
-    try {
-      final results = await _service.searchArtists(query);
-      if (!mounted) return;
-      setState(() {
-        _artistPreferenceResults = results
-            .where((artist) => !_preferredArtists.any((saved) => saved.id == artist.id))
-            .take(8)
-            .toList();
-        _artistPreferenceSearching = false;
-      });
-      if (results.isEmpty) {
-        setState(() => _artistPreferenceError = 'Исполнители не найдены. Попробуй другое название.');
-      }
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _artistPreferenceSearching = false;
-        _artistPreferenceError = 'Не удалось выполнить поиск: $error';
-      });
-    }
-  }
-
   void _togglePreferredArtist(MusicArtist artist) {
     setState(() {
       if (_preferredArtists.any((saved) => saved.id == artist.id)) {
         _preferredArtists.removeWhere((saved) => saved.id == artist.id);
       } else {
-        if (_preferredArtists.length >= 5) {
-          _showMessage('Можно выбрать не больше пяти исполнителей.');
-          return;
-        }
         _preferredArtists.add(artist);
-        _artistPreferenceResults.removeWhere((result) => result.id == artist.id);
       }
     });
     _savePreferredArtists();
@@ -1194,7 +1154,26 @@ class _MusicHomePageState extends State<MusicHomePage> {
                   child: artist.image.isEmpty ? Icon(Icons.person_rounded, color: _accent) : null),
                 title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: const Text('Исполнитель · Jamendo'),
-                trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: _preferredArtists.any((saved) => saved.id == artist.id)
+                          ? 'Убрать из любимых исполнителей'
+                          : 'Добавить в любимые исполнители',
+                      onPressed: () => _togglePreferredArtist(artist),
+                      icon: Icon(
+                        _preferredArtists.any((saved) => saved.id == artist.id)
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        color: _preferredArtists.any((saved) => saved.id == artist.id)
+                            ? _accent
+                            : Colors.white54,
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: _accent),
+                  ],
+                ),
                 onTap: () => _openCatalogTracks(() => _service.getArtistTracks(artist.id), artist.name),
               ),
             ))
@@ -1336,52 +1315,18 @@ class _MusicHomePageState extends State<MusicHomePage> {
               'ЛЮБИМЫЕ ИСПОЛНИТЕЛИ',
               style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white60),
             ),
-            const SizedBox(height: 9),
-            TextField(
-              controller: _artistPreferenceController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _searchPreferredArtists(),
-              decoration: InputDecoration(
-                hintText: 'Найти исполнителя в Jamendo',
-                isDense: true,
-                filled: true,
-                fillColor: const Color(0xFF211F1B),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                suffixIcon: IconButton(
-                  tooltip: 'Найти',
-                  onPressed: _artistPreferenceSearching ? null : _searchPreferredArtists,
-                  icon: Icon(Icons.search_rounded, color: _accent),
-                ),
-              ),
+            const SizedBox(height: 8),
+            const Text(
+              'Добавляй исполнителей прямо в разделе поиска. Здесь можно посмотреть или убрать сохранённых.',
+              style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.4),
             ),
-            if (_artistPreferenceSearching)
+            if (_preferredArtists.isEmpty)
               const Padding(
-                padding: EdgeInsets.all(12),
-                child: Center(child: CircularProgressIndicator()),
-              ),
-            if (_artistPreferenceError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_artistPreferenceError!, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              ),
-            if (_artistPreferenceResults.isNotEmpty)
-              ..._artistPreferenceResults.map((artist) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF292722),
-                  backgroundImage: artist.image.isNotEmpty ? NetworkImage(artist.image) : null,
-                  child: artist.image.isEmpty ? Icon(Icons.person_rounded, color: _accent) : null,
-                ),
-                title: Text(artist.name),
-                subtitle: const Text('Jamendo'),
-                trailing: IconButton(
-                  tooltip: 'Добавить в любимые',
-                  onPressed: () => _togglePreferredArtist(artist),
-                  icon: Icon(Icons.add_circle_outline_rounded, color: _accent),
-                ),
-              )),
-            if (_preferredArtists.isNotEmpty) ...[
-              const SizedBox(height: 8),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text('Пока никого не добавлено.', style: TextStyle(color: Colors.white38, fontSize: 12)),
+              )
+            else ...[
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 7,
                 runSpacing: 7,
@@ -1403,7 +1348,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
                     _savePreferredArtists();
                   },
                   icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                  label: const Text('Сбросить исполнителей'),
+                  label: const Text('Очистить список'),
                 ),
               ),
             ],
