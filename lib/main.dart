@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -642,6 +643,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _showMessage('Добавлено в очередь.');
   }
 
+  void _addNextInQueue(MusicTrack track) {
+    if (track.id == _currentTrack?.id) {
+      _showMessage('Этот трек уже играет.');
+      return;
+    }
+    final existing = _queue.indexWhere((item) => item.id == track.id);
+    setState(() {
+      if (existing >= 0) {
+        final queued = _queue.removeAt(existing);
+        if (existing < _queueIndex) _queueIndex--;
+        final insertAt = (_queueIndex + 1).clamp(0, _queue.length).toInt();
+        _queue.insert(insertAt, queued);
+      } else {
+        final insertAt = (_queueIndex + 1).clamp(0, _queue.length).toInt();
+        _queue.insert(insertAt, track);
+      }
+    });
+    _schedulePlaybackSessionSave();
+    _showMessage('Добавлено следующим треком.');
+  }
+
   void _clearQueue() {
     final current = _currentTrack;
     setState(() {
@@ -667,6 +689,88 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setStringList('music_one_recent',
       _recentTracks.take(30).map((track) => jsonEncode(track.toJson())).toList());
     await prefs.setInt('music_one_play_count', _playCount);
+  }
+
+  Future<void> _exportPlaylist(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final payload = <String, dynamic>{
+      'format': 'music-one-playlist',
+      'version': 1,
+      'name': name,
+      'tracks': tracks.map((track) => track.toJson()).toList(),
+    };
+    await Clipboard.setData(ClipboardData(text: jsonEncode(payload)));
+    if (mounted) _showMessage('Плейлист «$name» скопирован в формате MUSIC ONE.');
+  }
+
+  Future<void> _importPlaylist() async {
+    final controller = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Импорт плейлиста'),
+        content: SizedBox(
+          width: 520,
+          child: TextField(
+            controller: controller,
+            minLines: 5,
+            maxLines: 10,
+            decoration: const InputDecoration(
+              hintText: 'Вставь сюда JSON плейлиста MUSIC ONE',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Импортировать')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (raw == null || raw.isEmpty || !mounted) return;
+    try {
+      final decoded = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (decoded['format'] != 'music-one-playlist' || decoded['version'] != 1) {
+        throw const FormatException('Неподдерживаемый формат плейлиста.');
+      }
+      final importedName = decoded['name']?.toString().trim();
+      final rawTracks = decoded['tracks'];
+      if (importedName == null || importedName.isEmpty || rawTracks is! List) {
+        throw const FormatException('В файле нет названия или списка треков.');
+      }
+      final imported = <MusicTrack>[];
+      final seen = <String>{};
+      for (final item in rawTracks) {
+        if (item is! Map) continue;
+        final track = MusicTrack.fromJson(Map<String, dynamic>.from(item));
+        if (track.id.isNotEmpty && track.audio.isNotEmpty && seen.add(track.id)) {
+          imported.add(track);
+        }
+      }
+      if (imported.isEmpty) throw const FormatException('В плейлисте нет пригодных треков.');
+      var finalName = importedName.length > 40 ? importedName.substring(0, 40) : importedName;
+      if (_playlists.keys.any((name) => name.toLowerCase() == finalName.toLowerCase())) {
+        final base = finalName;
+        var suffix = 2;
+        while (_playlists.keys.any((name) => name.toLowerCase() == '$base ($suffix)'.toLowerCase())) {
+          suffix++;
+        }
+        finalName = '$base ($suffix)';
+        if (finalName.length > 40) finalName = finalName.substring(0, 40);
+      }
+      setState(() {
+        _playlists[finalName] = imported;
+        _activePlaylistName = finalName;
+        _selectedTab = 2;
+      });
+      await _savePlaylists();
+      if (mounted) _showMessage('Импортировано: «$finalName», ${imported.length} треков.');
+    } catch (error) {
+      _showMessage('Не удалось импортировать плейлист: $error');
+    }
   }
 
   Future<void> _savePlaylists() async {
@@ -1557,7 +1661,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       children: [
         Row(children: [
           Expanded(child: Text(activeName == '__favorites__' ? 'Избранное' : (activeName ?? 'Моя медиатека'), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
-          if (activeName == null) IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26))
+          if (activeName == null) ...[
+            IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
+            IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
+          ]
           else IconButton(tooltip: 'Все плейлисты', onPressed: () => setState(() => _activePlaylistName = null), icon: const Icon(Icons.arrow_back_rounded)),
         ]),
         const SizedBox(height: 7),
@@ -1575,6 +1682,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               },
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
             const SizedBox(width: 9),
+            IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
             IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
             IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
           ]),
@@ -1614,10 +1722,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             trailing: PopupMenuButton<String>(
               tooltip: 'Действия с плейлистом',
               onSelected: (action) {
+                if (action == 'export') _exportPlaylist(entry.key);
                 if (action == 'rename') _renamePlaylist(entry.key);
                 if (action == 'delete') _deletePlaylist(entry.key);
               },
               itemBuilder: (context) => const [
+                PopupMenuItem(value: 'export', child: Text('Экспортировать')),
                 PopupMenuItem(value: 'rename', child: Text('Переименовать')),
                 PopupMenuItem(value: 'delete', child: Text('Удалить')),
               ],
@@ -1808,9 +1918,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.1'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.2'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
-            const Padding(padding: EdgeInsets.only(top: 5), child: Text('Доступность отдельных треков и права на их использование определяются лицензией источника.', style: TextStyle(color: Colors.white38, fontSize: 11))),
+            const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
         ],
       );
@@ -1928,7 +2038,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onPressed: () => _toggleFavorite(track),
                   icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xFFEE83A5) : Colors.white38),
                 ),
-                IconButton(tooltip: 'Добавить в очередь', onPressed: () => _addToQueue(track), icon: const Icon(Icons.queue_music_rounded, color: Colors.white54)),
+                PopupMenuButton<String>(
+                  tooltip: 'Действия с очередью',
+                  onSelected: (action) {
+                    if (action == 'next') _addNextInQueue(track);
+                    if (action == 'end') _addToQueue(track);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'next', child: ListTile(
+                      dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Воспроизвести следующим'))),
+                    PopupMenuItem(value: 'end', child: ListTile(
+                      dense: true, leading: Icon(Icons.queue_music_rounded), title: Text('Добавить в конец очереди'))),
+                  ],
+                  icon: const Icon(Icons.queue_music_rounded, color: Colors.white54),
+                ),
                 IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
                 Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
               ]),
