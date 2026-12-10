@@ -552,7 +552,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
         if (!mounted) return;
         setState(() {
-          _queue = restoredQueue;
+          _queue
+            ..clear()
+            ..addAll(restoredQueue);
           _currentTrack = restoredTrack;
           _queueIndex = restoredTrack == null
               ? -1
@@ -643,7 +645,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   void _clearQueue() {
     final current = _currentTrack;
     setState(() {
-      _queue = current == null ? [] : [current];
+      _queue.clear();
+      if (current != null) _queue.add(current);
       _queueIndex = current == null ? -1 : 0;
     });
     _schedulePlaybackSessionSave();
