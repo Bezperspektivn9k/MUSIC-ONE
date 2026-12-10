@@ -35,6 +35,9 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - The local profile has an editable display name, a personalized home greeting, and live counts for play launches, favorites, and custom playlists.
 - Catalogue search remembers the eight most recent successful queries across tracks, artists, and albums; saved queries can be reused with one tap or cleared.
 - Personal recommendation refreshes and popular-catalogue reloads ignore stale responses, preventing slower requests from replacing newer selections.
+- Personalized discovery now prioritizes tracks that are not already in listening history or favorites, while falling back to the full taste-based selection if no fresh tracks are available.
+- The personalized recommendation shelf has a manual refresh action.
+- Playback supports both repeat-current-track and repeat-entire-queue modes; the modes are mutually exclusive and saved in the playback session.
 - Profile shortcuts open listening history, favorites, and the user's playlist collection directly in the Library.
 - Favorites, history, and custom playlists can each be started in shuffled order from the Library.
 
