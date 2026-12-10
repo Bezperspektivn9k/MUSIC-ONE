@@ -106,16 +106,21 @@ class JamendoService {
       });
 
   Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
+    final batches = await Future.wait(
+      genres.take(4).map((genre) async {
+        try {
+          return await search(genre);
+        } catch (_) {
+          // An unavailable genre must not break the whole recommendation shelf.
+          return <MusicTrack>[];
+        }
+      }),
+    );
     final collected = <MusicTrack>[];
     final seen = <String>{};
-    for (final genre in genres.take(4)) {
-      try {
-        final tracks = await search(genre);
-        for (final track in tracks) {
-          if (seen.add(track.id)) collected.add(track);
-        }
-      } catch (_) {
-        // An unavailable genre must not break the whole recommendation shelf.
+    for (final batch in batches) {
+      for (final track in batch) {
+        if (seen.add(track.id)) collected.add(track);
       }
     }
     return collected.take(24).toList();
@@ -372,6 +377,10 @@ class _MusicHomePageState extends State<MusicHomePage> {
       if (_preferredGenres.contains(genre)) {
         _preferredGenres.remove(genre);
       } else {
+        if (_preferredGenres.length >= 4) {
+          _showMessage('Выбери не больше четырёх любимых жанров.');
+          return;
+        }
         _preferredGenres.add(genre);
       }
     });
