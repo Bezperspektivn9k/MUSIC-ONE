@@ -9,6 +9,7 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Home-page genre and mood shortcuts for pop, rock, electronic, hip-hop, jazz, chill, ambient, and classical discovery.
 - Artist and album result pages that open their available tracks.
 - Persistent favorites, listening history, playback queue, and appearance settings.
+- Custom playlists: create and save playlists locally, add tracks from search/catalogue, play a whole playlist, and remove tracks.
 - Personal recommendations based on selected genres and favorite Jamendo artists; add artists directly from the Artists search results.
 - Desktop sidebar and compact bottom player, plus a mobile navigation layout.
 
