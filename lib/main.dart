@@ -307,6 +307,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _loadingLibrary = true;
   bool _shuffle = false;
   bool _repeatOne = false;
+  bool _repeatAll = false;
   String? _error;
   String? _searchError;
 
@@ -586,6 +587,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           }
           _shuffle = data['shuffle'] == true;
           _repeatOne = data['repeatOne'] == true;
+          _repeatAll = data['repeatAll'] == true;
           final maxResumeMs = restoredTrack != null && restoredTrack.duration > 0
               ? restoredTrack.duration * 1000
               : 86400000;
@@ -628,6 +630,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         'positionMs': position.inMilliseconds,
         'shuffle': _shuffle,
         'repeatOne': _repeatOne,
+        'repeatAll': _repeatAll,
       };
       await prefs.setString('music_one_playback_session', jsonEncode(payload));
     } catch (_) {}
@@ -1272,7 +1275,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     } else {
       next = _queueIndex + 1;
       if (next >= _queue.length) {
-        if (!_repeatOne) return;
+        if (!_repeatAll) return;
         next = 0;
       }
     }
@@ -2375,6 +2378,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.volume_up_rounded, color: _accent), title: const Text('Громкость'), subtitle: Text('$_volumePercent%')),
             Slider(min: 0, max: 100, divisions: 100, value: _volumePercent.toDouble(), activeColor: _accent, onChanged: (v) => _setVolume(v.round())),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() => _repeatAll = v); _schedulePlaybackSessionSave(); }),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) => setState(() => _repeatOne = v)),
           ]),
           const SizedBox(height: 15),
@@ -2755,8 +2759,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
             if (!compact) ...[
               IconButton(
-                tooltip: 'Повтор',
-                onPressed: () => setState(() => _repeatOne = !_repeatOne),
+                tooltip: 'Повтор очереди',
+                onPressed: () {
+                  setState(() => _repeatAll = !_repeatAll);
+                  _schedulePlaybackSessionSave();
+                },
+                icon: Icon(Icons.repeat_rounded, size: 17,
+                  color: _repeatAll ? _accent : const Color(0xFF938E85)),
+              ),
+              IconButton(
+                tooltip: 'Повтор текущего трека',
+                onPressed: () {
+                  setState(() => _repeatOne = !_repeatOne);
+                  _schedulePlaybackSessionSave();
+                },
                 icon: Icon(Icons.repeat_one_rounded, size: 17,
                   color: _repeatOne ? _accent : const Color(0xFF938E85)),
               ),
