@@ -708,7 +708,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   void _setRepeatOne(bool value) {
-    setState(() => _repeatOne = value);
+    setState(() {
+      _repeatOne = value;
+      if (value) _repeatAll = false;
+    });
     _schedulePlaybackSessionSave();
   }
 
@@ -935,8 +938,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _deletePlaylist(String name) async {
-    setState(() { _playlists.remove(name); if (_activePlaylistName == name) _activePlaylistName = null; });
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Удалить плейлист?'),
+        content: Text('«$name» будет удалён вместе со списком треков. Это действие нельзя отменить.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB94B4B)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _playlists.remove(name);
+      if (_activePlaylistName == name) _activePlaylistName = null;
+    });
     await _savePlaylists();
+    if (mounted) _showMessage('Плейлист «$name» удалён.');
   }
 
   Future<void> _loadFavorites() async {
@@ -2328,6 +2352,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       ? CircleAvatar(backgroundImage: NetworkImage(artist.image))
                       : Icon(Icons.person_rounded, color: _accent, size: 17),
                   label: Text(artist.name),
+                  onPressed: () => _openCatalogTracks(
+                    () => _service.getArtistTracks(artist.id),
+                    artist.name,
+                  ),
                   onDeleted: () => _togglePreferredArtist(artist),
                   deleteIconColor: Colors.white54,
                   backgroundColor: _accent.withValues(alpha: .12),
