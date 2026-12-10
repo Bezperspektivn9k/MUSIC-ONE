@@ -968,6 +968,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _albumResults = [];
         _searchError = null;
         _catalogError = null;
+        _searching = false;
+        _catalogLoading = false;
       });
       return;
     }
@@ -976,7 +978,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _search(clean);
       return;
     }
-    setState(() { _catalogLoading = true; _catalogError = null; _searchError = null; });
+    setState(() {
+      _catalogLoading = true;
+      _catalogError = null;
+      _searchError = null;
+      _searching = false;
+    });
     try {
       if (_catalogMode == 1) {
         final rows = await _service.searchArtists(clean);
@@ -996,7 +1003,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _openCatalogTracks(Future<List<MusicTrack>> Function() load, String label) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
-    setState(() { _catalogLoading = true; _catalogError = null; });
+    setState(() {
+      _catalogLoading = true;
+      _catalogError = null;
+      _searching = false;
+    });
     try {
       final rows = await load();
       if (!mounted || requestId != _catalogRequestId) return;
