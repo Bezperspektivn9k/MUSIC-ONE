@@ -24,6 +24,11 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - The recently played list is available in the Library and can be played as a queue or cleared independently.
 - Track details expose the album, duration, Jamendo licence information, and a copyable source-page link.
 - Search requests ignore outdated responses so slower previous queries cannot overwrite newer results.
+- The home page now includes a dedicated search entry, a personalized-discovery onboarding prompt, and direct play/shuffle actions for recommendation, recent, personal mix, popular, and favorites shelves.
+- The featured track card toggles the current track instead of restarting it and shows live playback progress.
+- Home track cards and quick tiles toggle play/pause when the selected track is already active.
+- Desktop navigation supports a collapsible icon-only sidebar; the setting is persisted and can be changed from the Interface settings.
+- Home shelf headings adapt to narrow window widths to avoid horizontal overflow.
 - Full-screen player display preferences are remembered between launches.
 
 ## Music catalogue
