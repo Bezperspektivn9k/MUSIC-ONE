@@ -105,6 +105,22 @@ class JamendoService {
         'order': 'relevance',
       });
 
+  Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
+    final collected = <MusicTrack>[];
+    final seen = <String>{};
+    for (final genre in genres.take(4)) {
+      try {
+        final tracks = await search(genre);
+        for (final track in tracks) {
+          if (seen.add(track.id)) collected.add(track);
+        }
+      } catch (_) {
+        // An unavailable genre must not break the whole recommendation shelf.
+      }
+    }
+    return collected.take(24).toList();
+  }
+
   Future<List<MusicArtist>> searchArtists(String query) async {
     final rows = await _requestEndpoint('artists/', {'namesearch': query, 'limit': '30', 'hasimage': 'true'});
     return rows.map(MusicArtist.fromJson).where((item) => item.id.isNotEmpty).toList();
@@ -206,6 +222,9 @@ class _MusicHomePageState extends State<MusicHomePage> {
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
   List<MusicTrack> _queue = [];
+  List<MusicTrack> _personalRecommendations = [];
+  List<String> _preferredGenres = [];
+  bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   int _catalogMode = 0;
@@ -308,6 +327,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
         _sidebarWidth = prefs.getDouble('music_one_sidebar_width') ?? 205;
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
+        _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
         final recent = prefs.getStringList('music_one_recent') ?? [];
         _recentTracks = recent.map((item) {
           try { return MusicTrack.fromJson(Map<String, dynamic>.from(jsonDecode(item))); }
@@ -315,6 +335,46 @@ class _MusicHomePageState extends State<MusicHomePage> {
         }).whereType<MusicTrack>().toList();
       });
     } catch (_) {}
+  }
+
+  Future<void> _savePreferredGenres() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('music_one_preferred_genres', _preferredGenres);
+    await _loadPersonalRecommendations();
+  }
+
+  Future<void> _loadPersonalRecommendations() async {
+    final genres = List<String>.from(_preferredGenres);
+    if (genres.isEmpty) {
+      if (mounted) setState(() {
+        _personalRecommendations = [];
+        _recommendationsLoading = false;
+      });
+      return;
+    }
+    if (mounted) setState(() => _recommendationsLoading = true);
+    try {
+      final tracks = await _service.getGenreRecommendations(genres);
+      if (!mounted) return;
+      setState(() {
+        _personalRecommendations = tracks;
+        _recommendationsLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _recommendationsLoading = false);
+    }
+  }
+
+  void _togglePreferredGenre(String genre) {
+    setState(() {
+      if (_preferredGenres.contains(genre)) {
+        _preferredGenres.remove(genre);
+      } else {
+        _preferredGenres.add(genre);
+      }
+    });
+    _savePreferredGenres();
   }
 
   Future<void> _setAccent(Color color) async {
@@ -877,6 +937,39 @@ class _MusicHomePageState extends State<MusicHomePage> {
               _messageState('Не удалось загрузить каталог', 'Проверь подключение и попробуй обновить список.')
             else
               _messageState('Ищем музыку', 'Загружаем популярные композиции из Jamendo.'),
+            if (_preferredGenres.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              shelfTitle(
+                'Похоже на то, что ты слушаешь',
+                trailing: _preferredGenres.map((genre) => _genreLabel(genre)).join(' · '),
+              ),
+              if (_recommendationsLoading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(child: CircularProgressIndicator(color: _accent)),
+                )
+              else if (_personalRecommendations.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Пока не удалось подобрать треки. Попробуй обновить каталог или выбрать другие жанры в настройках.',
+                    style: TextStyle(color: Color(0xFF9A958B), fontSize: 12),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 218,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _personalRecommendations.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 13),
+                    itemBuilder: (context, index) => trackCard(
+                      _personalRecommendations[index],
+                      width: wide ? 148 : 132,
+                    ),
+                  ),
+                ),
+            ],
             if (_recentTracks.isNotEmpty) ...[
               const SizedBox(height: 23),
               shelfTitle('Недавно прослушано', trailing: '${_recentTracks.length} ТРЕКОВ'),
@@ -1038,6 +1131,24 @@ class _MusicHomePageState extends State<MusicHomePage> {
         ],
       );
 
+  String _genreLabel(String value) {
+    const labels = <String, String>{
+      'pop': 'Поп',
+      'rock': 'Рок',
+      'electronic': 'Электроника',
+      'hip hop': 'Хип-хоп',
+      'jazz': 'Джаз',
+      'chill': 'Чилл',
+      'ambient': 'Эмбиент',
+      'classical': 'Классика',
+      'metal': 'Метал',
+      'indie': 'Инди',
+      'folk': 'Фолк',
+      'reggae': 'Регги',
+    };
+    return labels[value] ?? value;
+  }
+
   Widget _settingsPage() => ListView(
         padding: const EdgeInsets.fromLTRB(22, 5, 22, 30),
         children: [
@@ -1074,6 +1185,50 @@ class _MusicHomePageState extends State<MusicHomePage> {
                   child: Container(width: 29, height: 29, decoration: BoxDecoration(color: color, shape: BoxShape.circle,
                     border: Border.all(color: _accent.toARGB32() == color.toARGB32() ? Colors.white : Colors.transparent, width: 2)))),
             ]),
+          ]),
+          const SizedBox(height: 15),
+          _settingsGroup('ТВОИ МУЗЫКАЛЬНЫЕ ВКУСЫ', [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Выбери жанры — MUSIC ONE будет собирать отдельную подборку из подходящих треков.',
+                style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.4),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final genre in <String>[
+                  'pop', 'rock', 'electronic', 'hip hop', 'jazz', 'chill',
+                  'ambient', 'classical', 'metal', 'indie', 'folk', 'reggae',
+                ])
+                  FilterChip(
+                    label: Text(_genreLabel(genre)),
+                    selected: _preferredGenres.contains(genre),
+                    onSelected: (_) => _togglePreferredGenre(genre),
+                    selectedColor: _accent.withValues(alpha: .22),
+                    checkmarkColor: _accent,
+                    side: BorderSide(
+                      color: _preferredGenres.contains(genre)
+                          ? _accent.withValues(alpha: .65)
+                          : Colors.white12,
+                    ),
+                  ),
+              ],
+            ),
+            if (_preferredGenres.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() => _preferredGenres.clear());
+                    _savePreferredGenres();
+                  },
+                  icon: const Icon(Icons.restart_alt_rounded, size: 16),
+                  label: const Text('Сбросить предпочтения'),
+                ),
+              ),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('ИНТЕРФЕЙС', [
