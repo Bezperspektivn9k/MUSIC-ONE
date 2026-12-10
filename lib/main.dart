@@ -453,12 +453,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final seen = <String>{};
       for (final batch in batches) {
         for (final track in batch) {
-          if (seen.add(track.id)) tracks.add(track);
+          if (track.id.isNotEmpty && track.audio.isNotEmpty && seen.add(track.id)) {
+            tracks.add(track);
+          }
         }
       }
       if (!mounted || requestId != _recommendationRequestId) return;
+      final alreadyHeard = {
+        ..._recentTracks.map((track) => track.id),
+        ..._favorites.map((track) => track.id),
+      };
+      final freshTracks = tracks.where((track) => !alreadyHeard.contains(track.id)).toList();
       setState(() {
-        _personalRecommendations = tracks.take(24).toList();
+        // Prefer undiscovered tracks, but fall back rather than showing an empty shelf.
+        _personalRecommendations = (freshTracks.isNotEmpty ? freshTracks : tracks)
+            .take(24).toList();
         _recommendationsLoading = false;
       });
     } catch (_) {
@@ -1539,6 +1548,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           VoidCallback? onTap,
           VoidCallback? onPlayAll,
           VoidCallback? onShuffle,
+          VoidCallback? onRefresh,
         }) => Padding(
               padding: const EdgeInsets.only(bottom: 13),
               child: Row(children: [
@@ -1552,6 +1562,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 if (trailing != null)
                   Expanded(child: Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Color(0xFF77736C), fontSize: 10))),
+                if (onRefresh != null)
+                  IconButton(
+                    tooltip: 'Обновить подборку',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                  ),
                 if (onShuffle != null)
                   IconButton(
                     tooltip: 'Перемешать и слушать',
@@ -1801,8 +1818,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const SizedBox(height: 24),
               shelfTitle(
                 'Похоже на то, что ты слушаешь',
-                onPlayAll: () => _playCollection(_personalRecommendations),
-                onShuffle: () => _playCollection(_personalRecommendations, shuffle: true),
+                onPlayAll: _personalRecommendations.isEmpty
+                    ? null
+                    : () => _playCollection(_personalRecommendations),
+                onShuffle: _personalRecommendations.isEmpty
+                    ? null
+                    : () => _playCollection(_personalRecommendations, shuffle: true),
+                onRefresh: _recommendationsLoading ? null : _loadPersonalRecommendations,
                 trailing: [
                   ..._preferredGenres.map(_genreLabel),
                   ..._preferredArtists.map((artist) => artist.name),
