@@ -280,6 +280,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _showPopularShelf = true;
   bool _showFavoritesShelf = true;
   double _sidebarWidth = 205;
+  bool _sidebarCollapsed = false;
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
   Timer? _sleepTimer;
@@ -387,6 +388,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
         _showFavoritesShelf = prefs.getBool('music_one_show_favorites') ?? true;
         _sidebarWidth = prefs.getDouble('music_one_sidebar_width') ?? 205;
+        _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
@@ -506,6 +508,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setBool('music_one_show_popular', _showPopularShelf);
     await prefs.setBool('music_one_show_favorites', _showFavoritesShelf);
     await prefs.setDouble('music_one_sidebar_width', _sidebarWidth);
+    await prefs.setBool('music_one_sidebar_collapsed', _sidebarCollapsed);
     await prefs.setDouble('music_one_ui_scale', _uiScale);
   }
 
@@ -2147,6 +2150,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('ИНТЕРФЕЙС', [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.view_sidebar_outlined, color: _accent),
+              title: const Text('Сворачиваемая боковая панель'),
+              subtitle: const Text('На компьютере панель можно свернуть до значков'),
+              value: _sidebarCollapsed,
+              onChanged: (value) {
+                setState(() => _sidebarCollapsed = value);
+                _saveAppearance();
+              },
+            ),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.view_compact_alt_outlined, color: _accent),
               title: const Text('Компактные списки'), subtitle: const Text('Меньше отступов в списках треков'),
               value: _compactMode, onChanged: (v) { setState(() => _compactMode = v); _saveAppearance(); }),
@@ -2445,44 +2459,82 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _navigationItem(int index, IconData icon, String label) {
     final selected = _selectedTab == index;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          dense: true,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          selected: selected,
-          selectedTileColor: const Color(0xFF211F1B),
-          leading: Icon(icon, size: 18, color: selected ? _accent : const Color(0xFF969188)),
-          title: Text(label, style: TextStyle(fontSize: 11, color: selected ? Colors.white : const Color(0xFFAAA49A), fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
-          onTap: () => setState(() => _selectedTab = index),
+    return Tooltip(
+      message: _sidebarCollapsed ? label : '',
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 7 : 9, vertical: 2),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            dense: true,
+            minLeadingWidth: 22,
+            contentPadding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 14 : 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            selected: selected,
+            selectedTileColor: const Color(0xFF211F1B),
+            leading: Icon(icon, size: 18, color: selected ? _accent : const Color(0xFF969188)),
+            title: _sidebarCollapsed ? null : Text(label, style: TextStyle(
+              fontSize: 11,
+              color: selected ? Colors.white : const Color(0xFFAAA49A),
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            )),
+            onTap: () => setState(() => _selectedTab = index),
+          ),
         ),
       ),
     );
   }
 
   Widget _desktopSidebar() => Container(
-        width: _sidebarWidth,
+        width: _sidebarCollapsed ? 66 : _sidebarWidth,
         decoration: const BoxDecoration(
           color: Color(0xFF0B0A09),
           border: Border(right: BorderSide(color: Color(0xFF24211D), width: .7)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 16),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 8 : 14),
+            child: Row(
+              mainAxisAlignment: _sidebarCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
+                if (!_sidebarCollapsed) ...[
+                  const SizedBox(width: 9),
+                  const Expanded(child: Text('MUSIC ONE', style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+                  IconButton(
+                    tooltip: 'Свернуть панель',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      setState(() => _sidebarCollapsed = true);
+                      _saveAppearance();
+                    },
+                    icon: const Icon(Icons.chevron_left_rounded, color: Colors.white54),
+                  ),
+                ] else
+                  IconButton(
+                    tooltip: 'Развернуть панель',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      setState(() => _sidebarCollapsed = false);
+                      _saveAppearance();
+                    },
+                    icon: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 22),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: Row(children: [
-            Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
-            const SizedBox(width: 9),
-            const Text('MUSIC ONE', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          ])),
-          const SizedBox(height: 28),
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
-          const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
-            child: Text('ТВОЯ МУЗЫКА', style: TextStyle(color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
+          if (!_sidebarCollapsed)
+            const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
+              child: Text('ТВОЯ МУЗЫКА', style: TextStyle(
+                color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
           _navigationItem(3, Icons.person_outline_rounded, 'Профиль'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
