@@ -753,15 +753,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
       }
       if (imported.isEmpty) throw const FormatException('В плейлисте нет пригодных треков.');
-      var finalName = importedName.length > 40 ? importedName.substring(0, 40) : importedName;
-      if (_playlists.keys.any((name) => name.toLowerCase() == finalName.toLowerCase())) {
-        final base = finalName;
-        var suffix = 2;
-        while (_playlists.keys.any((name) => name.toLowerCase() == '$base ($suffix)'.toLowerCase())) {
-          suffix++;
-        }
-        finalName = '$base ($suffix)';
-        if (finalName.length > 40) finalName = finalName.substring(0, 40);
+      final baseName = importedName.length > 32 ? importedName.substring(0, 32).trimRight() : importedName;
+      var finalName = baseName;
+      var suffix = 2;
+      while (_playlists.keys.any((name) => name.toLowerCase() == finalName.toLowerCase())) {
+        final ending = ' ($suffix)';
+        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length))}$ending';
+        suffix++;
       }
       setState(() {
         _playlists[finalName] = imported;
@@ -810,15 +808,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _duplicatePlaylist(String sourceName) async {
     final source = _playlists[sourceName];
     if (source == null) return;
-    var suffix = 2;
-    var newName = '$sourceName (копия)';
-    if (newName.length > 40) newName = sourceName.substring(0, sourceName.length.clamp(1, 30)) + ' (копия)';
+    var suffix = 1;
+    final copyLabel = ' (копия)';
+    final baseName = sourceName.length > 40 - copyLabel.length
+        ? sourceName.substring(0, 40 - copyLabel.length).trimRight()
+        : sourceName;
+    var newName = '$baseName$copyLabel';
     while (_playlists.keys.any((name) => name.toLowerCase() == newName.toLowerCase())) {
+      suffix++;
       final ending = ' ($suffix)';
       final baseLimit = 40 - ending.length;
-      final base = newName.length > baseLimit ? newName.substring(0, baseLimit) : newName;
+      final base = baseName.length > baseLimit ? baseName.substring(0, baseLimit).trimRight() : baseName;
       newName = '$base$ending';
-      suffix++;
     }
     setState(() {
       _playlists[newName] = List<MusicTrack>.from(source);
@@ -958,6 +959,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _runCatalogSearch(String query) async {
     final requestId = ++_catalogRequestId;
+    _searchRequestId++;
     final clean = query.trim();
     if (clean.isEmpty) {
       setState(() {
@@ -993,6 +995,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _openCatalogTracks(Future<List<MusicTrack>> Function() load, String label) async {
     final requestId = ++_catalogRequestId;
+    _searchRequestId++;
     setState(() { _catalogLoading = true; _catalogError = null; });
     try {
       final rows = await load();
@@ -1016,10 +1019,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _search(String query) async {
     final requestId = ++_searchRequestId;
+    _catalogRequestId++;
     if (query.trim().isEmpty) {
       setState(() {
         _searchResults = [];
         _searchError = null;
+        _searching = false;
       });
       return;
     }
