@@ -404,10 +404,11 @@ class _MusicHomePageState extends State<MusicHomePage> {
       return;
     }
     if (_catalogMode == 0) {
+      setState(() { _catalogError = null; _searchError = null; });
       await _search(clean);
       return;
     }
-    setState(() { _catalogLoading = true; _catalogError = null; });
+    setState(() { _catalogLoading = true; _catalogError = null; _searchError = null; });
     try {
       if (_catalogMode == 1) {
         final rows = await _service.searchArtists(clean);
@@ -431,6 +432,8 @@ class _MusicHomePageState extends State<MusicHomePage> {
       if (!mounted) return;
       setState(() {
         _searchResults = rows;
+        _searchError = null;
+        _catalogError = null;
         _catalogMode = 0;
         _catalogLoading = false;
         _selectedTab = 1;
