@@ -352,10 +352,12 @@ class _MusicHomePageState extends State<MusicHomePage> {
   Future<void> _loadPersonalRecommendations() async {
     final genres = List<String>.from(_preferredGenres);
     if (genres.isEmpty) {
-      if (mounted) setState(() {
-        _personalRecommendations = [];
-        _recommendationsLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _personalRecommendations = [];
+          _recommendationsLoading = false;
+        });
+      }
       return;
     }
     if (mounted) setState(() => _recommendationsLoading = true);
@@ -972,7 +974,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _personalRecommendations.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 13),
+                    separatorBuilder: (_, _) => const SizedBox(width: 13),
                     itemBuilder: (context, index) => trackCard(
                       _personalRecommendations[index],
                       width: wide ? 148 : 132,
@@ -986,7 +988,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _recentTracks.take(12).length,
-                separatorBuilder: (_, __) => const SizedBox(width: 13),
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 148 : 132),
               )),
             ],
@@ -1003,7 +1005,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: personalMix.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 13),
+                  separatorBuilder: (_, _) => const SizedBox(width: 13),
                   itemBuilder: (context, index) => trackCard(
                     personalMix[index],
                     width: wide ? 148 : 132,
@@ -1024,7 +1026,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: tracks.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 13),
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(tracks[index], width: wide ? 148 : 132),
               )),
             ],
@@ -1035,27 +1037,13 @@ class _MusicHomePageState extends State<MusicHomePage> {
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _favorites.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 13),
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_favorites[index], width: wide ? 148 : 132),
               )),
             ],
           ],
         );
       });
-
-  Widget _homeSectionTitle(String title, String subtitle) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-            ],
-          )),
-        ],
-      );
 
   Widget _searchPage() => ListView(
         padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
@@ -1114,7 +1102,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
               child: ListTile(
                 leading: ClipRRect(borderRadius: BorderRadius.circular(7),
                   child: SizedBox(width: 52, height: 52, child: album.image.isNotEmpty
-                    ? Image.network(album.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _coverPlaceholder())
+                    ? Image.network(album.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _coverPlaceholder())
                     : _coverPlaceholder())),
                 title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
