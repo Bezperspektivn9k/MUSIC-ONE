@@ -281,6 +281,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _showFavoritesShelf = true;
   double _sidebarWidth = 205;
   bool _sidebarCollapsed = false;
+  String _displayName = 'Слушатель';
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
   Timer? _sleepTimer;
@@ -389,6 +390,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _showFavoritesShelf = prefs.getBool('music_one_show_favorites') ?? true;
         _sidebarWidth = prefs.getDouble('music_one_sidebar_width') ?? 205;
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
+        _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
@@ -2310,26 +2312,143 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ),
       );
 
+  Future<void> _editDisplayName() async {
+    final controller = TextEditingController(text: _displayName);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Имя профиля'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 24,
+          decoration: const InputDecoration(
+            hintText: 'Как тебя называть?',
+            counterText: '',
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Сохранить')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final name = value.isEmpty ? 'Слушатель' : value.substring(0, min(24, value.length));
+    setState(() => _displayName = name);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_display_name', name);
+  }
+
+  Widget _profileStat(String value, String label, IconData icon) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171512),
+        borderRadius: BorderRadius.circular(7),
+      ),
+      child: Column(children: [
+        Icon(icon, color: _accent, size: 19),
+        const SizedBox(height: 8),
+        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 3),
+        Text(label, textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white54, fontSize: 10)),
+      ]),
+    ),
+  );
+
   Widget _profilePage() => ListView(
         padding: const EdgeInsets.all(22),
         children: [
           const Text('Профиль', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
           const SizedBox(height: 22),
           Container(
-            padding: const EdgeInsets.all(25),
-            decoration: BoxDecoration(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(22)),
-            child: const Column(children: [
-              CircleAvatar(radius: 37, backgroundColor: Color(0xFF393047), child: Icon(Icons.person_rounded, color: defaultAccent, size: 40)),
-              SizedBox(height: 15),
-              Text('MUSIC ONE', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              SizedBox(height: 5),
-              Text('Твоя музыкальная платформа', style: TextStyle(color: Colors.white54)),
+            padding: const EdgeInsets.all(23),
+            decoration: BoxDecoration(
+              color: const Color(0xFF171512),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF302D27)),
+            ),
+            child: Column(children: [
+              CircleAvatar(
+                radius: 37,
+                backgroundColor: _accent.withValues(alpha: .13),
+                child: Icon(Icons.person_rounded, color: _accent, size: 40),
+              ),
+              const SizedBox(height: 15),
+              Text(_displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              const Text('Твоя музыкальная коллекция', style: TextStyle(color: Colors.white54)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _editDisplayName,
+                icon: const Icon(Icons.edit_rounded, size: 15),
+                label: const Text('Изменить имя'),
+              ),
             ]),
           ),
+          const SizedBox(height: 14),
+          Row(children: [
+            _profileStat('$_playCount', 'Запусков', Icons.play_arrow_rounded),
+            const SizedBox(width: 9),
+            _profileStat('${_favorites.length}', 'Избранное', Icons.favorite_rounded),
+            const SizedBox(width: 9),
+            _profileStat('${_playlists.length}', 'Плейлистов', Icons.queue_music_rounded),
+          ]),
           const SizedBox(height: 18),
+          const Text('ТВОЯ МУЗЫКА', style: TextStyle(
+            color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Card(
+            color: const Color(0xFF171512),
+            child: ListTile(
+              leading: Icon(Icons.history_rounded, color: _accent),
+              title: const Text('Недавно прослушано'),
+              subtitle: Text('${_recentTracks.length} композиций'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => setState(() {
+                _activePlaylistName = '__recent__';
+                _selectedTab = 2;
+              }),
+            ),
+          ),
+          Card(
+            color: const Color(0xFF171512),
+            child: ListTile(
+              leading: Icon(Icons.favorite_rounded, color: _accent),
+              title: const Text('Избранное'),
+              subtitle: Text('${_favorites.length} композиций'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => setState(() {
+                _activePlaylistName = '__favorites__';
+                _selectedTab = 2;
+              }),
+            ),
+          ),
+          Card(
+            color: const Color(0xFF171512),
+            child: ListTile(
+              leading: Icon(Icons.queue_music_rounded, color: _accent),
+              title: const Text('Мои плейлисты'),
+              subtitle: Text('${_playlists.length} подборок'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => setState(() {
+                _activePlaylistName = null;
+                _selectedTab = 2;
+              }),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text('ИСТОЧНИК МУЗЫКИ', style: TextStyle(
+            color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
           _profileTile(Icons.library_music_rounded, 'Музыкальный каталог', 'Jamendo'),
-          _profileTile(Icons.favorite_rounded, 'Избранное', '${_favorites.length} треков'),
-          _profileTile(Icons.info_outline_rounded, 'Источник музыки', 'Jamendo API'),
+          _profileTile(Icons.info_outline_rounded, 'Каталог', 'Треки · исполнители · альбомы'),
         ],
       );
 
