@@ -1271,7 +1271,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final duration = Duration(seconds: seconds);
     final minutes = duration.inMinutes;
     final remainder = duration.inSeconds % 60;
-    return '$minutes:${remainder.toString().padLeft(2, "0")}';
+    final secondsText = remainder.toString().padLeft(2, '0');
+    return '$minutes:$secondsText';
   }
 
   Future<void> _showTrackInfo(MusicTrack track) async {
