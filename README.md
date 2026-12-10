@@ -32,6 +32,9 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Home shelf headings adapt to narrow window widths to avoid horizontal overflow.
 - The persistent mini-player switches to a compact previous/play/next layout on narrow screens and keeps the full desktop controls when space permits.
 - Full-screen player display preferences are remembered between launches.
+- The local profile has an editable display name, a personalized home greeting, and live counts for play launches, favorites, and custom playlists.
+- Profile shortcuts open listening history, favorites, and the user's playlist collection directly in the Library.
+- Favorites, history, and custom playlists can each be started in shuffled order from the Library.
 
 ## Music catalogue
 
