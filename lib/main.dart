@@ -64,8 +64,35 @@ class MusicTrack {
       };
 }
 
+class MusicArtist {
+  final String id;
+  final String name;
+  final String image;
+  const MusicArtist({required this.id, required this.name, required this.image});
+  factory MusicArtist.fromJson(Map<String, dynamic> json) => MusicArtist(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? 'Неизвестный исполнитель',
+    image: json['image']?.toString() ?? '',
+  );
+}
+
+class MusicAlbum {
+  final String id;
+  final String name;
+  final String artist;
+  final String image;
+  const MusicAlbum({required this.id, required this.name, required this.artist, required this.image});
+  factory MusicAlbum.fromJson(Map<String, dynamic> json) => MusicAlbum(
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? 'Без названия',
+    artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
+    image: json['image']?.toString() ?? '',
+  );
+}
+
 class JamendoService {
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
+  static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
   Future<List<MusicTrack>> getPopular() => _request({
         'order': 'popularity_week',
@@ -73,10 +100,44 @@ class JamendoService {
       });
 
   Future<List<MusicTrack>> search(String query) => _request({
-        'namesearch': query,
+        'search': query,
         'limit': '40',
         'order': 'relevance',
       });
+
+  Future<List<MusicArtist>> searchArtists(String query) async {
+    final rows = await _requestEndpoint('artists/', {'namesearch': query, 'limit': '30', 'hasimage': 'true'});
+    return rows.map(MusicArtist.fromJson).where((item) => item.id.isNotEmpty).toList();
+  }
+
+  Future<List<MusicAlbum>> searchAlbums(String query) async {
+    final rows = await _requestEndpoint('albums/', {'namesearch': query, 'limit': '30', 'order': 'popularity_week'});
+    return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
+  }
+
+  Future<List<MusicTrack>> getArtistTracks(String id) async {
+    final rows = await _requestEndpoint('artists/tracks/', {'artist_id': id, 'limit': '40', 'order': 'popularity_week', 'audioformat': 'mp32'});
+    return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
+  }
+
+  Future<List<MusicTrack>> getAlbumTracks(String id) async {
+    final rows = await _requestEndpoint('albums/tracks/', {'album_id': id, 'limit': '40', 'audioformat': 'mp32'});
+    return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) async {
+    final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
+      'client_id': jamendoClientId, 'format': 'json', 'imagesize': '300', ...parameters,
+    });
+    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded['headers']?['status'] != 'success') {
+      throw Exception(decoded['headers']?['error_message'] ?? 'Ошибка Jamendo API');
+    }
+    final rows = decoded['results'] as List<dynamic>? ?? [];
+    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
 
   Future<List<MusicTrack>> _request(Map<String, String> parameters) async {
     final uri = Uri.parse(_baseUrl).replace(queryParameters: {
@@ -145,6 +206,11 @@ class _MusicHomePageState extends State<MusicHomePage> {
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
   List<MusicTrack> _queue = [];
+  List<MusicArtist> _artistResults = [];
+  List<MusicAlbum> _albumResults = [];
+  int _catalogMode = 0;
+  bool _catalogLoading = false;
+  String? _catalogError;
   int _playCount = 0;
   String _themePreset = 'Graphite';
   bool _compactMode = false;
@@ -322,6 +388,59 @@ class _MusicHomePageState extends State<MusicHomePage> {
         _loading = false;
         _error = error.toString();
       });
+    }
+  }
+
+  Future<void> _runCatalogSearch(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) {
+      setState(() {
+        _searchResults = [];
+        _artistResults = [];
+        _albumResults = [];
+        _searchError = null;
+        _catalogError = null;
+      });
+      return;
+    }
+    if (_catalogMode == 0) {
+      await _search(clean);
+      return;
+    }
+    setState(() { _catalogLoading = true; _catalogError = null; });
+    try {
+      if (_catalogMode == 1) {
+        final rows = await _service.searchArtists(clean);
+        if (!mounted) return;
+        setState(() { _artistResults = rows; _catalogLoading = false; });
+      } else {
+        final rows = await _service.searchAlbums(clean);
+        if (!mounted) return;
+        setState(() { _albumResults = rows; _catalogLoading = false; });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _catalogLoading = false; _catalogError = error.toString(); });
+    }
+  }
+
+  Future<void> _openCatalogTracks(Future<List<MusicTrack>> Function() load, String label) async {
+    setState(() { _catalogLoading = true; _catalogError = null; });
+    try {
+      final rows = await load();
+      if (!mounted) return;
+      setState(() {
+        _searchResults = rows;
+        _catalogMode = 0;
+        _catalogLoading = false;
+        _selectedTab = 1;
+        _searchController.text = label;
+      });
+      if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _catalogLoading = false; _catalogError = error.toString(); });
+      _showMessage('Не удалось загрузить треки: $error');
     }
   }
 
@@ -734,29 +853,68 @@ class _MusicHomePageState extends State<MusicHomePage> {
   Widget _searchPage() => ListView(
         padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
         children: [
-          const Text('Поиск', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          const Text('Поиск и каталог', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 7),
+          const Text('Ищи музыку, открывай исполнителей и альбомы.', style: TextStyle(color: Colors.white54)),
           const SizedBox(height: 18),
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
-            onSubmitted: _search,
+            onSubmitted: _runCatalogSearch,
             decoration: InputDecoration(
-              hintText: 'Песня или исполнитель',
+              hintText: 'Название, исполнитель или альбом',
               prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: IconButton(onPressed: () => _search(_searchController.text), icon: const Icon(Icons.arrow_forward_rounded)),
+              suffixIcon: IconButton(onPressed: () => _runCatalogSearch(_searchController.text), icon: const Icon(Icons.arrow_forward_rounded)),
             ),
           ),
-          const SizedBox(height: 20),
-          if (_searching)
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(label: const Text('Треки'), selected: _catalogMode == 0, onSelected: (_) => setState(() => _catalogMode = 0)),
+            ChoiceChip(label: const Text('Исполнители'), selected: _catalogMode == 1, onSelected: (_) { setState(() => _catalogMode = 1); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
+            ChoiceChip(label: const Text('Альбомы'), selected: _catalogMode == 2, onSelected: (_) { setState(() => _catalogMode = 2); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
+          ]),
+          const SizedBox(height: 12),
+          if (_searching || _catalogLoading)
             const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
-          else if (_searchError != null)
-            _messageState('Не удалось выполнить поиск', _searchError!)
+          else if (_searchError != null || _catalogError != null)
+            _messageState('Не удалось выполнить поиск', _searchError ?? _catalogError!)
           else if (_searchController.text.isEmpty)
-            _messageState('Найди свою музыку', 'Введи название песни или исполнителя.')
-          else if (_searchResults.isEmpty)
+            _messageState('Найди свою музыку', 'Введи запрос и выбери: треки, исполнители или альбомы.')
+          else if (_catalogMode == 0 && _searchResults.isEmpty)
             _messageState('Ничего не найдено', 'Попробуй другой запрос.')
+          else if (_catalogMode == 0)
+            _trackContent(_searchResults)
+          else if (_catalogMode == 1 && _artistResults.isEmpty)
+            _messageState('Исполнители не найдены', 'Попробуй изменить запрос.')
+          else if (_catalogMode == 1)
+            ..._artistResults.map((artist) => Card(
+              color: const Color(0xFF171512),
+              child: ListTile(
+                leading: CircleAvatar(backgroundColor: const Color(0xFF292722),
+                  backgroundImage: artist.image.isNotEmpty ? NetworkImage(artist.image) : null,
+                  child: artist.image.isEmpty ? Icon(Icons.person_rounded, color: _accent) : null),
+                title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: const Text('Исполнитель · Jamendo'),
+                trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+                onTap: () => _openCatalogTracks(() => _service.getArtistTracks(artist.id), artist.name),
+              ),
+            ))
+          else if (_albumResults.isEmpty)
+            _messageState('Альбомы не найдены', 'Попробуй изменить запрос.')
           else
-            _trackContent(_searchResults),
+            ..._albumResults.map((album) => Card(
+              color: const Color(0xFF171512),
+              child: ListTile(
+                leading: ClipRRect(borderRadius: BorderRadius.circular(7),
+                  child: SizedBox(width: 52, height: 52, child: album.image.isNotEmpty
+                    ? Image.network(album.image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _coverPlaceholder())
+                    : _coverPlaceholder())),
+                title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+                onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name),
+              ),
+            )),
         ],
       );
 
