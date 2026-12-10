@@ -1013,14 +1013,18 @@ class _MusicHomePageState extends State<MusicHomePage> {
         ],
       );
 
-  Widget _settingsGroup(String title, List<Widget> children) => Container(
-        padding: const EdgeInsets.fromLTRB(17, 15, 17, 14),
-        decoration: BoxDecoration(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(19)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-          const SizedBox(height: 8),
-          ...children,
-        ]),
+  Widget _settingsGroup(String title, List<Widget> children) => Material(
+        color: const Color(0xFF171512),
+        borderRadius: BorderRadius.circular(19),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(17, 15, 17, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+            const SizedBox(height: 8),
+            ...children,
+          ]),
+        ),
       );
 
   Widget _profilePage() => ListView(
