@@ -619,6 +619,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
   }
 
+  void _addToQueue(MusicTrack track) {
+    if (_queue.any((item) => item.id == track.id)) {
+      _showMessage('Трек уже есть в очереди.');
+      return;
+    }
+    setState(() {
+      if (_queue.isEmpty && _currentTrack != null) {
+        _queue.add(_currentTrack!);
+        _queueIndex = 0;
+      }
+      _queue.add(track);
+    });
+    _schedulePlaybackSessionSave();
+    _showMessage('Добавлено в очередь.');
+  }
+
   void _clearQueue() {
     final current = _currentTrack;
     setState(() {
@@ -1900,6 +1916,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onPressed: () => _toggleFavorite(track),
                   icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xFFEE83A5) : Colors.white38),
                 ),
+                IconButton(tooltip: 'Добавить в очередь', onPressed: () => _addToQueue(track), icon: const Icon(Icons.queue_music_rounded, color: Colors.white54)),
                 IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
                 Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
               ]),
@@ -1939,7 +1956,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             icon: Icon(_isFavorite(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
               size: 17, color: _isFavorite(track) ? _accent : const Color(0xFF938E85))),
           const Spacer(),
-          IconButton(tooltip: 'Перемешать', onPressed: () => setState(() => _shuffle = !_shuffle),
+          IconButton(tooltip: 'Перемешать', onPressed: () => _setShuffle(!_shuffle),
             icon: Icon(Icons.shuffle_rounded, size: 17, color: _shuffle ? _accent : const Color(0xFF938E85))),
           IconButton(tooltip: 'Предыдущий трек', onPressed: _playPrevious,
             icon: const Icon(Icons.skip_previous_rounded, size: 21)),
