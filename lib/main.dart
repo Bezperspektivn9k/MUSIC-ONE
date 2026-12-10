@@ -656,6 +656,16 @@ class _MusicHomePageState extends State<MusicHomePage> {
         final wide = constraints.maxWidth >= 1050;
         final featured = _currentTrack ?? (_popular.isNotEmpty ? _popular.first : null);
         final tracks = _popular.take(wide ? 10 : 6).toList();
+        final mixSource = <MusicTrack>[
+          ..._recentTracks,
+          ..._favorites,
+          ..._popular,
+        ];
+        final seenMixIds = <String>{};
+        final personalMix = mixSource
+            .where((track) => seenMixIds.add(track.id))
+            .take(12)
+            .toList();
         final greeting = DateTime.now().hour < 12
             ? 'Доброе утро'
             : DateTime.now().hour < 18
@@ -876,6 +886,27 @@ class _MusicHomePageState extends State<MusicHomePage> {
                 separatorBuilder: (_, __) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 148 : 132),
               )),
+            ],
+            if (personalMix.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              shelfTitle(
+                'Твой микс',
+                trailing: _recentTracks.isNotEmpty || _favorites.isNotEmpty
+                    ? 'ИСТОРИЯ И ИЗБРАННОЕ'
+                    : 'ПОДБОРКА ДЛЯ ТЕБЯ',
+              ),
+              SizedBox(
+                height: 218,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: personalMix.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 13),
+                  itemBuilder: (context, index) => trackCard(
+                    personalMix[index],
+                    width: wide ? 148 : 132,
+                  ),
+                ),
+              ),
             ],
             if (_showPopularShelf && _popular.isNotEmpty) ...[
               const SizedBox(height: 16),
