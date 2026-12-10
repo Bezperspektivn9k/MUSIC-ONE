@@ -272,6 +272,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _catalogMode = 0;
   int _searchRequestId = 0;
   int _catalogRequestId = 0;
+  int _recommendationRequestId = 0;
+  List<String> _searchHistory = [];
   bool _catalogLoading = false;
   String? _catalogError;
   int _playCount = 0;
@@ -394,6 +396,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
+        _searchHistory = prefs.getStringList('music_one_search_history') ?? [];
         final savedArtists = prefs.getStringList('music_one_preferred_artists') ?? [];
         _preferredArtists = savedArtists.map((item) {
           try {
@@ -427,10 +430,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _loadPersonalRecommendations() async {
+    final requestId = ++_recommendationRequestId;
     final genres = List<String>.from(_preferredGenres);
     final artists = List<MusicArtist>.from(_preferredArtists);
     if (genres.isEmpty && artists.isEmpty) {
-      if (mounted) {
+      if (mounted && requestId == _recommendationRequestId) {
         setState(() {
           _personalRecommendations = [];
           _recommendationsLoading = false;
@@ -451,13 +455,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           if (seen.add(track.id)) tracks.add(track);
         }
       }
-      if (!mounted) return;
+      if (!mounted || requestId != _recommendationRequestId) return;
       setState(() {
         _personalRecommendations = tracks.take(24).toList();
         _recommendationsLoading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || requestId != _recommendationRequestId) return;
       setState(() => _recommendationsLoading = false);
     }
   }
@@ -1017,10 +1021,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         final rows = await _service.searchArtists(clean);
         if (!mounted || requestId != _catalogRequestId) return;
         setState(() { _artistResults = rows; _catalogLoading = false; });
+        await _rememberSearch(clean);
       } else {
         final rows = await _service.searchAlbums(clean);
         if (!mounted || requestId != _catalogRequestId) return;
         setState(() { _albumResults = rows; _catalogLoading = false; });
+        await _rememberSearch(clean);
       }
     } catch (error) {
       if (!mounted || requestId != _catalogRequestId) return;
@@ -1057,6 +1063,24 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _search(String query) async {
+  Future<void> _rememberSearch(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _searchHistory.removeWhere((item) => item.toLowerCase() == clean.toLowerCase());
+      _searchHistory.insert(0, clean);
+      if (_searchHistory.length > 8) _searchHistory = _searchHistory.take(8).toList();
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('music_one_search_history', _searchHistory);
+  }
+
+  Future<void> _clearSearchHistory() async {
+    setState(() => _searchHistory.clear());
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('music_one_search_history');
+  }
+
     final requestId = ++_searchRequestId;
     _catalogRequestId++;
     if (query.trim().isEmpty) {
@@ -1078,6 +1102,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _searchResults = tracks;
         _searching = false;
       });
+      await _rememberSearch(query);
     } catch (error) {
       if (!mounted || requestId != _searchRequestId) return;
       setState(() {
