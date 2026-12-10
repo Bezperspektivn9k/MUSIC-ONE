@@ -527,6 +527,40 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await _savePlaylists();
   }
 
+  Future<void> _renamePlaylist(String oldName) async {
+    final controller = TextEditingController(text: oldName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Переименовать плейлист'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Название плейлиста'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Сохранить')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newName == null || newName.isEmpty || newName == oldName || !mounted) return;
+    if (_playlists.keys.any((item) => item != oldName && item.toLowerCase() == newName.toLowerCase())) {
+      _showMessage('Плейлист с таким названием уже существует.');
+      return;
+    }
+    setState(() {
+      final tracks = _playlists.remove(oldName);
+      if (tracks != null) _playlists[newName] = tracks;
+      if (_activePlaylistName == oldName) _activePlaylistName = newName;
+    });
+    await _savePlaylists();
+  }
+
   Future<void> _addToPlaylist(MusicTrack track) async {
     if (_playlists.isEmpty) { _showMessage('Сначала создай плейлист в медиатеке.'); return; }
     await showModalBottomSheet<void>(
@@ -1311,6 +1345,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
               },
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
             const SizedBox(width: 9),
+            IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
             IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
           ]),
           const SizedBox(height: 12),
@@ -1327,9 +1362,38 @@ class _MusicHomePageState extends State<MusicHomePage> {
           ]),
           if (_playlists.isEmpty) _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.')
           else ..._playlists.entries.map((entry) => Card(color: const Color(0xFF171512), child: ListTile(
-            leading: Container(width: 46, height: 46, decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(8)), child: Icon(Icons.queue_music_rounded, color: _accent)),
-            title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text('${entry.value.length} треков'),
-            trailing: const Icon(Icons.chevron_right_rounded), onTap: () => setState(() => _activePlaylistName = entry.key)))),
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: entry.value.isNotEmpty && entry.value.first.image.isNotEmpty
+                    ? Image.network(entry.value.first.image, fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: _accent.withValues(alpha: .12),
+                          child: Icon(Icons.queue_music_rounded, color: _accent),
+                        ))
+                    : Container(
+                        color: _accent.withValues(alpha: .12),
+                        child: Icon(Icons.queue_music_rounded, color: _accent),
+                      ),
+              ),
+            ),
+            title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${entry.value.length} треков'),
+            trailing: PopupMenuButton<String>(
+              tooltip: 'Действия с плейлистом',
+              onSelected: (action) {
+                if (action == 'rename') _renamePlaylist(entry.key);
+                if (action == 'delete') _deletePlaylist(entry.key);
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'rename', child: Text('Переименовать')),
+                PopupMenuItem(value: 'delete', child: Text('Удалить')),
+              ],
+            ),
+            onTap: () => setState(() => _activePlaylistName = entry.key),
+          ))),
           const SizedBox(height: 18),
           const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
           const SizedBox(height: 10),
