@@ -391,6 +391,18 @@ class _MusicHomePageState extends State<MusicHomePage> {
     }
   }
 
+  Future<void> _openGenre(String query) async {
+    setState(() {
+      _selectedTab = 1;
+      _catalogMode = 0;
+      _searchController.text = query;
+      _searchResults = [];
+      _searchError = null;
+      _catalogError = null;
+    });
+    await _runCatalogSearch(query);
+  }
+
   Future<void> _runCatalogSearch(String query) async {
     final clean = query.trim();
     if (clean.isEmpty) {
@@ -746,7 +758,31 @@ class _MusicHomePageState extends State<MusicHomePage> {
                 IconButton(tooltip: 'Обновить каталог', onPressed: _loadPopular,
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
             ]),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
+            const Text('НАСТРОЕНИЕ И ЖАНРЫ',
+              style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
+                fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final genre in <({String label, String query, IconData icon})>[
+                (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded),
+                (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded),
+                (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded),
+                (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded),
+                (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded),
+                (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded),
+                (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded),
+                (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded),
+              ])
+                ActionChip(
+                  avatar: Icon(genre.icon, size: 16, color: _accent),
+                  label: Text(genre.label, style: const TextStyle(fontSize: 11)),
+                  backgroundColor: const Color(0xFF211F1B),
+                  side: BorderSide(color: Colors.white.withValues(alpha: .07)),
+                  onPressed: () => _openGenre(genre.query),
+                ),
+            ]),
+            const SizedBox(height: 21),
             if (featured != null)
               Material(
                 color: const Color(0xFF171512),
