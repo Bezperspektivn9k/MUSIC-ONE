@@ -1459,6 +1459,32 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             ),
                           ),
                         ),
+                        Positioned(
+                          top: 5,
+                          right: 5,
+                          child: Material(
+                            color: Colors.black.withValues(alpha: .62),
+                            shape: const CircleBorder(),
+                            child: PopupMenuButton<String>(
+                              tooltip: 'Действия с треком',
+                              padding: EdgeInsets.zero,
+                              iconSize: 18,
+                              icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
+                              onSelected: (action) {
+                                if (action == 'next') _addNextInQueue(track);
+                                if (action == 'end') _addToQueue(track);
+                                if (action == 'favorite') _toggleFavorite(track);
+                                if (action == 'info') _showTrackInfo(track);
+                              },
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(value: 'next', child: Text('Воспроизвести следующим')),
+                                PopupMenuItem(value: 'end', child: Text('Добавить в очередь')),
+                                PopupMenuItem(value: 'favorite', child: Text('В избранное')),
+                                PopupMenuItem(value: 'info', child: Text('Информация о треке')),
+                              ],
+                            ),
+                          ),
+                        ),
                       ]),
                     ),
                     const SizedBox(height: 8),
