@@ -941,7 +941,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (!_queue.any((item) => item.id == track.id)) _queue.insert(0, track);
       _queueIndex = _queue.indexWhere((item) => item.id == track.id);
     }
-    final resumeAt = _pendingResumePosition;
+    final resumeAt = track.id == _currentTrack?.id
+        ? _pendingResumePosition
+        : Duration.zero;
     _pendingResumePosition = Duration.zero;
     setState(() {
       _currentTrack = track;
