@@ -18,6 +18,7 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Playback session is saved locally: the current track, queue order, playback position, shuffle, and repeat mode are restored on the next launch.
 - Playback session is periodically saved while listening and flushed when the app enters the background.
 - The full-screen player includes a sleep timer (15, 30, 45, 60, or 90 minutes) and a queue-clear action that keeps the current track.
+- Tracks can be added directly to the playback queue from catalogue and search lists.
 
 ## Music catalogue
 
