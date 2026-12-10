@@ -1690,6 +1690,44 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               _messageState('Не удалось загрузить каталог', 'Проверь подключение и попробуй обновить список.')
             else
               _messageState('Ищем музыку', 'Загружаем популярные композиции из Jamendo.'),
+            if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
+              const SizedBox(height: 24),
+              Material(
+                color: const Color(0xFF171512),
+                borderRadius: BorderRadius.circular(5),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: _accent.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Icon(Icons.auto_awesome_rounded, color: _accent),
+                    ),
+                    const SizedBox(width: 13),
+                    const Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Собери свою музыкальную волну',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                        SizedBox(height: 4),
+                        Text('Выбери любимые жанры и исполнителей — главная станет персональнее.',
+                          style: TextStyle(color: Color(0xFF9A958B), fontSize: 11, height: 1.35)),
+                      ],
+                    )),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Настроить музыкальные вкусы',
+                      onPressed: () => setState(() => _selectedTab = 4),
+                      icon: Icon(Icons.arrow_forward_rounded, color: _accent),
+                    ),
+                  ]),
+                ),
+              ),
+            ],
             if (_preferredGenres.isNotEmpty || _preferredArtists.isNotEmpty) ...[
               const SizedBox(height: 24),
               shelfTitle(
