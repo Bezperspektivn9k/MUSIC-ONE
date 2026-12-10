@@ -279,6 +279,9 @@ class _MusicHomePageState extends State<MusicHomePage> {
   double _sidebarWidth = 205;
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
+  Timer? _sessionSaveTimer;
+  Duration _pendingResumePosition = Duration.zero;
+  bool _sessionRestored = false;
 
   int _selectedTab = 0;
   int _queueIndex = -1;
@@ -314,6 +317,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
     super.initState();
     _loadFavorites();
     _loadSettings();
+    _loadPlaybackSession();
     _loadPopular();
     SharedPreferences.getInstance().then((prefs) {
       final savedVolume = prefs.getInt('music_one_volume');
@@ -326,10 +330,18 @@ class _MusicHomePageState extends State<MusicHomePage> {
     });
 
     _stateSubscription = _player.onPlayerStateChanged.listen((state) {
-      if (mounted) setState(() => _playerState = state);
+      if (mounted) {
+        setState(() => _playerState = state);
+        if (state == PlayerState.paused || state == PlayerState.stopped) {
+          _schedulePlaybackSessionSave();
+        }
+      }
     });
     _positionSubscription = _player.onPositionChanged.listen((value) {
-      if (mounted) setState(() => _position = value);
+      if (mounted) {
+        setState(() => _position = value);
+        _schedulePlaybackSessionSave();
+      }
     });
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
@@ -345,6 +357,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
 
   @override
   void dispose() {
+    _sessionSaveTimer?.cancel();
     _stateSubscription?.cancel();
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
@@ -486,6 +499,104 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await prefs.setBool('music_one_show_favorites', _showFavoritesShelf);
     await prefs.setDouble('music_one_sidebar_width', _sidebarWidth);
     await prefs.setDouble('music_one_ui_scale', _uiScale);
+  }
+
+  Future<void> _loadPlaybackSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('music_one_playback_session');
+      if (raw != null) {
+        final data = Map<String, dynamic>.from(jsonDecode(raw));
+        final restoredQueue = <MusicTrack>[];
+        final rawQueue = data['queue'];
+        if (rawQueue is List) {
+          for (final item in rawQueue) {
+            try {
+              final track = MusicTrack.fromJson(Map<String, dynamic>.from(item as Map));
+              if (track.id.isNotEmpty && track.audio.isNotEmpty &&
+                  !restoredQueue.any((saved) => saved.id == track.id)) {
+                restoredQueue.add(track);
+              }
+            } catch (_) {}
+          }
+        }
+        MusicTrack? restoredTrack;
+        final rawTrack = data['currentTrack'];
+        if (rawTrack is Map) {
+          try {
+            restoredTrack = MusicTrack.fromJson(Map<String, dynamic>.from(rawTrack));
+            if (restoredTrack.id.isEmpty || restoredTrack.audio.isEmpty) {
+              restoredTrack = null;
+            }
+          } catch (_) {}
+        }
+        final savedPosition = (data['positionMs'] as num?)?.toInt() ?? 0;
+        final savedIndex = (data['queueIndex'] as num?)?.toInt() ?? -1;
+        if (restoredTrack != null && !restoredQueue.any((item) => item.id == restoredTrack!.id)) {
+          restoredQueue.insert(0, restoredTrack);
+        }
+        if (!mounted) return;
+        setState(() {
+          _queue = restoredQueue;
+          _currentTrack = restoredTrack;
+          _queueIndex = restoredTrack == null
+              ? -1
+              : restoredQueue.indexWhere((item) => item.id == restoredTrack!.id);
+          if (_queueIndex < 0 && restoredQueue.isNotEmpty) {
+            _queueIndex = savedIndex.clamp(0, restoredQueue.length - 1).toInt();
+          }
+          _shuffle = data['shuffle'] == true;
+          _repeatOne = data['repeatOne'] == true;
+          _pendingResumePosition = Duration(milliseconds: savedPosition.clamp(0, 86400000));
+          _position = _pendingResumePosition;
+          if (restoredTrack != null && restoredTrack.duration > 0) {
+            _duration = Duration(seconds: restoredTrack.duration);
+          }
+        });
+      }
+    } catch (_) {
+      // Ignore a damaged or outdated playback session and start with an empty queue.
+    } finally {
+      _sessionRestored = true;
+    }
+  }
+
+  void _schedulePlaybackSessionSave() {
+    if (!_sessionRestored) return;
+    _sessionSaveTimer?.cancel();
+    _sessionSaveTimer = Timer(const Duration(milliseconds: 900), () {
+      _savePlaybackSession();
+    });
+  }
+
+  Future<void> _savePlaybackSession() async {
+    if (!_sessionRestored) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final track = _currentTrack;
+      final position = _pendingResumePosition > Duration.zero
+          ? _pendingResumePosition
+          : _position;
+      final payload = <String, dynamic>{
+        'queue': _queue.map((item) => item.toJson()).toList(),
+        'currentTrack': track?.toJson(),
+        'queueIndex': _queueIndex,
+        'positionMs': position.inMilliseconds,
+        'shuffle': _shuffle,
+        'repeatOne': _repeatOne,
+      };
+      await prefs.setString('music_one_playback_session', jsonEncode(payload));
+    } catch (_) {}
+  }
+
+  void _setShuffle(bool value) {
+    setState(() => _shuffle = value);
+    _schedulePlaybackSessionSave();
+  }
+
+  void _setRepeatOne(bool value) {
+    setState(() => _repeatOne = value);
+    _schedulePlaybackSessionSave();
   }
 
   Future<void> _saveRecent() async {
@@ -791,16 +902,24 @@ class _MusicHomePageState extends State<MusicHomePage> {
       if (!_queue.any((item) => item.id == track.id)) _queue.insert(0, track);
       _queueIndex = _queue.indexWhere((item) => item.id == track.id);
     }
+    final resumeAt = _pendingResumePosition;
+    _pendingResumePosition = Duration.zero;
     setState(() {
       _currentTrack = track;
       _position = Duration.zero;
       _duration = Duration.zero;
     });
     _updateArtworkTheme(track);
+    _schedulePlaybackSessionSave();
     try {
       await _player.stop();
       await _player.setVolume(_volumePercent / 100);
       await _player.play(UrlSource(track.audio));
+      if (resumeAt > Duration.zero) {
+        await _player.seek(resumeAt);
+        if (mounted) setState(() => _position = resumeAt);
+      }
+      _schedulePlaybackSessionSave();
     } catch (error) {
       _showMessage('Ошибка воспроизведения: $error');
     }
@@ -863,6 +982,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
       if (index < _queueIndex) _queueIndex--;
       if (_queue.isEmpty) _queueIndex = -1;
     });
+    _schedulePlaybackSessionSave();
   }
 
   void _reorderQueue(int oldIndex, int newIndex) {
@@ -880,6 +1000,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
         _queueIndex++;
       }
     });
+    _schedulePlaybackSessionSave();
   }
 
   Future<void> _setVolume(int value) async {
@@ -937,8 +1058,8 @@ class _MusicHomePageState extends State<MusicHomePage> {
         background: _background,
         shuffle: _shuffle,
         repeatOne: _repeatOne,
-        onShuffleChanged: (value) => setState(() => _shuffle = value),
-        onRepeatChanged: (value) => setState(() => _repeatOne = value),
+        onShuffleChanged: _setShuffle,
+        onRepeatChanged: _setRepeatOne,
       ),
     ));
   }
@@ -1377,6 +1498,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
             Expanded(child: FilledButton.icon(
               onPressed: activeTracks == null || activeTracks.isEmpty ? null : () {
                 setState(() { _queue = List<MusicTrack>.from(activeTracks); _queueIndex = 0; });
+                _schedulePlaybackSessionSave();
                 _playTrack(activeTracks.first, resetQueue: false);
               },
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
