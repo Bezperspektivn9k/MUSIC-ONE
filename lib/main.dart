@@ -273,6 +273,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _searchRequestId = 0;
   int _catalogRequestId = 0;
   int _recommendationRequestId = 0;
+  int _popularRequestId = 0;
   List<String> _searchHistory = [];
   bool _catalogLoading = false;
   String? _catalogError;
@@ -957,19 +958,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _loadPopular() async {
+    final requestId = ++_popularRequestId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final tracks = await _service.getPopular();
-      if (!mounted) return;
+      if (!mounted || requestId != _popularRequestId) return;
       setState(() {
         _popular = tracks;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _popularRequestId) return;
       setState(() {
         _loading = false;
         _error = error.toString();
@@ -1071,14 +1073,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _searchHistory.insert(0, clean);
       if (_searchHistory.length > 8) _searchHistory = _searchHistory.take(8).toList();
     });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('music_one_search_history', _searchHistory);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('music_one_search_history', _searchHistory);
+    } catch (_) {
+      // Search remains successful even if local history cannot be saved.
+    }
   }
 
   Future<void> _clearSearchHistory() async {
     setState(() => _searchHistory.clear());
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('music_one_search_history');
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('music_one_search_history');
+    } catch (_) {}
   }
 
     final requestId = ++_searchRequestId;
