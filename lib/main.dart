@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1044,7 +1044,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   void _reorderQueue(int oldIndex, int newIndex) {
     if (oldIndex < 0 || oldIndex >= _queue.length) return;
-    if (newIndex > oldIndex) newIndex--;
     if (newIndex < 0 || newIndex >= _queue.length || newIndex == oldIndex) return;
     setState(() {
       final track = _queue.removeAt(oldIndex);
@@ -2518,7 +2517,7 @@ class _SongScreenState extends State<SongScreen> {
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
       itemCount: widget.queue.length,
-      onReorder: (oldIndex, newIndex) {
+      onReorderItem: (oldIndex, newIndex) {
         widget.onReorderQueue(oldIndex, newIndex);
         setState(() {});
       },
