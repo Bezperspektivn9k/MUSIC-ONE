@@ -1232,6 +1232,72 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _isFavorite(MusicTrack track) =>
       _favorites.any((item) => item.id == track.id);
 
+  String _formatTrackDuration(int seconds) {
+    if (seconds <= 0) return 'Неизвестно';
+    final duration = Duration(seconds: seconds);
+    final minutes = duration.inMinutes;
+    final remainder = duration.inSeconds % 60;
+    return '$minutes:${remainder.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _showTrackInfo(MusicTrack track) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(track.artist, style: TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 14),
+                _infoLine('Альбом', track.album.isEmpty ? 'Не указан' : track.album),
+                _infoLine('Длительность', _formatTrackDuration(track.duration)),
+                const SizedBox(height: 10),
+                const Text('ЛИЦЕНЗИЯ', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                const SizedBox(height: 5),
+                SelectableText(track.license.isEmpty ? 'Сведения о лицензии не предоставлены.' : track.license),
+                if (track.shareUrl.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text('СТРАНИЦА ТРЕКА', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                  const SizedBox(height: 5),
+                  SelectableText(track.shareUrl),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (track.shareUrl.isNotEmpty)
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: track.shareUrl));
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                if (mounted) _showMessage('Ссылка на трек скопирована.');
+              },
+              child: const Text('Копировать ссылку'),
+            ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoLine(String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: 105, child: Text(label, style: const TextStyle(color: Colors.white54))),
+        Expanded(child: Text(value)),
+      ],
+    ),
+  );
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -2121,8 +2187,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onSelected: (action) {
                     if (action == 'next') _addNextInQueue(track);
                     if (action == 'end') _addToQueue(track);
+                    if (action == 'info') _showTrackInfo(track);
                   },
                   itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'info', child: ListTile(
+                      dense: true, leading: Icon(Icons.info_outline_rounded), title: Text('Информация о треке'))),
                     PopupMenuItem(value: 'next', child: ListTile(
                       dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Воспроизвести следующим'))),
                     PopupMenuItem(value: 'end', child: ListTile(
