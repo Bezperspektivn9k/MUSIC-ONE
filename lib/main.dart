@@ -2433,77 +2433,148 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (track == null) return const SizedBox.shrink();
     final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
     final progress = (_position.inMilliseconds / max).clamp(0.0, 1.0);
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0B0A09),
-        border: Border(top: BorderSide(color: Color(0xFF292621), width: .8)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 9, 16, 7),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          InkWell(onTap: _openSongScreen, child: Row(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(3), child: SizedBox(width: 42, height: 42,
-              child: track.image.isNotEmpty ? Image.network(track.image, fit: BoxFit.cover,
-                errorBuilder: (context, error, stack) => _coverPlaceholder()) : _coverPlaceholder())),
-            const SizedBox(width: 10),
-            SizedBox(width: 190, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+    return LayoutBuilder(builder: (context, constraints) {
+      final compact = constraints.maxWidth < 620;
+      final trackInfo = InkWell(
+        onTap: _openSongScreen,
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: SizedBox(
+              width: 42,
+              height: 42,
+              child: track.image.isNotEmpty
+                  ? Image.network(track.image, fit: BoxFit.cover,
+                      errorBuilder: (context, error, stack) => _coverPlaceholder())
+                  : _coverPlaceholder(),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
               Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 10, color: Color(0xFF938E85))),
-            ])),
-          ])),
-          IconButton(tooltip: 'В избранное', onPressed: () => _toggleFavorite(track),
-            icon: Icon(_isFavorite(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-              size: 17, color: _isFavorite(track) ? _accent : const Color(0xFF938E85))),
-          const Spacer(),
-          IconButton(tooltip: 'Перемешать', onPressed: () => _setShuffle(!_shuffle),
-            icon: Icon(Icons.shuffle_rounded, size: 17, color: _shuffle ? _accent : const Color(0xFF938E85))),
-          IconButton(tooltip: 'Предыдущий трек', onPressed: _playPrevious,
-            icon: const Icon(Icons.skip_previous_rounded, size: 21)),
-          IconButton(tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести', onPressed: _togglePlayback,
-            iconSize: 30, color: _accent, icon: Icon(_isPlaying ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded)),
-          IconButton(tooltip: 'Следующий трек', onPressed: _playNext,
-            icon: const Icon(Icons.skip_next_rounded, size: 21)),
-          IconButton(tooltip: 'Повтор', onPressed: () => setState(() => _repeatOne = !_repeatOne),
-            icon: Icon(Icons.repeat_one_rounded, size: 17, color: _repeatOne ? _accent : const Color(0xFF938E85))),
-          const Spacer(),
-          const Icon(Icons.volume_down_rounded, size: 17, color: Color(0xFF938E85)),
-          SizedBox(width: 105, child: SliderTheme(data: SliderTheme.of(context).copyWith(
-            trackHeight: 2, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
-            activeTrackColor: _accent, thumbColor: _accent, inactiveTrackColor: Colors.white12),
-            child: Slider(min: 0, max: 100, value: _volumePercent.toDouble(),
-              onChanged: (v) => _setVolume(v.round())))),
-        ]),
-        Row(children: [
-          const SizedBox(width: 52),
-          Text(_formatDuration(_position), style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
-          const SizedBox(width: 9),
-          Expanded(child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 7),
-              activeTrackColor: _accent,
-              thumbColor: _accent,
-              inactiveTrackColor: const Color(0xFF302D27),
-            ),
-            child: Slider(
-              min: 0,
-              max: 1000,
-              value: progress * 1000,
-              onChanged: _duration.inMilliseconds > 0
-                  ? (value) => _player.seek(Duration(milliseconds: (_duration.inMilliseconds * value / 1000).round()))
-                  : null,
-            ),
+            ],
           )),
-          const SizedBox(width: 9),
-          Text(_formatDuration(_duration), style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
-          const SizedBox(width: 12),
         ]),
-      ]),
-    );
+      );
+
+      return Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF0B0A09),
+          border: Border(top: BorderSide(color: Color(0xFF292621), width: .8)),
+        ),
+        padding: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 5),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            if (compact)
+              Expanded(child: trackInfo)
+            else
+              SizedBox(width: 242, child: trackInfo),
+            if (!compact) ...[
+              IconButton(
+                tooltip: 'В избранное',
+                onPressed: () => _toggleFavorite(track),
+                icon: Icon(
+                  _isFavorite(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  size: 17,
+                  color: _isFavorite(track) ? _accent : const Color(0xFF938E85),
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Перемешать',
+                onPressed: () => _setShuffle(!_shuffle),
+                icon: Icon(Icons.shuffle_rounded, size: 17,
+                  color: _shuffle ? _accent : const Color(0xFF938E85)),
+              ),
+            ],
+            IconButton(
+              tooltip: 'Предыдущий трек',
+              visualDensity: VisualDensity.compact,
+              onPressed: _playPrevious,
+              icon: const Icon(Icons.skip_previous_rounded, size: 21),
+            ),
+            IconButton(
+              tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести',
+              visualDensity: VisualDensity.compact,
+              onPressed: _togglePlayback,
+              iconSize: compact ? 29 : 30,
+              color: _accent,
+              icon: Icon(_isPlaying ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded),
+            ),
+            IconButton(
+              tooltip: 'Следующий трек',
+              visualDensity: VisualDensity.compact,
+              onPressed: _playNext,
+              icon: const Icon(Icons.skip_next_rounded, size: 21),
+            ),
+            if (!compact) ...[
+              IconButton(
+                tooltip: 'Повтор',
+                onPressed: () => setState(() => _repeatOne = !_repeatOne),
+                icon: Icon(Icons.repeat_one_rounded, size: 17,
+                  color: _repeatOne ? _accent : const Color(0xFF938E85)),
+              ),
+              const Spacer(),
+              const Icon(Icons.volume_down_rounded, size: 17, color: Color(0xFF938E85)),
+              SizedBox(
+                width: 105,
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 2,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
+                    activeTrackColor: _accent,
+                    thumbColor: _accent,
+                    inactiveTrackColor: Colors.white12,
+                  ),
+                  child: Slider(
+                    min: 0,
+                    max: 100,
+                    value: _volumePercent.toDouble(),
+                    onChanged: (value) => _setVolume(value.round()),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+          Row(children: [
+            SizedBox(width: compact ? 4 : 52),
+            Text(_formatDuration(_position),
+              style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+            const SizedBox(width: 9),
+            Expanded(child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 2,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 7),
+                activeTrackColor: _accent,
+                thumbColor: _accent,
+                inactiveTrackColor: const Color(0xFF302D27),
+              ),
+              child: Slider(
+                min: 0,
+                max: 1000,
+                value: progress * 1000,
+                onChanged: _duration.inMilliseconds > 0
+                    ? (value) => _player.seek(Duration(
+                        milliseconds: (_duration.inMilliseconds * value / 1000).round()))
+                    : null,
+              ),
+            )),
+            const SizedBox(width: 9),
+            Text(_formatDuration(_duration),
+              style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+            const SizedBox(width: 5),
+          ]),
+        ]),
+      );
+    });
   }
 
   String _formatDuration(Duration value) {
