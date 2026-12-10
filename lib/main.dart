@@ -1065,30 +1065,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _search(String query) async {
-  Future<void> _rememberSearch(String query) async {
-    final clean = query.trim();
-    if (clean.isEmpty) return;
-    setState(() {
-      _searchHistory.removeWhere((item) => item.toLowerCase() == clean.toLowerCase());
-      _searchHistory.insert(0, clean);
-      if (_searchHistory.length > 8) _searchHistory = _searchHistory.take(8).toList();
-    });
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList('music_one_search_history', _searchHistory);
-    } catch (_) {
-      // Search remains successful even if local history cannot be saved.
-    }
-  }
-
-  Future<void> _clearSearchHistory() async {
-    setState(() => _searchHistory.clear());
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('music_one_search_history');
-    } catch (_) {}
-  }
-
     final requestId = ++_searchRequestId;
     _catalogRequestId++;
     if (query.trim().isEmpty) {
@@ -1118,6 +1094,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _searchError = error.toString();
       });
     }
+  }
+
+  Future<void> _rememberSearch(String query) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _searchHistory.removeWhere((item) => item.toLowerCase() == clean.toLowerCase());
+      _searchHistory.insert(0, clean);
+      if (_searchHistory.length > 8) _searchHistory = _searchHistory.take(8).toList();
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('music_one_search_history', _searchHistory);
+    } catch (_) {
+      // Search remains successful even if local history cannot be saved.
+    }
+  }
+
+  Future<void> _clearSearchHistory() async {
+    setState(() => _searchHistory.clear());
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('music_one_search_history');
+    } catch (_) {}
   }
 
   Future<void> _updateArtworkTheme(MusicTrack track) async {
