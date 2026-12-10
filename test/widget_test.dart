@@ -29,6 +29,32 @@ void main() {
     expect(restored.duration, track.duration);
   });
 
+  test('MusicArtist parses Jamendo artist metadata', () {
+    final artist = MusicArtist.fromJson({
+      'id': 123,
+      'name': 'Example Artist',
+      'image': 'https://example.com/artist.jpg',
+    });
+
+    expect(artist.id, '123');
+    expect(artist.name, 'Example Artist');
+    expect(artist.image, 'https://example.com/artist.jpg');
+  });
+
+  test('MusicAlbum parses Jamendo album metadata', () {
+    final album = MusicAlbum.fromJson({
+      'id': 'album-7',
+      'name': 'Late Night',
+      'artist_name': 'Example Artist',
+      'image': 'https://example.com/album.jpg',
+    });
+
+    expect(album.id, 'album-7');
+    expect(album.name, 'Late Night');
+    expect(album.artist, 'Example Artist');
+    expect(album.image, 'https://example.com/album.jpg');
+  });
+
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 
