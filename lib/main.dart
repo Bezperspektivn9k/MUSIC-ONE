@@ -128,23 +128,35 @@ class JamendoService {
   }
 
   Future<List<MusicTrack>> getArtistRecommendations(List<MusicArtist> artists) async {
-    final batches = await Future.wait(
-      artists.take(5).map((artist) async {
-        try {
-          return await getArtistTracks(artist.id);
-        } catch (_) {
-          return <MusicTrack>[];
-        }
-      }),
-    );
     final collected = <MusicTrack>[];
     final seen = <String>{};
-    for (final batch in batches) {
-      for (final track in batch) {
-        if (seen.add(track.id)) collected.add(track);
+
+    // Process every saved artist, but keep requests in small batches.
+    // Stop as soon as the recommendation shelf has enough unique tracks.
+    for (var start = 0; start < artists.length && collected.length < 24; start += 5) {
+      final artistBatch = artists.skip(start).take(5);
+      final results = await Future.wait(
+        artistBatch.map((artist) async {
+          try {
+            return await getArtistTracks(artist.id);
+          } catch (_) {
+            return <MusicTrack>[];
+          }
+        }),
+      );
+
+      for (final tracks in results) {
+        for (final track in tracks) {
+          if (seen.add(track.id)) {
+            collected.add(track);
+            if (collected.length == 24) break;
+          }
+        }
+        if (collected.length == 24) break;
       }
     }
-    return collected.take(24).toList();
+
+    return collected;
   }
 
   Future<List<MusicArtist>> searchArtists(String query) async {
