@@ -2202,6 +2202,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_activePlaylistName == '__recent__')
+                  IconButton(
+                    tooltip: 'Убрать из истории',
+                    onPressed: () async {
+                      setState(() => _recentTracks.removeWhere((item) => item.id == track.id));
+                      await _saveRecent();
+                    },
+                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.white38),
+                  ),
                 if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__')
                   IconButton(
                     tooltip: 'Убрать из плейлиста',
