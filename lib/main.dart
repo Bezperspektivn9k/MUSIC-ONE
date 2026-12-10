@@ -1925,6 +1925,32 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               suffixIcon: IconButton(onPressed: () => _runCatalogSearch(_searchController.text), icon: const Icon(Icons.arrow_forward_rounded)),
             ),
           ),
+          if (_searchHistory.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Expanded(child: Text('НЕДАВНИЕ ЗАПРОСЫ', style: TextStyle(
+                color: Colors.white54, fontSize: 10, letterSpacing: 1.2,
+                fontWeight: FontWeight.w800))),
+              TextButton(
+                onPressed: _clearSearchHistory,
+                child: const Text('Очистить', style: TextStyle(fontSize: 11)),
+              ),
+            ]),
+            Wrap(
+              spacing: 7,
+              runSpacing: 5,
+              children: _searchHistory.map((query) => ActionChip(
+                avatar: const Icon(Icons.history_rounded, size: 14),
+                label: Text(query, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onPressed: () {
+                  _searchController.text = query;
+                  _runCatalogSearch(query);
+                },
+                backgroundColor: const Color(0xFF211F1B),
+                side: const BorderSide(color: Colors.white12),
+              )).toList(),
+            ),
+          ],
           const SizedBox(height: 14),
           Wrap(spacing: 8, children: [
             ChoiceChip(label: const Text('Треки'), selected: _catalogMode == 0, onSelected: (_) { setState(() => _catalogMode = 0); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); else setState(() { _catalogLoading = false; _searching = false; }); }),
