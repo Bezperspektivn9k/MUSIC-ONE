@@ -1614,6 +1614,16 @@ class _MusicHomePageState extends State<MusicHomePage> {
               title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_activePlaylistName != null && _activePlaylistName != '__favorites__')
+                  IconButton(
+                    tooltip: 'Убрать из плейлиста',
+                    onPressed: () async {
+                      final name = _activePlaylistName!;
+                      setState(() => _playlists[name]?.removeWhere((item) => item.id == track.id));
+                      await _savePlaylists();
+                    },
+                    icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.white38),
+                  ),
                 IconButton(
                   tooltip: favorite ? 'Убрать из избранного' : 'В избранное',
                   onPressed: () => _toggleFavorite(track),
