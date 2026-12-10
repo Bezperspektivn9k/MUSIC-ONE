@@ -2378,8 +2378,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.volume_up_rounded, color: _accent), title: const Text('Громкость'), subtitle: Text('$_volumePercent%')),
             Slider(min: 0, max: 100, divisions: 100, value: _volumePercent.toDouble(), activeColor: _accent, onChanged: (v) => _setVolume(v.round())),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() => _repeatAll = v); _schedulePlaybackSessionSave(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) => setState(() => _repeatOne = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() { _repeatAll = v; if (v) _repeatOne = false; }); _schedulePlaybackSessionSave(); }),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) { setState(() { _repeatOne = v; if (v) _repeatAll = false; }); _schedulePlaybackSessionSave(); }),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('СТАТИСТИКА И ДАННЫЕ', [
@@ -2761,7 +2761,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               IconButton(
                 tooltip: 'Повтор очереди',
                 onPressed: () {
-                  setState(() => _repeatAll = !_repeatAll);
+                  setState(() { _repeatAll = !_repeatAll; if (_repeatAll) _repeatOne = false; });
                   _schedulePlaybackSessionSave();
                 },
                 icon: Icon(Icons.repeat_rounded, size: 17,
@@ -2770,7 +2770,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               IconButton(
                 tooltip: 'Повтор текущего трека',
                 onPressed: () {
-                  setState(() => _repeatOne = !_repeatOne);
+                  setState(() { _repeatOne = !_repeatOne; if (_repeatOne) _repeatAll = false; });
                   _schedulePlaybackSessionSave();
                 },
                 icon: Icon(Icons.repeat_one_rounded, size: 17,
