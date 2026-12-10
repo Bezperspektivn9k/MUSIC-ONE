@@ -742,7 +742,12 @@ class _MusicHomePageState extends State<MusicHomePage> {
     _playCount++;
     _saveRecent();
     if (resetQueue) {
-      final source = _visibleTracks.isNotEmpty ? _visibleTracks : _popular;
+      final activePlaylist = _activePlaylistName != null && _activePlaylistName != '__favorites__'
+          ? _playlists[_activePlaylistName]
+          : null;
+      final source = activePlaylist?.isNotEmpty == true
+          ? activePlaylist!
+          : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
       _queue = List<MusicTrack>.from(source);
       if (!_queue.any((item) => item.id == track.id)) _queue.insert(0, track);
       _queueIndex = _queue.indexWhere((item) => item.id == track.id);
