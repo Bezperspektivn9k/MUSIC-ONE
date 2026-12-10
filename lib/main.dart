@@ -1481,8 +1481,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }) => Padding(
               padding: const EdgeInsets.only(bottom: 13),
               child: Row(children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-                const SizedBox(width: 9),
+                Flexible(child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                )),
+                const SizedBox(width: 7),
                 if (trailing != null)
                   Expanded(child: Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Color(0xFF77736C), fontSize: 10))),
@@ -1502,9 +1507,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   ),
                 const Spacer(),
                 if (onTap != null)
-                  TextButton(onPressed: onTap,
-                    style: TextButton.styleFrom(foregroundColor: const Color(0xFFAAA49A)),
-                    child: const Text('Показать все →', style: TextStyle(fontSize: 11))),
+                  IconButton(
+                    tooltip: 'Показать все',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onTap,
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                  ),
               ]),
             );
 
