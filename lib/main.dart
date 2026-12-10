@@ -1118,6 +1118,26 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _playCollection(List<MusicTrack> tracks, {bool shuffle = false}) async {
+    final unique = <String, MusicTrack>{};
+    for (final track in tracks) {
+      if (track.id.isNotEmpty && track.audio.isNotEmpty) unique[track.id] = track;
+    }
+    if (unique.isEmpty) {
+      _showMessage('В этой подборке пока нет доступных треков.');
+      return;
+    }
+    final collection = unique.values.toList();
+    if (shuffle) collection.shuffle(Random());
+    setState(() {
+      _queue = collection;
+      _queueIndex = 0;
+      _shuffle = shuffle;
+    });
+    _schedulePlaybackSessionSave();
+    await _playTrack(collection.first, resetQueue: false);
+  }
+
   Future<void> _playTrack(MusicTrack track, {bool resetQueue = true}) async {
     _recentTracks.removeWhere((item) => item.id == track.id);
     _recentTracks.insert(0, track);
@@ -1438,13 +1458,34 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             );
 
-        Widget shelfTitle(String title, {String? trailing, VoidCallback? onTap}) => Padding(
+        Widget shelfTitle(
+          String title, {
+          String? trailing,
+          VoidCallback? onTap,
+          VoidCallback? onPlayAll,
+          VoidCallback? onShuffle,
+        }) => Padding(
               padding: const EdgeInsets.only(bottom: 13),
               child: Row(children: [
                 Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
                 const SizedBox(width: 9),
                 if (trailing != null)
-                  Text(trailing, style: const TextStyle(color: Color(0xFF77736C), fontSize: 10)),
+                  Expanded(child: Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF77736C), fontSize: 10))),
+                if (onShuffle != null)
+                  IconButton(
+                    tooltip: 'Перемешать и слушать',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onShuffle,
+                    icon: const Icon(Icons.shuffle_rounded, size: 17),
+                  ),
+                if (onPlayAll != null)
+                  IconButton(
+                    tooltip: 'Слушать всё',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onPlayAll,
+                    icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 22),
+                  ),
                 const Spacer(),
                 if (onTap != null)
                   TextButton(onPressed: onTap,
@@ -1492,7 +1533,26 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 IconButton(tooltip: 'Обновить каталог', onPressed: _loadPopular,
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
             ]),
-            const SizedBox(height: 20),
+            const SizedBox(height: 17),
+            Material(
+              color: const Color(0xFF171512),
+              borderRadius: BorderRadius.circular(6),
+              child: InkWell(
+                onTap: () => setState(() => _selectedTab = 1),
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  child: Row(children: [
+                    Icon(Icons.search_rounded, color: _accent, size: 20),
+                    const SizedBox(width: 11),
+                    const Expanded(child: Text('Что хочешь послушать?', style: TextStyle(
+                      color: Color(0xFFAAA49A), fontSize: 13))),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white38, size: 17),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
             Row(children: [
               const Expanded(child: Text('СЛУШАЙ ПО НАСТРОЕНИЮ',
                 style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
@@ -1605,6 +1665,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const SizedBox(height: 24),
               shelfTitle(
                 'Похоже на то, что ты слушаешь',
+                onPlayAll: () => _playCollection(_personalRecommendations),
+                onShuffle: () => _playCollection(_personalRecommendations, shuffle: true),
                 trailing: [
                   ..._preferredGenres.map(_genreLabel),
                   ..._preferredArtists.map((artist) => artist.name),
@@ -1639,7 +1701,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ],
             if (_recentTracks.isNotEmpty) ...[
               const SizedBox(height: 23),
-              shelfTitle('Недавно прослушано', trailing: '${_recentTracks.length} ТРЕКОВ'),
+              shelfTitle(
+                'Недавно прослушано',
+                trailing: '${_recentTracks.length} ТРЕКОВ',
+                onPlayAll: () => _playCollection(_recentTracks),
+                onShuffle: () => _playCollection(_recentTracks, shuffle: true),
+              ),
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _recentTracks.take(12).length,
@@ -1651,6 +1718,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const SizedBox(height: 22),
               shelfTitle(
                 'Твой микс',
+                onPlayAll: () => _playCollection(personalMix),
+                onShuffle: () => _playCollection(personalMix, shuffle: true),
                 trailing: _recentTracks.isNotEmpty || _favorites.isNotEmpty
                     ? 'ИСТОРИЯ И ИЗБРАННОЕ'
                     : 'ПОДБОРКА ДЛЯ ТЕБЯ',
@@ -1677,7 +1746,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   Row(children: [quickTile(tracks[2], 0), quickTile(tracks[3], 1)]),
                 ]),
               const SizedBox(height: 27),
-              shelfTitle('Популярное сейчас', trailing: 'JAMENDO', onTap: () => setState(() => _selectedTab = 1)),
+              shelfTitle(
+                'Популярное сейчас',
+                trailing: 'JAMENDO',
+                onTap: () => setState(() => _selectedTab = 1),
+                onPlayAll: () => _playCollection(tracks),
+                onShuffle: () => _playCollection(tracks, shuffle: true),
+              ),
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: tracks.length,
@@ -1687,8 +1762,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ],
             if (_showFavoritesShelf && _favorites.isNotEmpty) ...[
               const SizedBox(height: 13),
-              shelfTitle('Твоя коллекция', trailing: '${_favorites.length} ТРЕКОВ',
-                onTap: () => setState(() => _selectedTab = 2)),
+              shelfTitle(
+                'Твоя коллекция',
+                trailing: '${_favorites.length} ТРЕКОВ',
+                onTap: () => setState(() => _selectedTab = 2),
+                onPlayAll: () => _playCollection(_favorites),
+                onShuffle: () => _playCollection(_favorites, shuffle: true),
+              ),
               SizedBox(height: 218, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _favorites.length,
