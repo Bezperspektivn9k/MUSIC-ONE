@@ -712,6 +712,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _importPlaylist() async {
     final controller = TextEditingController();
+    try {
+      controller.text = (await Clipboard.getData('text/plain'))?.text ?? '';
+    } catch (_) {}
     final raw = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -891,6 +894,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         )),
       ])),
     );
+  }
+
+  Future<void> _movePlaylistTrack(String name, String trackId, int offset) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final oldIndex = tracks.indexWhere((item) => item.id == trackId);
+    final newIndex = oldIndex + offset;
+    if (oldIndex < 0 || newIndex < 0 || newIndex >= tracks.length) return;
+    setState(() {
+      final track = tracks.removeAt(oldIndex);
+      tracks.insert(newIndex, track);
+    });
+    await _savePlaylists();
   }
 
   Future<void> _deletePlaylist(String name) async {
@@ -2203,13 +2219,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     if (action == 'next') _addNextInQueue(track);
                     if (action == 'end') _addToQueue(track);
                     if (action == 'info') _showTrackInfo(track);
+                    final playlistName = _activePlaylistName;
+                    if (action == 'up' && playlistName != null) _movePlaylistTrack(playlistName, track.id, -1);
+                    if (action == 'down' && playlistName != null) _movePlaylistTrack(playlistName, track.id, 1);
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'info', child: ListTile(
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: 'info', child: ListTile(
                       dense: true, leading: Icon(Icons.info_outline_rounded), title: Text('Информация о треке'))),
-                    PopupMenuItem(value: 'next', child: ListTile(
+                    if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__') ...[
+                      const PopupMenuItem(value: 'up', child: ListTile(
+                        dense: true, leading: Icon(Icons.arrow_upward_rounded), title: Text('Переместить выше'))),
+                      const PopupMenuItem(value: 'down', child: ListTile(
+                        dense: true, leading: Icon(Icons.arrow_downward_rounded), title: Text('Переместить ниже'))),
+                    ],
+                    const PopupMenuItem(value: 'next', child: ListTile(
                       dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Воспроизвести следующим'))),
-                    PopupMenuItem(value: 'end', child: ListTile(
+                    const PopupMenuItem(value: 'end', child: ListTile(
                       dense: true, leading: Icon(Icons.queue_music_rounded), title: Text('Добавить в конец очереди'))),
                   ],
                   icon: const Icon(Icons.queue_music_rounded, color: Colors.white54),
