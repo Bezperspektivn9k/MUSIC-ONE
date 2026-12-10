@@ -902,10 +902,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final oldIndex = tracks.indexWhere((item) => item.id == trackId);
     final newIndex = oldIndex + offset;
     if (oldIndex < 0 || newIndex < 0 || newIndex >= tracks.length) return;
+    final queueMirrorsPlaylist = _queue.length == tracks.length &&
+        tracks.every((item) => _queue.any((queued) => queued.id == item.id));
     setState(() {
       final track = tracks.removeAt(oldIndex);
       tracks.insert(newIndex, track);
     });
+    if (queueMirrorsPlaylist) _reorderQueue(oldIndex, newIndex);
     await _savePlaylists();
   }
 
