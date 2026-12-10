@@ -38,6 +38,7 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Personalized discovery now prioritizes tracks that are not already in listening history or favorites, while falling back to the full taste-based selection if no fresh tracks are available.
 - The personalized recommendation shelf has a manual refresh action.
 - Playback supports both repeat-current-track and repeat-entire-queue modes; the modes are mutually exclusive and saved in the playback session.
+- The full-screen player exposes separate controls for repeating the current track or the entire queue, alongside the mini-player and playback settings.
 - Favorite artist chips in Settings can be opened to browse that artist's available tracks directly.
 - Playlist deletion and listening-history clearing ask for confirmation to prevent accidental data loss; clearing history also explains that favorites and playlists are unaffected.
 - Added defensive model tests for incomplete Jamendo track, artist, and album metadata.
