@@ -715,6 +715,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _schedulePlaybackSessionSave();
   }
 
+  void _setRepeatAll(bool value) {
+    setState(() {
+      _repeatAll = value;
+      if (value) _repeatOne = false;
+    });
+    _schedulePlaybackSessionSave();
+  }
+
   Future<void> _saveRecent() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('music_one_recent',
@@ -1497,8 +1505,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         background: _background,
         shuffle: _shuffle,
         repeatOne: _repeatOne,
+        repeatAll: _repeatAll,
         onShuffleChanged: _setShuffle,
         onRepeatChanged: _setRepeatOne,
+        onRepeatAllChanged: _setRepeatAll,
       ),
     ));
   }
@@ -3055,8 +3065,10 @@ class SongScreen extends StatefulWidget {
   final Color background;
   final bool shuffle;
   final bool repeatOne;
+  final bool repeatAll;
   final ValueChanged<bool> onShuffleChanged;
   final ValueChanged<bool> onRepeatChanged;
+  final ValueChanged<bool> onRepeatAllChanged;
 
   const SongScreen({
     super.key,
@@ -3083,8 +3095,10 @@ class SongScreen extends StatefulWidget {
     required this.background,
     required this.shuffle,
     required this.repeatOne,
+    required this.repeatAll,
     required this.onShuffleChanged,
     required this.onRepeatChanged,
+    required this.onRepeatAllChanged,
   });
 
   @override
@@ -3100,6 +3114,7 @@ class _SongScreenState extends State<SongScreen> {
   late int _volume;
   late bool _shuffle;
   late bool _repeat;
+  late bool _repeatAll;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _playing = false;
@@ -3112,6 +3127,7 @@ class _SongScreenState extends State<SongScreen> {
     _volume = widget.volumePercent;
     _shuffle = widget.shuffle;
     _repeat = widget.repeatOne;
+    _repeatAll = widget.repeatAll;
     _lastTrackId = widget.getCurrentTrack().id;
     _loadDisplaySettings();
     _sync();
@@ -3403,9 +3419,24 @@ class _SongScreenState extends State<SongScreen> {
             _transportButton(Icons.skip_next_rounded, onPressed: widget.onNext, size: 36, tooltip: 'Следующий трек'),
             const SizedBox(width: 8),
             _transportButton(
+              Icons.repeat_rounded,
+              onPressed: () {
+                setState(() {
+                  _repeatAll = !_repeatAll;
+                  if (_repeatAll) _repeat = false;
+                });
+                widget.onRepeatAllChanged(_repeatAll);
+              },
+              color: _repeatAll ? widget.accent : Colors.white54,
+              tooltip: 'Повтор всей очереди',
+            ),
+            _transportButton(
               Icons.repeat_one_rounded,
               onPressed: () {
-                setState(() => _repeat = !_repeat);
+                setState(() {
+                  _repeat = !_repeat;
+                  if (_repeat) _repeatAll = false;
+                });
                 widget.onRepeatChanged(_repeat);
               },
               color: _repeat ? widget.accent : Colors.white54,
