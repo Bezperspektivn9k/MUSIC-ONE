@@ -1473,7 +1473,7 @@ class _SongScreenState extends State<SongScreen> {
   }
 
   String _time(Duration value) =>
-      '\${value.inMinutes}:\${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+      '${value.inMinutes}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
 
   Widget _setting(String title, bool value, ValueChanged<bool> onChanged) =>
       SwitchListTile(
@@ -1693,7 +1693,7 @@ class _SongScreenState extends State<SongScreen> {
                   min: 0,
                   max: 100,
                   divisions: 100,
-                  value: _volume.toDouble().clamp(0, 100),
+                  value: _volume.clamp(0, 100).toDouble(),
                   onChanged: (v) {
                     final exact = v.round();
                     setState(() => _volume = exact);
@@ -1871,7 +1871,7 @@ class _SongScreenState extends State<SongScreen> {
                                             const Expanded(
                                               child: Text('ДАЛЕЕ В ОЧЕРЕДИ', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
                                             ),
-                                            Text('\${widget.queue.length} треков', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                                            Text('${widget.queue.length} треков', style: const TextStyle(color: Colors.white38, fontSize: 11)),
                                           ],
                                         ),
                                         const SizedBox(height: 12),
