@@ -259,6 +259,8 @@ class _MusicHomePageState extends State<MusicHomePage> {
   List<MusicTrack> _searchResults = [];
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
+  Map<String, List<MusicTrack>> _playlists = {};
+  String? _activePlaylistName;
   List<MusicTrack> _queue = [];
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
@@ -375,6 +377,14 @@ class _MusicHomePageState extends State<MusicHomePage> {
             return null;
           }
         }).whereType<MusicArtist>().toList();
+        final rawPlaylists = prefs.getString('music_one_playlists');
+        if (rawPlaylists != null) {
+          try {
+            final decoded = Map<String, dynamic>.from(jsonDecode(rawPlaylists));
+            _playlists = decoded.map((name, items) => MapEntry(name,
+              (items as List<dynamic>).map((item) => MusicTrack.fromJson(Map<String, dynamic>.from(item as Map))).toList()));
+          } catch (_) { _playlists = {}; }
+        }
         final recent = prefs.getStringList('music_one_recent') ?? [];
         _recentTracks = recent.map((item) {
           try { return MusicTrack.fromJson(Map<String, dynamic>.from(jsonDecode(item))); }
@@ -483,6 +493,64 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await prefs.setStringList('music_one_recent',
       _recentTracks.take(30).map((track) => jsonEncode(track.toJson())).toList());
     await prefs.setInt('music_one_play_count', _playCount);
+  }
+
+  Future<void> _savePlaylists() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = _playlists.map((name, tracks) => MapEntry(name, tracks.map((track) => track.toJson()).toList()));
+    await prefs.setString('music_one_playlists', jsonEncode(encoded));
+  }
+
+  Future<void> _createPlaylist() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Новый плейлист'),
+        content: TextField(controller: controller, autofocus: true, maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Название плейлиста'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim())),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Создать')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    if (_playlists.keys.any((item) => item.toLowerCase() == name.toLowerCase())) {
+      _showMessage('Плейлист с таким названием уже существует.');
+      return;
+    }
+    setState(() { _playlists[name] = []; _activePlaylistName = name; _selectedTab = 2; });
+    await _savePlaylists();
+  }
+
+  Future<void> _addToPlaylist(MusicTrack track) async {
+    if (_playlists.isEmpty) { _showMessage('Сначала создай плейлист в медиатеке.'); return; }
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: const Color(0xFF1B1A16),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
+        const Padding(padding: EdgeInsets.fromLTRB(8, 4, 8, 12), child: Text('ДОБАВИТЬ В ПЛЕЙЛИСТ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+        ..._playlists.entries.map((entry) => ListTile(
+          leading: Icon(Icons.queue_music_rounded, color: _accent), title: Text(entry.key),
+          subtitle: Text('${entry.value.length} треков'),
+          onTap: () async {
+            final exists = entry.value.any((item) => item.id == track.id);
+            if (!exists) { setState(() => _playlists[entry.key]!.add(track)); await _savePlaylists(); }
+            if (mounted) Navigator.pop(sheetContext);
+            _showMessage(exists ? 'Трек уже есть в этом плейлисте.' : 'Добавлено в «${entry.key}».');
+          },
+        )),
+      ])),
+    );
+  }
+
+  Future<void> _deletePlaylist(String name) async {
+    setState(() { _playlists.remove(name); if (_activePlaylistName == name) _activePlaylistName = null; });
+    await _savePlaylists();
   }
 
   Future<void> _loadFavorites() async {
@@ -1208,21 +1276,60 @@ class _MusicHomePageState extends State<MusicHomePage> {
         ],
       );
 
-  Widget _libraryPage() => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
-        children: [
-          const Text('Избранное', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 7),
-          const Text('Твоя личная коллекция.', style: TextStyle(color: Colors.white54)),
-          const SizedBox(height: 20),
-          if (_loadingLibrary)
-            const Center(child: CircularProgressIndicator())
-          else if (_favorites.isEmpty)
-            _messageState('Пока здесь пусто', 'Нажимай на сердечко у понравившихся композиций.')
-          else
-            _trackContent(_favorites),
+  Widget _libraryPage() {
+    final activeName = _activePlaylistName;
+    final activeTracks = activeName == '__favorites__' ? _favorites : (activeName == null ? null : _playlists[activeName]);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
+      children: [
+        Row(children: [
+          Expanded(child: Text(activeName == '__favorites__' ? 'Избранное' : (activeName ?? 'Моя медиатека'), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
+          if (activeName == null) IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26))
+          else IconButton(tooltip: 'Все плейлисты', onPressed: () => setState(() => _activePlaylistName = null), icon: const Icon(Icons.arrow_back_rounded)),
+        ]),
+        const SizedBox(height: 7),
+        Text(activeName == null ? 'Твоя музыка и собственные подборки.' : '${activeTracks?.length ?? 0} треков', style: const TextStyle(color: Colors.white54)),
+        const SizedBox(height: 18),
+        if (activeName == '__favorites__') ...[
+          if (_favorites.isEmpty) _messageState('Пока здесь пусто', 'Добавляй треки в избранное сердечком.') else _trackContent(_favorites),
+        ] else if (activeName != null) ...[
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: activeTracks == null || activeTracks.isEmpty ? null : () {
+                setState(() { _queue = List<MusicTrack>.from(activeTracks); _queueIndex = 0; });
+                _playTrack(activeTracks.first, resetQueue: false);
+              },
+              icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
+            const SizedBox(width: 9),
+            IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
+          ]),
+          const SizedBox(height: 12),
+          if (activeTracks == null || activeTracks.isEmpty) _messageState('Плейлист пока пуст', 'Добавляй композиции через меню у трека.') else _trackContent(activeTracks),
+        ] else ...[
+          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+            leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${_favorites.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _activePlaylistName = '__favorites__'))),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('ТВОИ ПЛЕЙЛИСТЫ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60))),
+            TextButton.icon(onPressed: _createPlaylist, icon: const Icon(Icons.add_rounded, size: 16), label: const Text('Создать')),
+          ]),
+          if (_playlists.isEmpty) _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.')
+          else ..._playlists.entries.map((entry) => Card(color: const Color(0xFF171512), child: ListTile(
+            leading: Container(width: 46, height: 46, decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(8)), child: Icon(Icons.queue_music_rounded, color: _accent)),
+            title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text('${entry.value.length} треков'),
+            trailing: const Icon(Icons.chevron_right_rounded), onTap: () => setState(() => _activePlaylistName = entry.key)))),
+          const SizedBox(height: 18),
+          const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
+          const SizedBox(height: 10),
+          if (_loadingLibrary) const Center(child: CircularProgressIndicator())
+          else if (_favorites.isEmpty) _messageState('Пока здесь пусто', 'Нажимай на сердечко у понравившихся композиций.')
+          else _trackContent(_favorites),
         ],
-      );
+      ],
+    );
+  }
 
   String _genreLabel(String value) {
     const labels = <String, String>{
@@ -1507,6 +1614,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
                   onPressed: () => _toggleFavorite(track),
                   icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xFFEE83A5) : Colors.white38),
                 ),
+                IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
                 Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
               ]),
             ),
