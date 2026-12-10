@@ -2434,7 +2434,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
     final progress = (_position.inMilliseconds / max).clamp(0.0, 1.0);
     return LayoutBuilder(builder: (context, constraints) {
-      final compact = constraints.maxWidth < 620;
+      final compact = constraints.maxWidth < 760;
       final trackInfo = InkWell(
         onTap: _openSongScreen,
         child: Row(children: [
