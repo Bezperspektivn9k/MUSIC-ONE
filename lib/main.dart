@@ -722,6 +722,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setInt('music_one_play_count', _playCount);
   }
 
+  Future<void> _confirmClearRecent() async {
+    if (_recentTracks.isEmpty && _playCount == 0) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Очистить историю?'),
+        content: const Text('Будут удалены недавно прослушанные треки и счётчик запусков. Избранное и плейлисты останутся без изменений.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB94B4B)),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Очистить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _recentTracks.clear();
+      _playCount = 0;
+    });
+    await _saveRecent();
+    if (mounted) _showMessage('История прослушивания очищена.');
+  }
+
   Future<void> _exportPlaylist(String name) async {
     final tracks = _playlists[name];
     if (tracks == null) return;
@@ -2127,10 +2154,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (activeName == '__recent__')
               IconButton(
                 tooltip: 'Очистить историю',
-                onPressed: _recentTracks.isEmpty ? null : () async {
-                  setState(() => _recentTracks.clear());
-                  await _saveRecent();
-                },
+                onPressed: _recentTracks.isEmpty ? null : _confirmClearRecent,
                 icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
               ),
           ]),
@@ -2414,7 +2438,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.headphones_rounded, color: _accent), title: const Text('Запусков воспроизведения'), trailing: Text('$_playCount')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.history_rounded, color: _accent), title: const Text('Недавно прослушано'), trailing: Text('${_recentTracks.length}')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.favorite_rounded, color: _accent), title: const Text('Избранные треки'), trailing: Text('${_favorites.length}')),
-            TextButton.icon(onPressed: () async { setState(() { _recentTracks.clear(); _playCount = 0; }); await _saveRecent(); }, icon: const Icon(Icons.delete_outline_rounded), label: const Text('Очистить историю прослушивания')),
+            TextButton.icon(onPressed: _confirmClearRecent, icon: const Icon(Icons.delete_outline_rounded), label: const Text('Очистить историю прослушивания')),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
