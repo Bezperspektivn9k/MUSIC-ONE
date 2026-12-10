@@ -1090,9 +1090,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _playCount++;
     _saveRecent();
     if (resetQueue) {
-      final activePlaylist = _activePlaylistName != null && _activePlaylistName != '__favorites__'
-          ? _playlists[_activePlaylistName]
-          : null;
+      final activePlaylist = _activePlaylistName == '__favorites__'
+          ? _favorites
+          : _activePlaylistName == '__recent__'
+              ? _recentTracks
+              : (_activePlaylistName == null ? null : _playlists[_activePlaylistName]);
       final source = activePlaylist?.isNotEmpty == true
           ? activePlaylist!
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
@@ -1686,12 +1688,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _libraryPage() {
     final activeName = _activePlaylistName;
-    final activeTracks = activeName == '__favorites__' ? _favorites : (activeName == null ? null : _playlists[activeName]);
+    final activeTracks = activeName == '__favorites__'
+        ? _favorites
+        : activeName == '__recent__'
+            ? _recentTracks
+            : (activeName == null ? null : _playlists[activeName]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
       children: [
         Row(children: [
-          Expanded(child: Text(activeName == '__favorites__' ? 'Избранное' : (activeName ?? 'Моя медиатека'), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(
+            activeName == '__favorites__' ? 'Избранное' :
+            activeName == '__recent__' ? 'Недавно прослушано' :
+            (activeName ?? 'Моя медиатека'),
+            style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
           if (activeName == null) ...[
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
             IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
@@ -1701,8 +1711,38 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         const SizedBox(height: 7),
         Text(activeName == null ? 'Твоя музыка и собственные подборки.' : '${activeTracks?.length ?? 0} треков', style: const TextStyle(color: Colors.white54)),
         const SizedBox(height: 18),
-        if (activeName == '__favorites__') ...[
-          if (_favorites.isEmpty) _messageState('Пока здесь пусто', 'Добавляй треки в избранное сердечком.') else _trackContent(_favorites),
+        if (activeName == '__favorites__' || activeName == '__recent__') ...[
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: activeTracks == null || activeTracks.isEmpty ? null : () {
+                setState(() {
+                  _queue = List<MusicTrack>.from(activeTracks);
+                  _queueIndex = 0;
+                });
+                _schedulePlaybackSessionSave();
+                _playTrack(activeTracks.first, resetQueue: false);
+              },
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Слушать всё'),
+            )),
+            if (activeName == '__recent__')
+              IconButton(
+                tooltip: 'Очистить историю',
+                onPressed: _recentTracks.isEmpty ? null : () async {
+                  setState(() => _recentTracks.clear());
+                  await _saveRecent();
+                },
+                icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          if (activeTracks == null || activeTracks.isEmpty)
+            _messageState(
+              activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто',
+              activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.',
+            )
+          else
+            _trackContent(activeTracks),
         ] else if (activeName != null) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
@@ -1720,6 +1760,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 12),
           if (activeTracks == null || activeTracks.isEmpty) _messageState('Плейлист пока пуст', 'Добавляй композиции через меню у трека.') else _trackContent(activeTracks),
         ] else ...[
+          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+            leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _activePlaylistName = '__recent__'))),
+          const SizedBox(height: 10),
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_favorites.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
