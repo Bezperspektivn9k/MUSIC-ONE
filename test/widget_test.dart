@@ -29,6 +29,37 @@ void main() {
     expect(restored.duration, track.duration);
   });
 
+  test('MusicTrack applies safe defaults to incomplete catalogue data', () {
+    final track = MusicTrack.fromJson({
+      'id': 77,
+      'duration': 'not-a-number',
+    });
+
+    expect(track.id, '77');
+    expect(track.title, 'Без названия');
+    expect(track.artist, 'Неизвестный исполнитель');
+    expect(track.album, isEmpty);
+    expect(track.audio, isEmpty);
+    expect(track.duration, 0);
+  });
+
+  test('MusicArtist handles missing optional image and name', () {
+    final artist = MusicArtist.fromJson({'id': 9});
+
+    expect(artist.id, '9');
+    expect(artist.name, 'Неизвестный исполнитель');
+    expect(artist.image, isEmpty);
+  });
+
+  test('MusicAlbum handles missing optional metadata', () {
+    final album = MusicAlbum.fromJson({'id': 12});
+
+    expect(album.id, '12');
+    expect(album.name, 'Без названия');
+    expect(album.artist, 'Неизвестный исполнитель');
+    expect(album.image, isEmpty);
+  });
+
   test('MusicArtist parses Jamendo artist metadata', () {
     final artist = MusicArtist.fromJson({
       'id': 123,
