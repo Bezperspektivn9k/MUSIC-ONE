@@ -652,6 +652,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     final existing = _queue.indexWhere((item) => item.id == track.id);
     setState(() {
+      if (_queue.isEmpty && _currentTrack != null) {
+        _queue.add(_currentTrack!);
+        _queueIndex = 0;
+      }
       if (existing >= 0) {
         final queued = _queue.removeAt(existing);
         if (existing < _queueIndex) _queueIndex--;
