@@ -821,6 +821,12 @@ class _MusicHomePageState extends State<MusicHomePage> {
     }
   }
 
+  Future<void> _playQueueTrack(MusicTrack track) async {
+    final index = _queue.indexWhere((item) => item.id == track.id);
+    if (index >= 0) _queueIndex = index;
+    await _playTrack(track, resetQueue: false);
+  }
+
   Future<void> _playNext() async {
     if (_queue.isEmpty) return;
     int next;
@@ -923,7 +929,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
         onNext: _playNext,
         onPrevious: _playPrevious,
         onSeek: (value) => _player.seek(value),
-        onSelectQueueTrack: (item) => _playTrack(item, resetQueue: false),
+        onSelectQueueTrack: _playQueueTrack,
         onRemoveQueueTrack: _removeQueueTrack,
         onReorderQueue: _reorderQueue,
         accent: _accent,
