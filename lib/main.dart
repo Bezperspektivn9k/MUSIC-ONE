@@ -849,6 +849,33 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await _playTrack(_queue[_queueIndex], resetQueue: false);
   }
 
+  void _removeQueueTrack(MusicTrack track) {
+    final index = _queue.indexWhere((item) => item.id == track.id);
+    if (index < 0 || track.id == _currentTrack?.id) return;
+    setState(() {
+      _queue.removeAt(index);
+      if (index < _queueIndex) _queueIndex--;
+      if (_queue.isEmpty) _queueIndex = -1;
+    });
+  }
+
+  void _reorderQueue(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= _queue.length) return;
+    if (newIndex > oldIndex) newIndex--;
+    if (newIndex < 0 || newIndex >= _queue.length || newIndex == oldIndex) return;
+    setState(() {
+      final track = _queue.removeAt(oldIndex);
+      _queue.insert(newIndex, track);
+      if (_queueIndex == oldIndex) {
+        _queueIndex = newIndex;
+      } else if (oldIndex < _queueIndex && newIndex >= _queueIndex) {
+        _queueIndex--;
+      } else if (oldIndex > _queueIndex && newIndex <= _queueIndex) {
+        _queueIndex++;
+      }
+    });
+  }
+
   Future<void> _setVolume(int value) async {
     final exact = value.clamp(0, 100).toInt();
     setState(() => _volumePercent = exact);
@@ -897,6 +924,8 @@ class _MusicHomePageState extends State<MusicHomePage> {
         onPrevious: _playPrevious,
         onSeek: (value) => _player.seek(value),
         onSelectQueueTrack: (item) => _playTrack(item, resetQueue: false),
+        onRemoveQueueTrack: _removeQueueTrack,
+        onReorderQueue: _reorderQueue,
         accent: _accent,
         background: _background,
         shuffle: _shuffle,
@@ -1908,6 +1937,8 @@ class SongScreen extends StatefulWidget {
   final Future<void> Function() onPrevious;
   final Future<void> Function(Duration) onSeek;
   final Future<void> Function(MusicTrack) onSelectQueueTrack;
+  final ValueChanged<MusicTrack> onRemoveQueueTrack;
+  final void Function(int, int) onReorderQueue;
   final Color accent;
   final Color background;
   final bool shuffle;
@@ -1930,6 +1961,8 @@ class SongScreen extends StatefulWidget {
     required this.onPrevious,
     required this.onSeek,
     required this.onSelectQueueTrack,
+    required this.onRemoveQueueTrack,
+    required this.onReorderQueue,
     required this.accent,
     required this.background,
     required this.shuffle,
@@ -2233,36 +2266,47 @@ class _SongScreenState extends State<SongScreen> {
         child: Text('Очередь пока пуста', style: TextStyle(color: Colors.white54)),
       );
     }
-    return Column(
-      children: widget.queue.take(8).map((item) {
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: widget.queue.length,
+      onReorder: widget.onReorderQueue,
+      itemBuilder: (context, index) {
+        final item = widget.queue[index];
         final active = item.id == widget.track.id;
         return Material(
+          key: ValueKey(item.id),
           color: active ? widget.accent.withValues(alpha: 0.09) : Colors.transparent,
           borderRadius: BorderRadius.circular(13),
           child: ListTile(
             dense: true,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 42,
-                height: 42,
-                child: item.image.isNotEmpty
-                    ? Image.network(
-                        item.image,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => _coverFallback(),
-                      )
-                    : _coverFallback(),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            leading: ReorderableDragStartListener(
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5),
+                child: Icon(Icons.drag_indicator_rounded, color: Colors.white38),
               ),
             ),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
             subtitle: Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
-            trailing: active ? Icon(Icons.equalizer_rounded, color: widget.accent) : const Icon(Icons.play_arrow_rounded, color: Colors.white30),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (active) Icon(Icons.equalizer_rounded, color: widget.accent)
+                else IconButton(
+                  tooltip: 'Убрать из очереди',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => widget.onRemoveQueueTrack(item),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 19),
+                ),
+              ],
+            ),
             onTap: () => widget.onSelectQueueTrack(item),
           ),
         );
-      }).toList(),
+      },
     );
   }
 
