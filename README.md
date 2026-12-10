@@ -20,7 +20,9 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - The full-screen player includes a sleep timer (15, 30, 45, 60, or 90 minutes) and a queue-clear action that keeps the current track.
 - Tracks can be added to the end of the queue or inserted immediately after the current track.
 - Playlists can be exported as portable MUSIC ONE JSON and imported on another installation; imported tracks are deduplicated and name collisions are handled automatically.
-- Existing playlists can be duplicated without losing their track order.
+- Existing playlists can be duplicated without losing their track order, and tracks can be moved up or down within a playlist.
+- The recently played list is available in the Library and can be played as a queue or cleared independently.
+- Track details expose the album, duration, Jamendo licence information, and a copyable source-page link.
 - Search requests ignore outdated responses so slower previous queries cannot overwrite newer results.
 - Full-screen player display preferences are remembered between launches.
 
