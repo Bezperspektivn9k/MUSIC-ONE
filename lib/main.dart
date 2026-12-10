@@ -334,6 +334,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
           catch (_) { return null; }
         }).whereType<MusicTrack>().toList();
       });
+      await _loadPersonalRecommendations();
     } catch (_) {}
   }
 
