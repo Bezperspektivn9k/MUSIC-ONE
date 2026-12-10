@@ -2207,6 +2207,7 @@ class _SongScreenState extends State<SongScreen> {
     _shuffle = widget.shuffle;
     _repeat = widget.repeatOne;
     _lastTrackId = widget.getCurrentTrack().id;
+    _loadDisplaySettings();
     _sync();
     _timer = Timer.periodic(const Duration(milliseconds: 350), (_) => _sync());
   }
@@ -2230,6 +2231,31 @@ class _SongScreenState extends State<SongScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadDisplaySettings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _showCover = prefs.getBool('music_one_player_show_cover') ?? true;
+        _showLyrics = prefs.getBool('music_one_player_show_lyrics') ?? false;
+        _showVideo = prefs.getBool('music_one_player_show_video') ?? false;
+        _showArtist = prefs.getBool('music_one_player_show_artist') ?? true;
+        _showQueue = prefs.getBool('music_one_player_show_queue') ?? true;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveDisplaySettings() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('music_one_player_show_cover', _showCover);
+      await prefs.setBool('music_one_player_show_lyrics', _showLyrics);
+      await prefs.setBool('music_one_player_show_video', _showVideo);
+      await prefs.setBool('music_one_player_show_artist', _showArtist);
+      await prefs.setBool('music_one_player_show_queue', _showQueue);
+    } catch (_) {}
   }
 
   String _time(Duration value) =>
@@ -2272,11 +2298,11 @@ class _SongScreenState extends State<SongScreen> {
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.4),
             ),
             const SizedBox(height: 12),
-            _setting('Обложка альбома', _showCover, (v) => setSheetState(() => _showCover = v)),
-            _setting('Текст песни', _showLyrics, (v) => setSheetState(() => _showLyrics = v)),
-            _setting('Видеоклип', _showVideo, (v) => setSheetState(() => _showVideo = v)),
-            _setting('Информация об исполнителе', _showArtist, (v) => setSheetState(() => _showArtist = v)),
-            _setting('Очередь воспроизведения', _showQueue, (v) => setSheetState(() => _showQueue = v)),
+            _setting('Обложка альбома', _showCover, (v) { setSheetState(() => _showCover = v); _saveDisplaySettings(); }),
+            _setting('Текст песни', _showLyrics, (v) { setSheetState(() => _showLyrics = v); _saveDisplaySettings(); }),
+            _setting('Видеоклип', _showVideo, (v) { setSheetState(() => _showVideo = v); _saveDisplaySettings(); }),
+            _setting('Информация об исполнителе', _showArtist, (v) { setSheetState(() => _showArtist = v); _saveDisplaySettings(); }),
+            _setting('Очередь воспроизведения', _showQueue, (v) { setSheetState(() => _showQueue = v); _saveDisplaySettings(); }),
             const Divider(color: Colors.white12),
             ListTile(
               contentPadding: EdgeInsets.zero,
