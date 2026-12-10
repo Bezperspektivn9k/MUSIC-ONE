@@ -562,7 +562,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           }
           _shuffle = data['shuffle'] == true;
           _repeatOne = data['repeatOne'] == true;
-          _pendingResumePosition = Duration(milliseconds: savedPosition.clamp(0, 86400000).toInt());
+          final maxResumeMs = restoredTrack != null && restoredTrack.duration > 0
+              ? restoredTrack.duration * 1000
+              : 86400000;
+          _pendingResumePosition = Duration(
+            milliseconds: savedPosition.clamp(0, maxResumeMs).toInt(),
+          );
           _position = _pendingResumePosition;
           if (restoredTrack != null && restoredTrack.duration > 0) {
             _duration = Duration(seconds: restoredTrack.duration);
@@ -984,8 +989,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _togglePlayback() async {
     if (_currentTrack == null) {
-      final tracks = _visibleTracks;
-      if (tracks.isNotEmpty) await _playTrack(tracks.first);
+      if (_queue.isNotEmpty) {
+        _queueIndex = _queueIndex.clamp(0, _queue.length - 1).toInt();
+        await _playTrack(_queue[_queueIndex], resetQueue: false);
+      } else {
+        final tracks = _visibleTracks;
+        if (tracks.isNotEmpty) await _playTrack(tracks.first);
+      }
       return;
     }
     if (_isPlaying) {
