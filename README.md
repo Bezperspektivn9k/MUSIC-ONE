@@ -13,6 +13,12 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Personal recommendations based on selected genres and favorite Jamendo artists; add artists directly from the Artists search results.
 - Desktop sidebar and compact bottom player, plus a mobile navigation layout.
 
+## Current 2.2 development
+
+- Playback session is saved locally: the current track, queue order, playback position, shuffle, and repeat mode are restored on the next launch.
+- Playback session is periodically saved while listening and flushed when the app enters the background.
+- The full-screen player includes a sleep timer (15, 30, 45, 60, or 90 minutes) and a queue-clear action that keeps the current track.
+
 ## Music catalogue
 
 The initial catalogue provider is [Jamendo](https://www.jamendo.com/), which focuses on independent music. This is not a mirror of Spotify or YouTube Music and does not provide their commercial catalogues. Track availability and permitted use depend on the individual track's licence and the provider's terms.
