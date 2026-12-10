@@ -253,7 +253,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _searchController = TextEditingController();
-controller  final Random _random = Random();
+  final Random _random = Random();
 
   List<MusicTrack> _popular = [];
   List<MusicTrack> _searchResults = [];
@@ -263,7 +263,7 @@ controller  final Random _random = Random();
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
   List<MusicArtist> _preferredArtists = [];
-artist search state  bool _recommendationsLoading = false;
+  bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   int _catalogMode = 0;
@@ -348,7 +348,7 @@ artist search state  bool _recommendationsLoading = false;
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
     _searchController.dispose();
-dispose    _player.dispose();
+    _player.dispose();
     super.dispose();
   }
 
