@@ -249,7 +249,7 @@ class MusicHomePage extends StatefulWidget {
   State<MusicHomePage> createState() => _MusicHomePageState();
 }
 
-class _MusicHomePageState extends State<MusicHomePage> {
+class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _searchController = TextEditingController();
@@ -315,6 +315,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadFavorites();
     _loadSettings();
     _loadPlaybackSession();
@@ -357,6 +358,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sessionSaveTimer?.cancel();
     _stateSubscription?.cancel();
     _positionSubscription?.cancel();
@@ -501,6 +503,16 @@ class _MusicHomePageState extends State<MusicHomePage> {
     await prefs.setDouble('music_one_ui_scale', _uiScale);
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _sessionSaveTimer?.cancel();
+      _savePlaybackSession();
+    }
+  }
+
   Future<void> _loadPlaybackSession() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -547,7 +559,7 @@ class _MusicHomePageState extends State<MusicHomePage> {
           }
           _shuffle = data['shuffle'] == true;
           _repeatOne = data['repeatOne'] == true;
-          _pendingResumePosition = Duration(milliseconds: savedPosition.clamp(0, 86400000));
+          _pendingResumePosition = Duration(milliseconds: savedPosition.clamp(0, 86400000).toInt());
           _position = _pendingResumePosition;
           if (restoredTrack != null && restoredTrack.duration > 0) {
             _duration = Duration(seconds: restoredTrack.duration);
