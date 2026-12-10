@@ -574,9 +574,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   void _schedulePlaybackSessionSave() {
-    if (!_sessionRestored) return;
-    _sessionSaveTimer?.cancel();
-    _sessionSaveTimer = Timer(const Duration(milliseconds: 900), () {
+    if (!_sessionRestored || _sessionSaveTimer?.isActive == true) return;
+    _sessionSaveTimer = Timer(const Duration(seconds: 5), () {
+      _sessionSaveTimer = null;
       _savePlaybackSession();
     });
   }
