@@ -388,6 +388,14 @@ List<MusicTrack> filterAndSortLibraryTracks({
       result.sort((a, b) =>
           a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
       break;
+    case 'genre':
+      result.sort((a, b) {
+        final genreA = a.genres.isEmpty ? 'яяяя' : a.genres.first.toLowerCase();
+        final genreB = b.genres.isEmpty ? 'яяяя' : b.genres.first.toLowerCase();
+        final byGenre = genreA.compareTo(genreB);
+        return byGenre != 0 ? byGenre : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+      break;
     case 'album':
       result.sort((a, b) {
         final byAlbum = a.album.toLowerCase().compareTo(b.album.toLowerCase());
@@ -628,6 +636,7 @@ class JamendoService {
       'audioformat': 'mp32',
       'audiodlformat': 'mp32',
       'imagesize': '300',
+      'include': 'musicinfo',
       'type': 'single albumtrack',
       ...parameters,
     });
@@ -691,6 +700,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _searchResults = [];
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
+  List<MusicTrack> _blacklistedTracks = [];
+  Set<String> get _blacklistedTrackIds => _blacklistedTracks.map((track) => track.id).toSet();
   List<ListeningEvent> _listeningHistory = [];
   List<OfflineTrack> _offlineTracks = [];
   final Set<String> _downloadingTrackIds = <String>{};
@@ -801,6 +812,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadFavorites();
+    _loadBlacklist();
     _loadOfflineTracks();
     _loadSettings();
     _loadPlaybackSession();
@@ -2594,7 +2606,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _playCollection(List<MusicTrack> tracks, {bool shuffle = false}) async {
     final unique = <String, MusicTrack>{};
     for (final track in tracks) {
-      if (track.id.isNotEmpty && track.audio.isNotEmpty) unique[track.id] = track;
+      if (track.id.isNotEmpty && track.audio.isNotEmpty && !_blacklistedTrackIds.contains(track.id)) unique[track.id] = track;
     }
     if (unique.isEmpty) {
       _showMessage('В этой подборке пока нет доступных треков.');
@@ -2616,6 +2628,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     bool resetQueue = true,
     bool recordPlay = true,
   }) async {
+    if (_blacklistedTrackIds.contains(track.id)) {
+      _showMessage('Этот трек находится в чёрном списке.');
+      return;
+    }
     if (recordPlay) {
       _recentTracks.removeWhere((item) => item.id == track.id);
       _recentTracks.insert(0, track);
@@ -2711,12 +2727,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _playNext() async {
     if (_queue.isEmpty) return;
     var next = _queueIndex + 1;
-    if (next >= _queue.length) {
-      if (!_repeatAll) return;
-      next = 0;
+    var checked = 0;
+    while (checked < _queue.length) {
+      if (next >= _queue.length) {
+        if (!_repeatAll) return;
+        next = 0;
+      }
+      final candidate = _queue[next];
+      if (!_blacklistedTrackIds.contains(candidate.id)) {
+        _queueIndex = next;
+        await _playTrack(candidate, resetQueue: false);
+        return;
+      }
+      next++;
+      checked++;
     }
-    _queueIndex = next;
-    await _playTrack(_queue[next], resetQueue: false);
+    _showMessage('В очереди остались только треки из чёрного списка.');
   }
 
   Future<void> _playPrevious() async {
@@ -2864,6 +2890,39 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setInt('music_one_volume', exact);
   }
 
+  Future<void> _loadBlacklist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getStringList('music_one_blacklisted_tracks') ?? <String>[];
+      final restored = <MusicTrack>[];
+      for (final value in raw) {
+        try { restored.add(MusicTrack.fromJson(Map<String, dynamic>.from(jsonDecode(value)))); } catch (_) {}
+      }
+      if (mounted) setState(() => _blacklistedTracks = restored);
+    } catch (_) {}
+  }
+
+  Future<void> _saveBlacklist() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('music_one_blacklisted_tracks',
+      _blacklistedTracks.map((track) => jsonEncode(track.toJson())).toList());
+  }
+
+  Future<void> _toggleBlacklist(MusicTrack track) async {
+    final exists = _blacklistedTrackIds.contains(track.id);
+    setState(() {
+      _blacklistedTracks.removeWhere((item) => item.id == track.id);
+      if (!exists) _blacklistedTracks.add(track);
+    });
+    await _saveBlacklist();
+    if (!exists && _currentTrack?.id == track.id) {
+      await _player.stop();
+      if (mounted) setState(() { _playerState = PlayerState.stopped; _currentTrack = null; });
+      await _playNext();
+    }
+    if (mounted) _showMessage(exists ? 'Трек удалён из чёрного списка.' : 'Трек добавлен в чёрный список.');
+  }
+
   Future<void> _toggleFavorite(MusicTrack track) async {
     setState(() {
       final index = _favorites.indexWhere((item) => item.id == track.id);
@@ -2896,6 +2955,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       (id: 'next', title: 'Играть следующим', icon: Icons.skip_next_rounded),
       (id: 'end', title: 'Добавить в конец очереди', icon: Icons.queue_music_rounded),
       (id: 'dislike', title: 'Не нравится', icon: Icons.thumb_down_alt_outlined),
+      (id: 'blacklist', title: _blacklistedTrackIds.contains(track.id) ? 'Убрать из чёрного списка' : 'В чёрный список', icon: Icons.block_rounded),
       (id: 'playlist', title: 'Добавить в плейлист', icon: Icons.playlist_add_rounded),
       (id: 'share', title: 'Поделиться', icon: Icons.share_outlined),
       (id: 'album', title: 'Перейти к альбому', icon: Icons.album_outlined),
@@ -2992,6 +3052,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         break;
       case 'trailer':
         _showMessage('Трейлер для этой композиции пока не предоставлен каталогом.');
+        break;
+      case 'blacklist':
+        await _toggleBlacklist(track);
         break;
       case 'dislike':
         final prefs = await SharedPreferences.getInstance();
@@ -4613,6 +4676,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   DropdownMenuItem(value: 'custom', child: Text('Порядок')),
                   DropdownMenuItem(value: 'title', child: Text('Название')),
                   DropdownMenuItem(value: 'artist', child: Text('Исполнитель')),
+                   DropdownMenuItem(value: 'genre', child: Text('Жанр')),
                   DropdownMenuItem(value: 'album', child: Text('Альбом')),
                   DropdownMenuItem(value: 'durationAsc', child: Text('Короткие сначала')),
                   DropdownMenuItem(value: 'duration', child: Text('Длительность ↓')),
@@ -4688,7 +4752,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final activeTracks = activeSmartMix?.tracks ??
         (activeName == '__downloads__' ? _offlineTracks.map((item) => item.track).toList() :
         activeName == '__favorites__' ? _favorites : activeName == '__recent__'
-            ? _recentTracks : (activeName == null ? null : _playlists[activeName]));
+            ? _recentTracks : activeName == '__blacklist__' ? _blacklistedTracks : (activeName == null ? null : _playlists[activeName]));
     final visibleActiveTracks = activeTracks == null
         ? <MusicTrack>[]
         : filterAndSortLibraryTracks(
@@ -4706,6 +4770,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             activeName == '__downloads__' ? 'Офлайн-загрузки' :
             activeName == '__favorites__' ? 'Избранное' :
             activeName == '__recent__' ? 'Недавно прослушано' :
+            activeName == '__blacklist__' ? 'Чёрный список' :
             activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
             style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
           if (activeName == null) ...[
@@ -4728,13 +4793,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           activeName == null
               ? 'Твоя музыка и собственные подборки.'
               : activeSmartMix != null ? activeSmartMix.description :
-          activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__'
+          activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__'
               ? '${activeTracks?.length ?? 0} треков'
               : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
-        if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName?.startsWith('__smart_') == true) ...[
+        if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__' || activeName?.startsWith('__smart_') == true) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
               onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
@@ -4758,8 +4823,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 12),
           if (activeTracks == null || activeTracks.isEmpty)
             _messageState(
-              activeSmartMix?.title ?? (activeName == '__downloads__' ? 'Офлайн-библиотека пуста' : activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто'),
-              activeSmartMix?.description ?? (activeName == '__downloads__' ? 'Сохраняй разрешённые к загрузке композиции через меню трека — они будут доступны без интернета.' : activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.'),
+              activeSmartMix?.title ?? (activeName == '__downloads__' ? 'Офлайн-библиотека пуста' : activeName == '__recent__' ? 'История пока пуста' : activeName == '__blacklist__' ? 'Чёрный список пуст' : 'Пока здесь пусто'),
+              activeSmartMix?.description ?? (activeName == '__downloads__' ? 'Сохраняй разрешённые к загрузке композиции через меню трека — они будут доступны без интернета.' : activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : activeName == '__blacklist__' ? 'Добавляй треки через меню с тремя точками, чтобы MUSIC ONE больше не включал их.' : 'Добавляй треки в избранное сердечком.'),
             )
           else ...[
             _libraryControls(activeTracks),
@@ -6301,7 +6366,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               color: selected ? Colors.white : const Color(0xFFAAA49A),
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             )),
-            onTap: () => setState(() => _selectedTab = index),
+            onTap: () => setState(() {
+               _selectedTab = index;
+               if (index == 2) {
+                 _activePlaylistName = null;
+                 _playlistSelectionMode = false;
+                 _selectedPlaylistTrackIds.clear();
+                 _librarySearchQuery = '';
+                 _librarySearchController.clear();
+               }
+             }),
           ),
         ),
       ),
