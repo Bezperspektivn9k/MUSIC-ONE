@@ -46,9 +46,12 @@ class AudioPlayer {
       StreamController<PlayerState>.broadcast();
   final StreamController<void> _completeController =
       StreamController<void>.broadcast();
+  final StreamController<String> _errorController =
+      StreamController<String>.broadcast();
 
   late final StreamSubscription<bool> _playingSubscription;
   late final StreamSubscription<bool> _completedSubscription;
+  late final StreamSubscription<String> _errorSubscription;
 
   bool _hasSource = false;
   bool _isPlaying = false;
@@ -72,6 +75,13 @@ class AudioPlayer {
         _emitState();
       }
     });
+    _errorSubscription = _engine.stream.error.listen((message) {
+      _hasSource = false;
+      _isPlaying = false;
+      _isCompleted = false;
+      _emitState();
+      if (!_errorController.isClosed) _errorController.add(message);
+    });
   }
 
   Stream<PlayerState> get onPlayerStateChanged => _stateController.stream;
@@ -81,6 +91,8 @@ class AudioPlayer {
   Stream<Duration> get onDurationChanged => _engine.stream.duration;
 
   Stream<void> get onPlayerComplete => _completeController.stream;
+
+  Stream<String> get onPlayerError => _errorController.stream;
 
   PlayerState get state {
     if (!_hasSource) return PlayerState.stopped;
@@ -106,7 +118,16 @@ class AudioPlayer {
     _isCompleted = false;
     _isPlaying = false;
     _emitState();
-    await _engine.open(media_kit.Media(source.uri), play: true);
+    final media = source is UrlSource
+        ? media_kit.Media(
+            source.uri,
+            httpHeaders: const {
+              'User-Agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
+              'Accept': '*/*',
+            },
+          )
+        : media_kit.Media(source.uri);
+    await _engine.open(media, play: true);
   }
 
   Future<void> pause() => _engine.pause();
@@ -128,8 +149,10 @@ class AudioPlayer {
     _disposed = true;
     await _playingSubscription.cancel();
     await _completedSubscription.cancel();
+    await _errorSubscription.cancel();
     await _engine.dispose();
     await _stateController.close();
     await _completeController.close();
+    await _errorController.close();
   }
 }
