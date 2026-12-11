@@ -1158,6 +1158,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _loadPlaybackSession() async {
     try {
+      await _loadBlacklist();
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('music_one_playback_session');
       if (raw != null) {
@@ -1169,6 +1170,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             try {
               final track = MusicTrack.fromJson(Map<String, dynamic>.from(item as Map));
               if (track.id.isNotEmpty && track.audio.isNotEmpty &&
+                  !_blacklistedTrackIds.contains(track.id) &&
                   !restoredQueue.any((saved) => saved.id == track.id)) {
                 restoredQueue.add(track);
               }
@@ -1180,7 +1182,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         if (rawTrack is Map) {
           try {
             restoredTrack = MusicTrack.fromJson(Map<String, dynamic>.from(rawTrack));
-            if (restoredTrack.id.isEmpty || restoredTrack.audio.isEmpty) {
+            if (restoredTrack.id.isEmpty || restoredTrack.audio.isEmpty ||
+                _blacklistedTrackIds.contains(restoredTrack.id)) {
               restoredTrack = null;
             }
           } catch (_) {}
