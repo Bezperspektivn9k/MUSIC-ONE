@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -215,7 +215,10 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         const SizedBox(height: 18),
         Text(_description, style: const TextStyle(color: Color(0xFFAAA99F), fontSize: 12, height: 1.5)),
         const SizedBox(height: 22),
-        TextField(
+        Material(
+          color: const Color(0xFF171A17),
+          borderRadius: BorderRadius.circular(14),
+          child: TextField(
           controller: _searchController,
           textInputAction: TextInputAction.search,
           onSubmitted: (_) => _load(),
@@ -227,6 +230,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             },
             prefixIcon: Icon(Icons.search_rounded, color: widget.accent),
             suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _load),
+          ),
           ),
         ),
         const SizedBox(height: 22),
