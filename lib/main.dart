@@ -638,8 +638,40 @@ class JamendoService {
   }
 
   Future<List<MusicTrack>> getAlbumTracks(String id) async {
-    final rows = await _requestEndpoint('albums/tracks/', {'album_id': id, 'limit': '40', 'audioformat': 'mp32'});
-    return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
+    if (id.trim().isEmpty) return [];
+    List<Map<String, dynamic>> rows;
+    try {
+      // Jamendo's albums/tracks method expects the album identifier in "id",
+      // not "album_id". The latter belongs to the tracks method.
+      rows = await _requestEndpoint('albums/tracks/', {
+        'id': id,
+        'limit': '40',
+        'audioformat': 'mp32',
+      });
+    } catch (error) {
+      // If the album-specific endpoint is temporarily unavailable, use the
+      // general tracks endpoint with its documented album_id filter.
+      if (!_isTemporaryServerError(error)) rethrow;
+      rows = await _requestEndpoint('tracks/', {
+        'album_id': id,
+        'limit': '40',
+        'audioformat': 'mp32',
+        'type': 'albumtrack',
+        'include': 'musicinfo',
+      });
+    }
+    return rows
+        .map(MusicTrack.fromJson)
+        .where((item) => item.id.isNotEmpty && item.audio.isNotEmpty)
+        .toList();
+  }
+
+  bool _isTemporaryServerError(Object error) {
+    final message = error.toString();
+    return message.contains('429') ||
+        message.contains('502') ||
+        message.contains('503') ||
+        message.contains('504');
   }
 
   Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) {
@@ -665,10 +697,23 @@ class JamendoService {
     if (pending != null) return pending;
 
     final request = () async {
-      final response = await _client.get(uri).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) {
-        throw Exception('Ошибка сервера: ${response.statusCode}');
+      http.Response response;
+      for (var attempt = 0; ; attempt++) {
+        response = await _client.get(uri).timeout(const Duration(seconds: 20));
+        if (response.statusCode == 200) break;
+
+        final retryable = response.statusCode == 429 ||
+            response.statusCode == 502 ||
+            response.statusCode == 503 ||
+            response.statusCode == 504;
+        if (!retryable || attempt >= 2) {
+          throw Exception('Ошибка сервера: ${response.statusCode}');
+        }
+        // Jamendo occasionally returns gateway/rate-limit errors. Retry
+        // briefly before surfacing the failure to the UI.
+        await Future.delayed(Duration(milliseconds: 450 * (attempt + 1)));
       }
+
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded['headers']?['status'] != 'success') {
         throw Exception(decoded['headers']?['error_message'] ?? 'Ошибка Jamendo API');
