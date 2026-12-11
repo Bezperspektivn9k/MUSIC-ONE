@@ -41,7 +41,7 @@ class UrlSource extends AudioSource {
 /// Keeps MUSIC ONE's existing playback API while using media_kit underneath.
 /// This lets the UI and queue logic remain independent from the native engine.
 class AudioPlayer {
-  final media_kit.Player _engine = media_kit.Player();
+  late final media_kit.Player _engine;
   final StreamController<PlayerState> _stateController =
       StreamController<PlayerState>.broadcast();
   final StreamController<void> _completeController =
@@ -59,6 +59,10 @@ class AudioPlayer {
   bool _disposed = false;
 
   AudioPlayer() {
+    // Also initialize when the player is created by widget tests or another
+    // entry point that does not call main(). This must happen before Player().
+    initializeAudioEngine();
+    _engine = media_kit.Player();
     _playingSubscription = _engine.stream.playing.listen((playing) {
       _isPlaying = playing;
       _emitState();
