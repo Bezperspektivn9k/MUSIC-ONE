@@ -4691,6 +4691,112 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         child: const Icon(Icons.music_note_rounded, color: defaultAccent),
       );
 
+  void _addCatalogResultsToQueue(List<MusicTrack> tracks) {
+    final playable = tracks.where((track) =>
+        track.id.isNotEmpty && track.audio.trim().isNotEmpty).toList();
+    final before = _queue.length;
+    final current = _currentTrack;
+    final updated = appendTracksToPlaybackQueue(
+      queue: _queue,
+      incoming: playable,
+      currentTrack: current,
+    );
+    final added = updated.length - before -
+        (_queue.isEmpty && current != null ? 1 : 0);
+    if (added <= 0) {
+      _showMessage('Все доступные треки уже находятся в очереди.');
+      return;
+    }
+    setState(() {
+      _queue = updated;
+      if (_queueIndex < 0 && current != null) _queueIndex = 0;
+    });
+    _schedulePlaybackSessionSave();
+    _showMessage('В очередь добавлено: $added.');
+  }
+
+  Future<void> _addCatalogResultsToFavorites(List<MusicTrack> tracks) async {
+    final playable = tracks.where((track) =>
+        track.id.isNotEmpty && track.audio.trim().isNotEmpty).toList();
+    final before = _favorites.length;
+    final updated = mergeMusicTracks(existing: _favorites, incoming: playable);
+    final added = updated.length - before;
+    if (added <= 0) {
+      _showMessage('Все доступные треки уже в избранном.');
+      return;
+    }
+    setState(() => _favorites = updated);
+    await _saveFavorites();
+    if (mounted) _showMessage('В избранное добавлено: $added.');
+  }
+
+  Widget _catalogBatchActions(List<MusicTrack> tracks) {
+    final playableCount = tracks.where((track) =>
+        track.id.isNotEmpty && track.audio.trim().isNotEmpty).length;
+    if (playableCount == 0) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF171512),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'ДЕЙСТВИЯ С ПОДБОРКОЙ',
+                  style: TextStyle(
+                    color: _accent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              Text(
+                '$playableCount доступно',
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () => _playCollection(tracks),
+                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: const Text('Слушать все'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _playCollection(tracks, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded, size: 17),
+                label: const Text('Перемешать'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _addCatalogResultsToQueue(tracks),
+                icon: const Icon(Icons.queue_music_rounded, size: 17),
+                label: const Text('В очередь'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _addCatalogResultsToFavorites(tracks),
+                icon: const Icon(Icons.favorite_border_rounded, size: 17),
+                label: const Text('В избранное'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _trackContent(
     List<MusicTrack> tracks, {
     String? reorderPlaylistName,
@@ -4840,7 +4946,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }).toList();
 
     if (reorderPlaylistName == null) {
-      return Column(children: rows);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_selectedTab == 1 && _catalogMode == 0)
+            _catalogBatchActions(tracks),
+          ...rows,
+        ],
+      );
     }
     return ReorderableListView.builder(
       shrinkWrap: true,
