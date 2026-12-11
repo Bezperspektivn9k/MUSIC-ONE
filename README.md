@@ -1,5 +1,28 @@
 # MUSIC ONE
 
+## Current 2.26 development
+
+- Track metadata now retains Jamendo artist and album IDs, allowing catalogue navigation to resolve the exact artist or album instead of relying only on display names.
+- Artist names shown below tracks are clickable and open the artist catalogue page with its available tracks and follow action.
+- Album names shown below tracks are clickable and open the matching album page with its track list.
+- If an older or incomplete track record has no catalogue ID, navigation attempts an exact name match and explains when the page cannot be found.
+
+
+## Current 2.25 development
+
+- Artist and album search results now open contextual catalogue detail headers with artwork and identifying metadata.
+- Artist detail pages expose the existing follow/favorite-artist action and reflect its saved state.
+- Detail headers sit above the current artist/album track list, so the existing play, shuffle, queue and Favorites batch actions work with the complete loaded collection.
+- Starting a new text search clears the previous detail context.
+
+
+## Current 2.24 development
+
+- Catalogue search results now support batch playback, shuffled playback, adding all playable results to the queue, and adding the whole visible result set to Favorites.
+- Batch actions respect the current catalogue filters and sorting, ignore entries without playable audio, and avoid duplicate queue or Favorites entries.
+- Queue updates preserve the existing playback order and current track; Favorites are saved through the existing local persistence.
+
+
 MUSIC ONE is a Flutter music discovery and streaming application for Windows and Android.
 
 ## Core catalogue and library
@@ -244,3 +267,12 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Download permission metadata distinguishes an explicit denial from missing permission information, so MUSIC ONE never incorrectly claims that the rightsholder denied a download when Jamendo omitted the field.
 - Duplicate download taps are guarded while a track is being saved, and the menu shows the in-progress state.
 - Updated package version to 2.22.1+25.
+
+
+## MUSIC ONE 2.23 — catalogue controls
+
+- Added local catalogue filters for playable tracks and tracks explicitly permitted for offline download.
+- Added result sorting by provider relevance, title, artist, shortest duration, and longest duration.
+- Filters are applied to the current result set and do not trigger additional network requests or change saved library order.
+- Added focused unit tests for filter correctness, explicit download permission, sorting, and default provider ordering.
+- Updated package version to 2.23.0+26.
