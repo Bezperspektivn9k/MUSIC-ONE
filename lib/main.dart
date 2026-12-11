@@ -90,6 +90,21 @@ List<MusicTrack> buildPlaybackQueue({
 
 /// Filters a local collection by title, artist, or album and sorts a copy.
 /// The source collection is never mutated, preserving custom playlist order.
+List<MusicTrack> reorderMusicTracks({
+  required Iterable<MusicTrack> tracks,
+  required int oldIndex,
+  required int newIndex,
+}) {
+  final result = List<MusicTrack>.from(tracks);
+  if (oldIndex < 0 || oldIndex >= result.length ||
+      newIndex < 0 || newIndex >= result.length || oldIndex == newIndex) {
+    return result;
+  }
+  final track = result.removeAt(oldIndex);
+  result.insert(newIndex, track);
+  return result;
+}
+
 List<MusicTrack> filterAndSortLibraryTracks({
   required Iterable<MusicTrack> tracks,
   required String query,
@@ -1127,12 +1142,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     final queueMirrorsPlaylist = _queue.length == tracks.length &&
         tracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final reorderedTracks = reorderMusicTracks(
+      tracks: tracks,
+      oldIndex: oldIndex,
+      newIndex: newIndex,
+    );
     setState(() {
-      final track = tracks.removeAt(oldIndex);
-      tracks.insert(newIndex, track);
+      _playlists[name] = reorderedTracks;
       if (queueMirrorsPlaylist) {
-        final queueTrack = _queue.removeAt(oldIndex);
-        _queue.insert(newIndex, queueTrack);
+        final reorderedQueue = reorderMusicTracks(
+          tracks: _queue,
+          oldIndex: oldIndex,
+          newIndex: newIndex,
+        );
+        _queue = reorderedQueue;
         if (_queueIndex == oldIndex) {
           _queueIndex = newIndex;
         } else if (oldIndex < _queueIndex && newIndex >= _queueIndex) {
