@@ -4132,6 +4132,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     return _settingsGroup('ТВОЯ МУЗЫКАЛЬНАЯ КОЛЛЕКЦИЯ', [
       Wrap(spacing: 8, runSpacing: 8, children: [
         _profileStat('${insights.uniqueTracks}', 'Уникальных треков', Icons.library_music_rounded),
+        _profileStat('${insights.playableTracks}', 'Доступно онлайн', Icons.cloud_done_rounded),
         _profileStat('${insights.uniqueArtists}', 'Исполнителей', Icons.mic_rounded),
         _profileStat('${insights.uniqueAlbums}', 'Альбомов', Icons.album_rounded),
         _profileStat(insights.totalDurationLabel, 'Известная длительность', Icons.schedule_rounded),
