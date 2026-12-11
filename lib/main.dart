@@ -2998,7 +2998,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         final disliked = prefs.getStringList('music_one_disliked_tracks') ?? <String>[];
         if (!disliked.contains(track.id)) disliked.add(track.id);
         await prefs.setStringList('music_one_disliked_tracks', disliked);
-        if (mounted) _showMessage('Учтём: этот трек тебе не нравится.');
+        if (mounted) _showMessage('Отметка «Не нравится» сохранена на этом устройстве.');
         break;
       case 'report':
         await showDialog<void>(
