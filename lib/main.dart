@@ -629,6 +629,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   int _catalogMode = 0;
+  String _catalogSortMode = 'relevance';
+  bool _catalogPlayableOnly = false;
+  bool _catalogDownloadableOnly = false;
   int _searchRequestId = 0;
   int _catalogRequestId = 0;
   int _recommendationRequestId = 0;
@@ -679,6 +682,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<void>? _completeSubscription;
 
   bool get _isPlaying => _playerState == PlayerState.playing;
+  List<MusicTrack> get _visibleCatalogResults {
+    final rows = _searchResults.where((track) {
+      if (_catalogPlayableOnly && track.audio.trim().isEmpty) return false;
+      if (_catalogDownloadableOnly && !canDownloadTrack(track)) return false;
+      return true;
+    }).toList();
+    switch (_catalogSortMode) {
+      case 'title':
+        rows.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        break;
+      case 'artist':
+        rows.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
+        break;
+      case 'duration':
+        rows.sort((a, b) => a.duration.compareTo(b.duration));
+        break;
+      case 'duration_desc':
+        rows.sort((a, b) => b.duration.compareTo(a.duration));
+        break;
+    }
+    return rows;
+  }
+
   List<MusicTrack> get _visibleTracks => _selectedTab == 1
       ? _searchResults
       : _selectedTab == 2
@@ -3398,6 +3424,45 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               },
             ),
           ]),
+          if (_catalogMode == 0 && _searchResults.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'РЕЗУЛЬТАТЫ · ${_visibleCatalogResults.length} ИЗ ${_searchResults.length}',
+                    style: const TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                DropdownButton<String>(
+                  value: _catalogSortMode,
+                  underline: const SizedBox.shrink(),
+                  dropdownColor: const Color(0xFF211F1B),
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                  items: const [
+                    DropdownMenuItem(value: 'relevance', child: Text('По релевантности')),
+                    DropdownMenuItem(value: 'title', child: Text('По названию')),
+                    DropdownMenuItem(value: 'artist', child: Text('По исполнителю')),
+                    DropdownMenuItem(value: 'duration', child: Text('Сначала короче')),
+                    DropdownMenuItem(value: 'duration_desc', child: Text('Сначала длиннее')),
+                  ],
+                  onChanged: (value) { if (value != null) setState(() => _catalogSortMode = value); },
+                ),
+              ],
+            ),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              FilterChip(
+                label: const Text('Только доступные'),
+                selected: _catalogPlayableOnly,
+                onSelected: (value) => setState(() => _catalogPlayableOnly = value),
+              ),
+              FilterChip(
+                label: const Text('Можно скачать'),
+                selected: _catalogDownloadableOnly,
+                onSelected: (value) => setState(() => _catalogDownloadableOnly = value),
+              ),
+            ]),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 12),
           if (_searching || _catalogLoading)
             const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
@@ -3405,10 +3470,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Не удалось выполнить поиск', _searchError ?? _catalogError!)
           else if (_searchController.text.isEmpty)
             _messageState('Найди свою музыку', 'Введи запрос и выбери: треки, исполнители или альбомы.')
-          else if (_catalogMode == 0 && _searchResults.isEmpty)
+          else if (_catalogMode == 0 && _visibleCatalogResults.isEmpty)
             _messageState('Ничего не найдено', 'Попробуй другой запрос.')
           else if (_catalogMode == 0)
-            _trackContent(_searchResults)
+            _trackContent(_visibleCatalogResults)
           else if (_catalogMode == 1 && _artistResults.isEmpty)
             _messageState('Исполнители не найдены', 'Попробуй изменить запрос.')
           else if (_catalogMode == 1)
