@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -167,6 +167,49 @@ void main() {
     );
 
     expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
+  test('library search matches title, artist, and album without changing source order', () {
+    final tracks = [
+      MusicTrack(id: 'b', title: 'Zulu', artist: 'North Star', album: 'Blue Hour', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'a', title: 'Afterglow', artist: 'Night Signal', album: 'City Lights', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'c', title: 'Quiet Road', artist: 'Another Artist', album: 'Night Drive', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 180),
+      MusicTrack(id: 'd', title: 'Nightfall', artist: 'Daylight', album: 'Dawn', image: '', audio: 'https://example.com/d.mp3', license: '', shareUrl: '', duration: 90),
+    ];
+
+    final filtered = filterAndSortLibraryTracks(
+      tracks: tracks,
+      query: 'night',
+      sortMode: 'custom',
+    );
+
+    expect(filtered.map((track) => track.id).toList(), ['a', 'c', 'd']);
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
+  });
+
+  test('library sorting supports title, artist, and longest duration', () {
+    final tracks = [
+      MusicTrack(id: 'b', title: 'Zulu', artist: 'North Star', album: '', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'a', title: 'Afterglow', artist: 'Night Signal', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'c', title: 'Quiet Road', artist: 'Another Artist', album: '', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 180),
+    ];
+
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'title')
+          .map((track) => track.id).toList(),
+      ['a', 'c', 'b'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'artist')
+          .map((track) => track.id).toList(),
+      ['c', 'a', 'b'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'duration')
+          .map((track) => track.id).toList(),
+      ['a', 'c', 'b'],
+    );
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
   });
 
   test('synced lyrics parser sorts timestamps and handles fractional seconds', () {
