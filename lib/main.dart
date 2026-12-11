@@ -478,7 +478,7 @@ class JamendoService {
 
   Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
     final batches = await Future.wait(
-      genres.take(4).map((genre) async {
+      genres.take(5).map((genre) async {
         try {
           return await search(genre);
         } catch (_) {
