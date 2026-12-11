@@ -1377,50 +1377,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _exportListeningHistory() async {
-    if (_listeningHistory.isEmpty) {
-      _showMessage('Журнал пока пуст. Запусти несколько треков.');
-      return;
-    }
-    try {
-      final bytes = Uint8List.fromList(utf8.encode(
-        const JsonEncoder.withIndent('  ').convert({
-          'format': 'music-one-listening-history',
-          'version': 1,
-          'events': _listeningHistory.map((event) => event.toJson()).toList(),
-        }),
-      ));
-      final path = await FilePicker.saveFile(
-        dialogTitle: 'Экспортировать журнал прослушивания',
-        fileName: 'music_one_listening_history.json',
-        bytes: bytes,
-      );
-      if (path != null && mounted) _showMessage('Журнал прослушивания экспортирован.');
-    } catch (error) {
-      if (mounted) _showMessage('Не удалось экспортировать журнал: $error');
-    }
-  }
-
-  Future<void> _copyListeningReport() async {
-    final summary = buildListeningSummary(_listeningHistory);
-    final lines = <String>[
-      'MUSIC ONE — МОЯ МУЗЫКАЛЬНАЯ НЕДЕЛЯ',
-      'Всего запусков: ${summary.totalPlays}',
-      'За последние 7 дней: ${summary.playsLastSevenDays}',
-      'Активных дней: ${summary.activeDays}',
-      'Текущая серия: ${summary.currentStreak} дн.',
-      'Лучшая серия: ${summary.bestStreak} дн.',
-      '',
-      'ТОП ТРЕКОВ',
-      ...summary.topTracks.map((item) => '${item.track.artist} — ${item.track.title} · ${item.plays}'),
-      '',
-      'ТОП ИСПОЛНИТЕЛЕЙ',
-      ...summary.topArtists.map((item) => '${item.artist} · ${item.plays} запусков'),
-    ];
-    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
-    if (mounted) _showMessage('Музыкальный отчёт скопирован.');
-  }
-
   Future<void> _confirmClearRecent() async {
     if (_recentTracks.isEmpty && _playCount == 0 && _listeningHistory.isEmpty) return;
     final confirmed = await showDialog<bool>(
@@ -5075,13 +5031,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _chooseProfileAvatar() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFile(
         type: FileType.image,
-        allowMultiple: false,
-        withData: false,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final path = result.files.single.path;
+      if (result == null || !mounted) return;
+      final path = result.path;
       if (path == null || path.trim().isEmpty) {
         _showMessage('Не удалось открыть выбранное изображение.');
         return;
