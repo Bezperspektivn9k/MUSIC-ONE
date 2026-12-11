@@ -3601,7 +3601,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         );
       });
 
-  Future<void> _showProfileImage(String url, String fileName) async {
+  Future<void> _showProfileImage(String url) async {
     if (url.trim().isEmpty) return;
     await showDialog<void>(
       context: context,
@@ -3617,25 +3617,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ])),
             Flexible(child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain,
               errorBuilder: (_, _, _) => _coverPlaceholder()))),
-            Padding(padding: const EdgeInsets.all(14), child: FilledButton.icon(
-              onPressed: () async {
-                try {
-                  final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
-                  if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
-                  final saved = await FilePicker.saveFile(
-                    dialogTitle: 'Сохранить изображение',
-                    fileName: fileName,
-                    bytes: response.bodyBytes,
-                  );
-                  if (dialogContext.mounted && saved != null) {
-                    Navigator.pop(dialogContext);
-                    if (mounted) _showMessage('Изображение сохранено.');
-                  }
-                } catch (error) {
-                  if (mounted) _showMessage('Не удалось сохранить изображение: $error');
-                }
-              },
-              icon: const Icon(Icons.download_rounded), label: const Text('Скачать изображение'))),
+            const SizedBox(height: 14),
           ]),
         ),
       ),
@@ -3702,7 +3684,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             child: Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 64, height: 64,
                 child: album.image.isNotEmpty ? GestureDetector(
-                  onTap: () => _showProfileImage(album.image, 'music-one-release.jpg'),
+                  onTap: () => _showProfileImage(album.image),
                   child: Image.network(album.image, fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => _coverPlaceholder()))
                   : _coverPlaceholder())),
@@ -3768,7 +3750,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _messageState('Видеоклипы пока не индексируются', 'Jamendo предоставляет аудиокаталог, но не отдаёт проверенный список официальных клипов.'),
       const SizedBox(height: 10),
       OutlinedButton.icon(
-        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/results?search_query=${Uri.encodeComponent(artist.name)}+official+music+video'), mode: LaunchMode.externalApplication),
+        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/results?search_query=${Uri.encodeComponent(artist.name)}+official+channel&sp=EgIQAg%253D%253D'), mode: LaunchMode.externalApplication),
         icon: const Icon(Icons.ondemand_video_rounded), label: const Text('Найти клипы на YouTube')),
     ]);
     Widget addedSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3794,7 +3776,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             border: Border.all(color: _accent.withValues(alpha: .3))),
           child: Column(children: [
             GestureDetector(
-              onTap: artist.image.isEmpty ? null : () => _showProfileImage(artist.image, 'music-one-artist.jpg'),
+              onTap: artist.image.isEmpty ? null : () => _showProfileImage(artist.image),
               child: Stack(alignment: Alignment.bottomRight, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(100), child: SizedBox(width: 154, height: 154,
                   child: artist.image.isNotEmpty ? Image.network(artist.image, fit: BoxFit.cover,
@@ -3826,17 +3808,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               OutlinedButton.icon(onPressed: () => _togglePreferredArtist(artist),
                 icon: Icon(followed ? Icons.star_rounded : Icons.star_border_rounded),
                 label: Text(followed ? 'В любимых' : 'Следить')),
-              if (artist.image.isNotEmpty) OutlinedButton.icon(
-                onPressed: () async {
-                  try {
-                    final response = await http.get(Uri.parse(artist.image)).timeout(const Duration(seconds: 25));
-                    if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
-                    final saved = await FilePicker.saveFile(dialogTitle: 'Сохранить аватар исполнителя',
-                      fileName: 'music-one-artist.jpg', bytes: response.bodyBytes);
-                    if (saved != null && mounted) _showMessage('Аватар сохранён.');
-                  } catch (error) { if (mounted) _showMessage('Не удалось сохранить аватар: $error'); }
-                },
-                icon: const Icon(Icons.download_rounded), label: const Text('Скачать аватар')),
             ]),
           ]),
         ),
