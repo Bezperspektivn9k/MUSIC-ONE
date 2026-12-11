@@ -41,7 +41,8 @@ class AccountService {
       (key.startsWith('music_one_') &&
           key != 'music_one_profile_avatar' &&
           key != 'music_one_profile_banner' &&
-          key != 'music_one_playback_session') ||
+          key != 'music_one_playback_session' &&
+          key != 'music_one_favorites_dirty') ||
       key == 'jamendo_favorites';
 
   static bool _isSyncableValue(Object? value) =>
@@ -91,6 +92,7 @@ class AccountService {
         'payload': localPayload,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
+      await prefs.setBool('music_one_favorites_dirty', false);
       return false;
     }
 
@@ -99,10 +101,10 @@ class AccountService {
       throw const FormatException('Облачная копия имеет неверный формат.');
     }
 
-    // Cloud values remain authoritative for settings. Favorites are different:
-    // when this device has a saved favorites list, manual sync publishes its
-    // current contents (including removals). On a fresh device with no local
-    // favorites key, the cloud list is kept and restored below.
+    // Cloud values remain authoritative for settings. Favorites are
+    // uploaded only when changed locally. If an older cloud snapshot has no
+    // favorites key, migrate the local list once; a fresh device without a
+    // local favorites key restores the cloud list instead.
     final mergedPayload = Map<String, dynamic>.from(raw);
     var needsUpload = false;
 
@@ -115,11 +117,13 @@ class AccountService {
     }
 
     final localFavorites = localPayload['jamendo_favorites'];
+    final favoritesDirty = prefs.getBool('music_one_favorites_dirty') ?? false;
     if (localFavorites is List && localFavorites.every((item) => item is String)) {
-      final cloudFavorites = mergedPayload['jamendo_favorites'];
-      if (!_sameStringList(localFavorites, cloudFavorites)) {
-        mergedPayload['jamendo_favorites'] = List<String>.from(localFavorites);
-        needsUpload = true;
+      if (!mergedPayload.containsKey('jamendo_favorites') || favoritesDirty) {
+        if (!_sameStringList(localFavorites, mergedPayload['jamendo_favorites'])) {
+          mergedPayload['jamendo_favorites'] = List<String>.from(localFavorites);
+          needsUpload = true;
+        }
       }
     }
 
@@ -146,6 +150,7 @@ class AccountService {
         await prefs.setStringList(entry.key, List<String>.from(value));
       }
     }
+    await prefs.setBool('music_one_favorites_dirty', false);
     return true;
   }
 
