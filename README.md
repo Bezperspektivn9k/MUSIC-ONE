@@ -80,6 +80,12 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.15 development
+
+- Selected tracks can be moved from one custom playlist to another with a confirmation step; the source and destination are saved together.
+- Moving tracks preserves source order, appends only missing tracks to the destination, and avoids duplicate entries.
+- Added regression tests for move behavior, duplicate handling, and source/destination immutability.
+
 ## Current 2.14 development
 
 - Multi-select playlist actions can copy selected tracks into another custom playlist without changing the source playlist.
@@ -165,7 +171,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-14` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-15` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
