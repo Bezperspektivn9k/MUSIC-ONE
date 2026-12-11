@@ -88,6 +88,37 @@ List<MusicTrack> buildPlaybackQueue({
   return [selected, ...remaining];
 }
 
+/// Filters a local collection by title, artist, or album and sorts a copy.
+/// The source collection is never mutated, preserving custom playlist order.
+List<MusicTrack> filterAndSortLibraryTracks({
+  required Iterable<MusicTrack> tracks,
+  required String query,
+  required String sortMode,
+}) {
+  final cleanQuery = query.trim().toLowerCase();
+  final result = tracks.where((track) {
+    if (cleanQuery.isEmpty) return true;
+    return track.title.toLowerCase().contains(cleanQuery) ||
+        track.artist.toLowerCase().contains(cleanQuery) ||
+        track.album.toLowerCase().contains(cleanQuery);
+  }).toList();
+
+  switch (sortMode) {
+    case 'title':
+      result.sort((a, b) =>
+          a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      break;
+    case 'artist':
+      result.sort((a, b) =>
+          a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
+      break;
+    case 'duration':
+      result.sort((a, b) => b.duration.compareTo(a.duration));
+      break;
+  }
+  return result;
+}
+
 class MusicArtist {
   final String id;
   final String name;
@@ -278,12 +309,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _librarySearchController = TextEditingController();
   final Random _random = Random();
 
   List<MusicTrack> _popular = [];
   List<MusicTrack> _searchResults = [];
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
+  String _librarySearchQuery = '';
+  String _librarySortMode = 'custom';
   Map<String, List<MusicTrack>> _playlists = {};
   String? _activePlaylistName;
   List<MusicTrack> _queue = [];
@@ -410,6 +444,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
     _searchController.dispose();
+    _librarySearchController.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -2412,6 +2447,72 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ],
       );
 
+  Widget _libraryControls(List<MusicTrack> tracks) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _librarySearchController,
+            onChanged: (value) => setState(() => _librarySearchQuery = value),
+            decoration: InputDecoration(
+              hintText: 'Найти в этой подборке',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _librarySearchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Очистить поиск',
+                      onPressed: () {
+                        _librarySearchController.clear();
+                        setState(() => _librarySearchQuery = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+              filled: true,
+              fillColor: const Color(0xFF171512),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              const Icon(Icons.sort_rounded, size: 17, color: Colors.white54),
+              const SizedBox(width: 7),
+              const Text(
+                'Сортировка',
+                style: TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+              const Spacer(),
+              DropdownButton<String>(
+                value: _librarySortMode,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'custom', child: Text('Порядок')),
+                  DropdownMenuItem(value: 'title', child: Text('Название')),
+                  DropdownMenuItem(value: 'artist', child: Text('Исполнитель')),
+                  DropdownMenuItem(value: 'duration', child: Text('Длительность ↓')),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _librarySortMode = value);
+                  }
+                },
+              ),
+            ],
+          ),
+          if (_librarySearchQuery.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${filterAndSortLibraryTracks(tracks: tracks, query: _librarySearchQuery, sortMode: _librarySortMode).length} совпадений',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
+              ),
+            ),
+        ],
+      );
+
   Widget _libraryPage() {
     final activeName = _activePlaylistName;
     final activeTracks = activeName == '__favorites__'
@@ -2419,6 +2520,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         : activeName == '__recent__'
             ? _recentTracks
             : (activeName == null ? null : _playlists[activeName]);
+    final visibleActiveTracks = activeTracks == null
+        ? <MusicTrack>[]
+        : filterAndSortLibraryTracks(
+            tracks: activeTracks,
+            query: _librarySearchQuery,
+            sortMode: _librarySortMode,
+          );
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
       children: [
@@ -2440,22 +2548,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         if (activeName == '__favorites__' || activeName == '__recent__') ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: activeTracks == null || activeTracks.isEmpty ? null : () {
-                setState(() {
-                  _queue = List<MusicTrack>.from(activeTracks);
-                  _queueIndex = 0;
-                });
-                _schedulePlaybackSessionSave();
-                _playTrack(activeTracks.first, resetQueue: false);
-              },
+              onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Слушать всё'),
             )),
             IconButton(
               tooltip: 'Перемешать',
-              onPressed: activeTracks == null || activeTracks.isEmpty
+              onPressed: visibleActiveTracks.isEmpty
                   ? null
-                  : () => _playCollection(activeTracks, shuffle: true),
+                  : () => _playCollection(visibleActiveTracks, shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
             ),
             if (activeName == '__recent__')
@@ -2471,23 +2572,25 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто',
               activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.',
             )
-          else
-            _trackContent(activeTracks),
+          else ...[
+            _libraryControls(activeTracks),
+            const SizedBox(height: 12),
+            if (visibleActiveTracks.isEmpty)
+              _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
+            else
+              _trackContent(visibleActiveTracks),
+          ],
         ] else if (activeName != null) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: activeTracks == null || activeTracks.isEmpty ? null : () {
-                setState(() { _queue = List<MusicTrack>.from(activeTracks); _queueIndex = 0; });
-                _schedulePlaybackSessionSave();
-                _playTrack(activeTracks.first, resetQueue: false);
-              },
+              onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
               icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
             const SizedBox(width: 9),
             IconButton(
               tooltip: 'Перемешать плейлист',
-              onPressed: activeTracks == null || activeTracks.isEmpty
+              onPressed: visibleActiveTracks.isEmpty
                   ? null
-                  : () => _playCollection(activeTracks, shuffle: true),
+                  : () => _playCollection(visibleActiveTracks, shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
             ),
             IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
@@ -2495,7 +2598,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
           ]),
           const SizedBox(height: 12),
-          if (activeTracks == null || activeTracks.isEmpty) _messageState('Плейлист пока пуст', 'Добавляй композиции через меню у трека.') else _trackContent(activeTracks),
+          if (activeTracks == null || activeTracks.isEmpty)
+            _messageState('Плейлист пока пуст', 'Добавляй композиции через меню у трека.')
+          else ...[
+            _libraryControls(activeTracks),
+            const SizedBox(height: 12),
+            if (visibleActiveTracks.isEmpty)
+              _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
+            else
+              _trackContent(visibleActiveTracks),
+          ],
         ] else ...[
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
