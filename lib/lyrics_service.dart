@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Returns expired, malformed, and oldest cache keys that exceed the limit.
 /// Kept pure so cache retention can be tested without network access.
 List<String> lyricsCacheKeysToRemove(
@@ -37,15 +40,13 @@ List<String> lyricsCacheKeysToRemove(
   }
 
   valid.sort((a, b) => a.value.compareTo(b.value));
-  final overflow = valid.length - maxEntries.clamp(0, 10000);
+  final safeLimit = maxEntries < 0 ? 0 : maxEntries;
+  final overflow = valid.length - safeLimit;
   if (overflow > 0) {
     expired.addAll(valid.take(overflow).map((entry) => entry.key));
   }
   return expired;
 }
-
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 class LyricsLine {
   final Duration timestamp;
