@@ -3408,7 +3408,7 @@ class _SongScreenState extends State<SongScreen> {
         _lyrics = result;
         _lyricsLoading = false;
       });
-    } catch (error) {
+    } catch (_) {
       if (!mounted || requestId != _lyricsRequestId) return;
       setState(() {
         _lyricsError = 'Не удалось загрузить текст. Проверь подключение и попробуй ещё раз.';
