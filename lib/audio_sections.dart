@@ -224,31 +224,42 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     Object? lastError;
     for (final host in hosts) {
       try {
-        final response = await http.get(
-          Uri.https(host, '/json/stations/search', {
-            'limit': '80',
-            'order': section == 'world' ? 'name' : 'clickcount',
-            'reverse': section == 'world' ? 'false' : 'true',
-            'hidebroken': 'true',
-            'lastcheckok': '1',
-            'hls': 'false',
-            if (query.isNotEmpty) 'name': query,
-            if (section == 'country' && countryCode.isNotEmpty) 'countrycode': countryCode,
-          }),
-          headers: const {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/json'},
-        ).timeout(const Duration(seconds: 9));
-        if (response.statusCode != 200) throw HttpException('Radio Browser вернул код ${response.statusCode}.');
-        final stations = (jsonDecode(response.body) as List)
-            .whereType<Map>()
-            .map((item) => Map<String, dynamic>.from(item))
-            .where((item) =>
-                _value(item, ['name']).isNotEmpty &&
-                _value(item, ['url_resolved', 'url']).startsWith('http') &&
-                _value(item, ['lastcheckok'], '1') == '1' &&
-                _value(item, ['hls'], '0') != '1' &&
-                const {'MP3', 'AAC', 'AAC+'}.contains(_value(item, ['codec']).toUpperCase()))
-            .toList();
-        return _removeDuplicates(stations);
+        // Radio Browser caps one response at 1000 records. Fetch every page
+        // for the selected country instead of silently stopping at 80.
+        final pageSize = section == 'country' ? 1000 : 100;
+        final collected = <Map<String, dynamic>>[];
+        var offset = 0;
+        while (true) {
+          final response = await http.get(
+            Uri.https(host, '/json/stations/search', {
+              'limit': '$pageSize',
+              'offset': '$offset',
+              'order': section == 'world' ? 'name' : 'clickcount',
+              'reverse': section == 'world' ? 'false' : 'true',
+              'hidebroken': 'true',
+              'lastcheckok': '1',
+              if (query.isNotEmpty) 'name': query,
+              if (section == 'country' && countryCode.isNotEmpty) 'countrycode': countryCode,
+            }),
+            headers: const {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/json'},
+          ).timeout(const Duration(seconds: 12));
+          if (response.statusCode != 200) {
+            throw HttpException('Radio Browser вернул код ${response.statusCode}.');
+          }
+          final rawPage = jsonDecode(response.body) as List;
+          final page = rawPage
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .where((item) =>
+                  _value(item, ['name']).isNotEmpty &&
+                  _value(item, ['url_resolved', 'url']).startsWith('http') &&
+                  _value(item, ['lastcheckok'], '1') == '1')
+              .toList();
+          collected.addAll(page);
+          if (section != 'country' || rawPage.length < pageSize) break;
+          offset += rawPage.length;
+        }
+        return _removeDuplicates(collected);
       } catch (error) {
         lastError = error;
       }
