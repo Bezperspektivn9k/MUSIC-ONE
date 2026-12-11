@@ -34,6 +34,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   bool _loadingCountries = false;
   bool _playing = false;
   bool _checkingStations = false;
+  bool _cancelScanRequested = false;
   int _checkedStations = 0;
   int _reachableStations = 0;
   int _unreachableStations = 0;
@@ -308,13 +309,14 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     }
     setState(() {
       _checkingStations = true;
+      _cancelScanRequested = false;
       _checkedStations = stations.length - pending.length;
       _reachableStations = cachedReachable;
       _unreachableStations = cachedUnreachable;
     });
     var nextIndex = 0;
     Future<void> worker() async {
-      while (true) {
+      while (!_cancelScanRequested) {
         final index = nextIndex++;
         if (index >= pending.length) return;
         final station = pending[index];
@@ -343,14 +345,22 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       await Future.wait(List.generate(32, (_) => worker()));
       await _saveHealthCache();
       if (mounted) {
-        final message = pending.isEmpty
-            ? 'Все результаты проверки ещё актуальны. Повторное сканирование не требуется.'
-            : 'Проверено новых станций: ${pending.length}. Доступно $_reachableStations, '
-                'недоступно $_unreachableStations.';
+        final cancelled = _cancelScanRequested;
+        final message = cancelled
+            ? 'Сканирование остановлено. Найденные результаты сохранены.'
+            : pending.isEmpty
+                ? 'Все результаты проверки ещё актуальны. Повторное сканирование не требуется.'
+                : 'Проверено новых станций: ${pending.length}. Доступно $_reachableStations, '
+                    'недоступно $_unreachableStations.';
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
-      if (mounted) setState(() => _checkingStations = false);
+      if (mounted) {
+        setState(() {
+          _checkingStations = false;
+          _cancelScanRequested = false;
+        });
+      }
     }
   }
 
@@ -586,6 +596,16 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       orElse: () => <String, dynamic>{},
     );
     final countryName = _countryLabel(country);
+    final sortedStations = List<Map<String, dynamic>>.from(_stations)
+      ..sort((a, b) {
+        int rank(Map<String, dynamic> station) {
+          final health = _stationHealth[_id(station)];
+          if (health == true) return 0; // доступные — наверху
+          if (health == null) return 1; // ещё не проверенные — следом
+          return 2; // недоступные — внизу
+        }
+        return rank(a).compareTo(rank(b));
+      });
     return ListView(
       padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 26, wide ? 34 : 18, 38),
       children: [
@@ -705,11 +725,15 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           )),
           if (_loading) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent)),
           OutlinedButton.icon(
-            onPressed: _checkingStations || _loading || _stations.isEmpty ? null : _checkAllStations,
+            onPressed: _loading || _stations.isEmpty
+                ? null
+                : _checkingStations
+                    ? () => setState(() => _cancelScanRequested = true)
+                    : _checkAllStations,
             icon: _checkingStations
-                ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent))
+                ? const Icon(Icons.stop_circle_outlined, size: 16)
                 : const Icon(Icons.wifi_tethering_rounded, size: 16),
-            label: Text(_checkingStations ? '$_checkedStations/${_stations.length}' : 'Проверить'),
+            label: Text(_checkingStations ? 'Отменить' : 'Проверить'),
           ),
           IconButton(tooltip: 'Обновить каталог', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
@@ -736,7 +760,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               : 'Пока ничего не найдено. Попробуй другой запрос.',
               style: const TextStyle(color: Colors.white54, fontSize: 12)),
           ),
-        ..._stations.map((station) {
+        ...sortedStations.map((station) {
           final name = _value(station, ['name'], 'Радиостанция');
           final countryCode = _value(station, ['countrycode']).toUpperCase();
           final countryEntry = _countries.where((item) => _value(item, ['iso_3166_1']).toUpperCase() == countryCode).firstOrNull;
@@ -746,8 +770,11 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           final favorite = _favorites.containsKey(_id(station));
           final health = _stationHealth[_id(station)];
           final healthLabel = health == null
-              ? 'Не проверено'
-              : health ? 'Доступно из этой сети' : 'Не отвечает из этой сети';
+              ? 'Ещё не проверено'
+              : health ? 'Работает из этой сети' : 'Не удалось подключиться';
+          final statusText = health == null
+              ? 'ЕЩЁ НЕ ПРОВЕРЕНА'
+              : health ? 'РАБОТАЕТ' : 'НЕ ОТВЕЧАЕТ';
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Material(
@@ -762,7 +789,14 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                       : _fallbackCover()),
                 ),
                 title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white54))),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('$subtitle · $statusText', maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10, color: health == true
+                        ? const Color(0xFF75D69A)
+                        : health == false ? Colors.orangeAccent : Colors.white54)),
+                ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   Tooltip(
                     message: healthLabel,
