@@ -957,7 +957,7 @@ void main() {
 
   test('lyrics cache removes expired, malformed, and oldest overflow entries', () {
     final now = DateTime.utc(2026, 12, 11);
-    Map<String, String> record(DateTime savedAt, {bool notFound = false}) =>
+    String record(DateTime savedAt, {bool notFound = false}) =>
         jsonEncode({'savedAt': savedAt.toIso8601String(), 'notFound': notFound});
 
     final cache = <String, String>{
