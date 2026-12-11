@@ -626,6 +626,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
   List<MusicArtist> _preferredArtists = [];
+  MusicArtist? _catalogDetailArtist;
+  MusicAlbum? _catalogDetailAlbum;
   bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
@@ -2033,7 +2035,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _openCatalogTracks(Future<List<MusicTrack>> Function() load, String label) async {
+  Future<void> _openCatalogTracks(
+    Future<List<MusicTrack>> Function() load,
+    String label, {
+    MusicArtist? artist,
+    MusicAlbum? album,
+  }) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
     setState(() {
@@ -2049,6 +2056,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _searchError = null;
         _catalogError = null;
         _catalogMode = 0;
+        _catalogDetailArtist = artist;
+        _catalogDetailAlbum = album;
         _catalogLoading = false;
         _selectedTab = 1;
         _searchController.text = label;
@@ -2062,6 +2071,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _search(String query) async {
+    if (_catalogDetailArtist != null || _catalogDetailAlbum != null) {
+      setState(() {
+        _catalogDetailArtist = null;
+        _catalogDetailAlbum = null;
+      });
+    }
     final requestId = ++_searchRequestId;
     _catalogRequestId++;
     if (query.trim().isEmpty) {
@@ -3491,7 +3506,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     Icon(Icons.chevron_right_rounded, color: _accent),
                   ],
                 ),
-                onTap: () => _openCatalogTracks(() => _service.getArtistTracks(artist.id), artist.name),
+                onTap: () => _openCatalogTracks(
+                  () => _service.getArtistTracks(artist.id),
+                  artist.name,
+                  artist: artist,
+                ),
               ),
             ))
           else if (_albumResults.isEmpty)
@@ -3507,7 +3526,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Icon(Icons.chevron_right_rounded, color: _accent),
-                onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name),
+                onTap: () => _openCatalogTracks(
+                  () => _service.getAlbumTracks(album.id),
+                  album.name,
+                  album: album,
+                ),
               ),
             )),
         ],
@@ -4797,6 +4820,105 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  Widget _catalogDetailHeader() {
+    final artist = _catalogDetailArtist;
+    final album = _catalogDetailAlbum;
+    if (artist == null && album == null) return const SizedBox.shrink();
+
+    final isArtist = artist != null;
+    final title = artist?.name ?? album!.name;
+    final subtitle = isArtist ? 'Исполнитель · Jamendo' : album!.artist;
+    final image = artist?.image ?? album!.image;
+    final followed = artist != null &&
+        _preferredArtists.any((saved) => saved.id == artist.id);
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _accent.withValues(alpha: 0.22),
+            const Color(0xFF171512),
+            const Color(0xFF171512),
+          ],
+        ),
+        border: Border.all(color: _accent.withValues(alpha: 0.22)),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 520;
+        final artwork = ClipRRect(
+          borderRadius: BorderRadius.circular(isArtist ? 70 : 13),
+          child: SizedBox(
+            width: compact ? 88 : 112,
+            height: compact ? 88 : 112,
+            child: image.isNotEmpty
+                ? Image.network(
+                    image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _coverPlaceholder(),
+                  )
+                : _coverPlaceholder(),
+          ),
+        );
+        final details = Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                isArtist ? 'ИСПОЛНИТЕЛЬ' : 'АЛЬБОМ',
+                style: TextStyle(
+                  color: _accent,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.4,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white60, fontSize: 12),
+              ),
+              if (artist != null) ...[
+                const SizedBox(height: 9),
+                OutlinedButton.icon(
+                  onPressed: () => _togglePreferredArtist(artist),
+                  icon: Icon(
+                    followed ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 17,
+                  ),
+                  label: Text(followed ? 'В любимых' : 'Следить за артистом'),
+                ),
+              ],
+            ],
+          ),
+        );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            artwork,
+            const SizedBox(width: 16),
+            details,
+          ],
+        );
+      }),
+    );
+  }
+
   Widget _trackContent(
     List<MusicTrack> tracks, {
     String? reorderPlaylistName,
@@ -4949,8 +5071,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_selectedTab == 1 && _catalogMode == 0)
+          if (_selectedTab == 1 && _catalogMode == 0) ...[
+            _catalogDetailHeader(),
             _catalogBatchActions(tracks),
+          ],
           ...rows,
         ],
       );
