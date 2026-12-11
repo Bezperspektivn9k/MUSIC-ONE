@@ -907,6 +907,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String? _catalogError;
   int _playCount = 0;
   String _themePreset = 'Graphite';
+  String _appLanguage = 'system';
   bool _compactMode = false;
   bool _showPopularShelf = true;
   bool _showFavoritesShelf = true;
@@ -1063,6 +1064,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       setState(() {
         if (savedAccent != null) _accent = Color(savedAccent);
         _themePreset = prefs.getString('music_one_theme') ?? 'Graphite';
+        _appLanguage = prefs.getString('music_one_language') ?? 'system';
         _compactMode = prefs.getBool('music_one_compact') ?? false;
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
         _showFavoritesShelf = prefs.getBool('music_one_show_favorites') ?? true;
@@ -5688,6 +5690,32 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 7),
           const Text('Настрой MUSIC ONE под себя.', style: TextStyle(color: Colors.white54)),
           const SizedBox(height: 25),
+          _settingsGroup('ЯЗЫК ПРИЛОЖЕНИЯ', [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.translate_rounded, color: _accent),
+              title: const Text('Язык интерфейса'),
+              subtitle: const Text('Выбор языка сохраняется в настройках. Перевод остальных экранов будет подключаться к этой общей настройке поэтапно.'),
+              trailing: DropdownButton<String>(
+                value: _appLanguage,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 'system', child: Text('Авто')),
+                  DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  DropdownMenuItem(value: 'en', child: Text('English')),
+                  DropdownMenuItem(value: 'uk', child: Text('Українська')),
+                  DropdownMenuItem(value: 'de', child: Text('Deutsch')),
+                  DropdownMenuItem(value: 'fr', child: Text('Français')),
+                  DropdownMenuItem(value: 'es', child: Text('Español')),
+                  DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+                  DropdownMenuItem(value: 'zh', child: Text('中文')),
+                  DropdownMenuItem(value: 'ja', child: Text('日本語')),
+                ],
+                onChanged: (value) { if (value != null) _saveAppLanguage(value); },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 15),
           _settingsGroup('THEME STUDIO · ТЕМА', [
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.palette_outlined, color: _accent),
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
@@ -7295,6 +7323,12 @@ class _SongScreenState extends State<SongScreen> {
       });
       if (_showLyrics) _loadLyrics();
     } catch (_) {}
+  }
+
+  Future<void> _saveAppLanguage(String language) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_language', language);
+    if (mounted) setState(() => _appLanguage = language);
   }
 
   Future<void> _saveDisplaySettings() async {
