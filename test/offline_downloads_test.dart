@@ -17,6 +17,19 @@ void main() {
     downloadAllowed: true,
   );
 
+  test('Jamendo metadata preserves download permission and URL', () {
+    final track = MusicTrack.fromJson({
+      'id': 'jamendo-1',
+      'name': 'Allowed track',
+      'audio': 'https://example.com/stream.mp3',
+      'audiodownload': 'https://example.com/download.mp3',
+      'audiodownload_allowed': true,
+    });
+    expect(track.downloadAllowed, isTrue);
+    expect(track.downloadUrl, 'https://example.com/download.mp3');
+    expect(canDownloadTrack(track), isTrue);
+  });
+
   test('download is offered only when Jamendo explicitly allows it', () {
     expect(canDownloadTrack(downloadable), isTrue);
     expect(canDownloadTrack(downloadable.copyWithForTest(downloadAllowed: false)), isFalse);
