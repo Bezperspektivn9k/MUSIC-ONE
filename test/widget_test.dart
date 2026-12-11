@@ -725,22 +725,26 @@ void main() {
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.text('MUSIC ONE'), findsWidgets);
   });
-  test('smart mixes are derived locally and omit empty collections', () {
+  test('smart mixes are derived locally and omit removed or empty collections', () {
     final mixes = buildSmartMixes(
       favorites: [sampleTrack('fav')],
       recent: [sampleTrack('recent')],
       playlists: const [],
       recommendations: const [],
     );
-    expect(mixes.map((mix) => mix.id), contains('fresh_favorites'));
-    expect(mixes.map((mix) => mix.id), contains('library_flow'));
+    final ids = mixes.map((mix) => mix.id).toList();
+    expect(ids, contains('fresh_favorites'));
+    expect(ids, contains('artist_radio'));
+    expect(ids, isNot(contains('library_flow')));
+    expect(ids, isNot(contains('quick_listen')));
     expect(mixes.every((mix) => mix.tracks.isNotEmpty), isTrue);
   });
 
-  test('smart quick and deep mixes respect duration boundaries', () {
+  test('smart deep listening mix respects the five-minute duration boundary', () {
     MusicTrack make(String id, int seconds) => MusicTrack(id: id, title: id, artist: id, album: '', image: '', audio: 'https://example.com/$id.mp3', license: '', shareUrl: '', duration: seconds);
     final mixes = buildSmartMixes(favorites: [make('short', 179), make('medium', 240), make('long', 300)], recent: const [], playlists: const [], recommendations: const []);
-    expect(mixes.firstWhere((mix) => mix.id == 'quick_listen').tracks.map((track) => track.id), ['short']);
+    expect(mixes.map((mix) => mix.id), isNot(contains('quick_listen')));
+    expect(mixes.map((mix) => mix.id), isNot(contains('library_flow')));
     expect(mixes.firstWhere((mix) => mix.id == 'deep_listen').tracks.map((track) => track.id), ['long']);
   });
 
