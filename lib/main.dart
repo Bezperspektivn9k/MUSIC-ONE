@@ -3703,10 +3703,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
               ),
             ],
-            if (date.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text('Дата релиза: $date', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            ],
+            const SizedBox(height: 8),
+            Text(date.isNotEmpty ? 'Дата релиза: $date' : 'Дата релиза не указана в каталоге',
+              style: const TextStyle(color: Colors.white60, fontSize: 12)),
             const SizedBox(height: 15),
             Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
               FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
