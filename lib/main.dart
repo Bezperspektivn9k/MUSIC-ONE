@@ -3346,7 +3346,8 @@ class _SongScreenState extends State<SongScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_lyricsScrollController.hasClients) return;
           final target = (activeIndex * 54.0)
-              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent);
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent)
+              .toDouble();
           _lyricsScrollController.animateTo(
             target,
             duration: const Duration(milliseconds: 280),
@@ -3419,7 +3420,8 @@ class _SongScreenState extends State<SongScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_lyricsScrollController.hasClients) return;
           final target = (activeIndex * 54.0)
-              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent);
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent)
+              .toDouble();
           _lyricsScrollController.jumpTo(target);
         });
       }
