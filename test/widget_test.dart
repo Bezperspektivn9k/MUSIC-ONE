@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -583,6 +583,50 @@ void main() {
     expect(() => parseMusicOneBackup('{"format":"other","version":1,"data":{}}'), throwsFormatException);
     expect(() => parseMusicOneBackup('{"format":"music-one-backup","version":1,"data":{}}'), throwsFormatException);
   });
+  test('playlist manager searches playlist names case-insensitively', () {
+    final playlists = <String, List<MusicTrack>>{
+      'Night Drive': [sampleTrack('one')],
+      'Morning Mix': [sampleTrack('two')],
+    };
+    final result = filterAndSortPlaylists(
+      playlists: playlists,
+      query: 'NIGHT',
+      sortMode: 'custom',
+    );
+    expect(result.map((entry) => entry.key), ['Night Drive']);
+  });
+
+  test('playlist manager searches track title, artist, and album', () {
+    final playlists = <String, List<MusicTrack>>{
+      'First': [
+        MusicTrack(id: 'a', title: 'Blue Hour', artist: 'Signal', album: 'Afterglow', image: '', audio: 'a.mp3', license: '', shareUrl: '', duration: 120),
+      ],
+      'Second': [sampleTrack('b')],
+    };
+    expect(filterAndSortPlaylists(playlists: playlists, query: 'signal', sortMode: 'custom').map((e) => e.key), ['First']);
+    expect(filterAndSortPlaylists(playlists: playlists, query: 'afterglow', sortMode: 'custom').map((e) => e.key), ['First']);
+  });
+
+  test('playlist manager sorts by name and track count without mutating source', () {
+    final playlists = <String, List<MusicTrack>>{
+      'Zulu': [sampleTrack('a')],
+      'Alpha': [sampleTrack('b'), sampleTrack('c'), sampleTrack('d')],
+      'Middle': [sampleTrack('e'), sampleTrack('f')],
+    };
+    expect(filterAndSortPlaylists(playlists: playlists, query: '', sortMode: 'nameAsc').map((e) => e.key), ['Alpha', 'Middle', 'Zulu']);
+    expect(filterAndSortPlaylists(playlists: playlists, query: '', sortMode: 'tracksDesc').map((e) => e.key), ['Alpha', 'Middle', 'Zulu']);
+    expect(playlists.keys.toList(), ['Zulu', 'Alpha', 'Middle']);
+  });
+
+  test('playlist manager sorts by shortest collection first and supports empty results', () {
+    final playlists = <String, List<MusicTrack>>{
+      'Long': [sampleTrack('a'), sampleTrack('b')],
+      'Short': [sampleTrack('c')],
+    };
+    expect(filterAndSortPlaylists(playlists: playlists, query: '', sortMode: 'tracksAsc').map((e) => e.key), ['Short', 'Long']);
+    expect(filterAndSortPlaylists(playlists: playlists, query: 'missing', sortMode: 'custom'), isEmpty);
+  });
+
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 
