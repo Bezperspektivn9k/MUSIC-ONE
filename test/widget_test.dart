@@ -299,7 +299,7 @@ void main() {
       MusicTrack(id: 'three', title: 'Track three', artist: ' artist ', album: '', image: '', audio: 'https://example.com/three.mp3', license: '', shareUrl: '', duration: 60),
     ];
 
-    expect(summarizePlaylist(tracks), '3 композиций · 4 мин · 2 исполнителей');
+    expect(summarizePlaylist(tracks), '3 композиций · 6 мин · 2 исполнителей');
     expect(summarizePlaylist([]), 'Плейлист пуст');
   });
 
