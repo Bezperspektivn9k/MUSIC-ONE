@@ -1643,6 +1643,84 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _schedulePlaybackSessionSave();
   }
 
+  Future<void> _setPlaybackRate(double value) async {
+    const allowed = <double>[0.75, 1.0, 1.25, 1.5, 2.0];
+    final exact = allowed.contains(value) ? value : 1.0;
+    setState(() => _playbackRate = exact);
+    await _player.setPlaybackRate(exact);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('music_one_playback_rate', exact);
+  }
+
+  Future<void> _exportBackup() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final values = <String, Object?>{
+        for (final key in prefs.getKeys())
+          if (key.startsWith('music_one_')) key: prefs.get(key),
+      };
+      final backup = buildMusicOneBackup(values);
+      final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Сохранить резервную копию MUSIC ONE',
+        fileName: 'music_one_backup.json',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: bytes,
+      );
+      if (path != null && mounted) _showMessage('Резервная копия MUSIC ONE сохранена.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось создать копию: $error');
+    }
+  }
+
+  Future<void> _importBackup() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
+      if (picked == null || picked.files.isEmpty) return;
+      final bytes = picked.files.single.bytes;
+      if (bytes == null) throw const FormatException('Не удалось прочитать файл.');
+      final restored = parseMusicOneBackup(utf8.decode(bytes));
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1B1A16),
+          title: const Text('Восстановить резервную копию?'),
+          content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ' + restored.length.toString() + '.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Восстановить')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in prefs.getKeys().where((key) => key.startsWith('music_one_') && key != 'music_one_playback_session').toList()) {
+        await prefs.remove(key);
+      }
+      for (final entry in restored.entries) {
+        final value = entry.value;
+        if (value is String) {
+          await prefs.setString(entry.key, value);
+        } else if (value is bool) {
+          await prefs.setBool(entry.key, value);
+        } else if (value is int) {
+          await prefs.setInt(entry.key, value);
+        } else if (value is double) {
+          await prefs.setDouble(entry.key, value);
+        } else if (value is List<String>) {
+          await prefs.setStringList(entry.key, value);
+        }
+      }
+      await _loadFavorites();
+      await _loadSettings();
+      if (mounted) _showMessage('Резервная копия восстановлена.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось восстановить копию: $error');
+    }
+  }
+
   Future<void> _setVolume(int value) async {
     final exact = value.clamp(0, 100).toInt();
     setState(() => _volumePercent = exact);
