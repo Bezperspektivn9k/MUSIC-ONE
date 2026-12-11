@@ -949,6 +949,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<void>? _completeSubscription;
+  StreamSubscription<String>? _errorSubscription;
 
   bool get _isPlaying => _playerState == PlayerState.playing;
   List<MusicTrack> get _visibleCatalogResults =>
@@ -1008,6 +1009,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
     });
+    _errorSubscription = _player.onPlayerError.listen((message) {
+      if (!mounted) return;
+      debugPrint('MUSIC ONE media engine error: $message');
+      setState(() => _playerState = PlayerState.stopped);
+      _showMessage('Не удалось воспроизвести аудио. Проверь ссылку или подключение и попробуй другой источник.');
+    });
     _completeSubscription = _player.onPlayerComplete.listen((_) async {
       if (_sleepAfterCurrentTrack) {
         _sleepAfterCurrentTrack = false;
@@ -1039,6 +1046,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _positionNotifier.dispose();
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
+    _errorSubscription?.cancel();
     _searchController.dispose();
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
