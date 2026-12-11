@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -7,6 +9,8 @@ class AccountService {
   static const String _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   static bool _initialized = false;
   static String? initializationError;
+  static Timer? _autoSyncTimer;
+  static bool _syncInProgress = false;
   static bool get isConfigured => _url.startsWith('https://') && _key.isNotEmpty;
   static bool get isAvailable => _initialized;
   static SupabaseClient? get client => _initialized ? Supabase.instance.client : null;
@@ -17,6 +21,7 @@ class AccountService {
     try {
       await Supabase.initialize(url: _url, publishableKey: _key);
       _initialized = true;
+      scheduleAutoSync(delay: Duration.zero);
     } catch (error) {
       initializationError = error.toString();
     }
@@ -65,96 +70,166 @@ class AccountService {
     return true;
   }
 
+  static bool _sameValue(Object? first, Object? second) {
+    if (first is List && second is List) {
+      if (first.length != second.length) return false;
+      for (var i = 0; i < first.length; i++) {
+        if (!_sameValue(first[i], second[i])) return false;
+      }
+      return true;
+    }
+    return first == second;
+  }
+
+  /// Marks a locally changed preference and schedules a debounced cloud save.
+  /// Changes made while signed out remain local and are never attributed to
+  /// the next account that happens to sign in.
+  static Future<void> markDirty(String key) async {
+    if (!_isSyncableKey(key)) return;
+    final user = currentUser;
+    if (user == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final owner = prefs.getString('music_one_sync_dirty_user_id');
+    var dirty = prefs.getStringList('music_one_sync_dirty_keys') ?? <String>[];
+    if (owner != null && owner != user.id) dirty = <String>[];
+    if (!dirty.contains(key)) dirty.add(key);
+    await prefs.setStringList('music_one_sync_dirty_keys', dirty);
+    await prefs.setString('music_one_sync_dirty_user_id', user.id);
+    scheduleAutoSync();
+  }
+
+  /// Waits briefly for a burst of local edits to finish before one cloud write.
+  static void scheduleAutoSync({Duration delay = const Duration(seconds: 2)}) {
+    if (!isAvailable || currentUser == null) return;
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(delay, () async {
+      try {
+        await syncLocalData();
+      } catch (_) {
+        // Keep dirty keys locally and retry later; playback/UI must not fail.
+        if (currentUser != null) {
+          scheduleAutoSync(delay: const Duration(seconds: 30));
+        }
+      }
+    });
+  }
+
   static Future<bool> syncLocalData() async {
+    if (_syncInProgress) return false;
     final supabase = client;
     final user = supabase?.auth.currentUser;
     if (supabase == null || user == null) {
       throw StateError('Сначала войди в аккаунт MUSIC ONE.');
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    final localPayload = <String, dynamic>{};
-    for (final key in prefs.getKeys()) {
-      if (!_isSyncableKey(key)) continue;
-      final value = prefs.get(key);
-      if (_isSyncableValue(value)) localPayload[key] = value;
-    }
-
-    final row = await supabase
-        .from('user_data')
-        .select('payload')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-    if (row == null) {
-      await supabase.from('user_data').upsert({
-        'user_id': user.id,
-        'payload': localPayload,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
-      await prefs.setBool('music_one_favorites_dirty', false);
-      return false;
-    }
-
-    final raw = row['payload'];
-    if (raw is! Map) {
-      throw const FormatException('Облачная копия имеет неверный формат.');
-    }
-
-    // Cloud values remain authoritative for settings. Favorites are
-    // uploaded only when changed locally. If an older cloud snapshot has no
-    // favorites key, migrate the local list once; a fresh device without a
-    // local favorites key restores the cloud list instead.
-    final mergedPayload = Map<String, dynamic>.from(raw);
-    var needsUpload = false;
-
-    for (final entry in localPayload.entries) {
-      if (entry.key == 'jamendo_favorites') continue;
-      if (!mergedPayload.containsKey(entry.key)) {
-        mergedPayload[entry.key] = entry.value;
-        needsUpload = true;
+    _syncInProgress = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final localPayload = <String, dynamic>{};
+      for (final key in prefs.getKeys()) {
+        if (!_isSyncableKey(key)) continue;
+        final value = prefs.get(key);
+        if (_isSyncableValue(value)) localPayload[key] = value;
       }
-    }
 
-    final localFavorites = localPayload['jamendo_favorites'];
-    final favoritesDirty = prefs.getBool('music_one_favorites_dirty') ?? false;
-    if (localFavorites is List && localFavorites.every((item) => item is String)) {
-      if (!mergedPayload.containsKey('jamendo_favorites') || favoritesDirty) {
-        if (!_sameStringList(localFavorites, mergedPayload['jamendo_favorites'])) {
-          mergedPayload['jamendo_favorites'] = List<String>.from(localFavorites);
-          needsUpload = true;
+      final dirtyOwner = prefs.getString('music_one_sync_dirty_user_id');
+      var dirtyKeys = prefs.getStringList('music_one_sync_dirty_keys') ?? <String>[];
+      if (dirtyOwner != null && dirtyOwner != user.id) {
+        // Never upload one account's pending edits into another account.
+        dirtyKeys = <String>[];
+        await prefs.setStringList('music_one_sync_dirty_keys', dirtyKeys);
+      }
+
+      final row = await supabase
+          .from('user_data')
+          .select('payload')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      final mergedPayload = <String, dynamic>{};
+      var needsUpload = false;
+      if (row == null) {
+        mergedPayload.addAll(localPayload);
+        needsUpload = true;
+      } else {
+        final raw = row['payload'];
+        if (raw is! Map) {
+          throw const FormatException('Облачная копия имеет неверный формат.');
+        }
+        mergedPayload.addAll(Map<String, dynamic>.from(raw));
+
+        // Cloud is the restore source by default. Only locally changed keys
+        // overwrite an existing cloud value; absent keys are migrated once.
+        for (final entry in localPayload.entries) {
+          if (dirtyKeys.contains(entry.key) ||
+              !mergedPayload.containsKey(entry.key)) {
+            if (!_sameValue(mergedPayload[entry.key], entry.value)) {
+              mergedPayload[entry.key] = entry.value;
+              needsUpload = true;
+            }
+          }
         }
       }
-    }
 
-    if (needsUpload) {
-      await supabase.from('user_data').upsert({
-        'user_id': user.id,
-        'payload': mergedPayload,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
-    }
-
-    for (final entry in mergedPayload.entries) {
-      if (!_isSyncableKey(entry.key)) continue;
-      final value = entry.value;
-      if (value is String) {
-        await prefs.setString(entry.key, value);
-      } else if (value is bool) {
-        await prefs.setBool(entry.key, value);
-      } else if (value is int) {
-        await prefs.setInt(entry.key, value);
-      } else if (value is double) {
-        await prefs.setDouble(entry.key, value);
-      } else if (value is List && value.every((item) => item is String)) {
-        await prefs.setStringList(entry.key, List<String>.from(value));
+      if (needsUpload) {
+        await supabase.from('user_data').upsert({
+          'user_id': user.id,
+          'payload': mergedPayload,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
       }
+
+      // Restore cloud values, but do not overwrite a key that changed again
+      // while the network request was in flight.
+      final stillDirty = <String>[];
+      for (final entry in mergedPayload.entries) {
+        if (!_isSyncableKey(entry.key)) continue;
+        final currentValue = prefs.get(entry.key);
+        final snapshotValue = localPayload[entry.key];
+        final changedDuringSync = dirtyKeys.contains(entry.key) &&
+            !_sameValue(currentValue, snapshotValue);
+        if (changedDuringSync) {
+          stillDirty.add(entry.key);
+          continue;
+        }
+        final value = entry.value;
+        if (value is String) {
+          await prefs.setString(entry.key, value);
+        } else if (value is bool) {
+          await prefs.setBool(entry.key, value);
+        } else if (value is int) {
+          await prefs.setInt(entry.key, value);
+        } else if (value is double) {
+          await prefs.setDouble(entry.key, value);
+        } else if (value is List && value.every((item) => item is String)) {
+          await prefs.setStringList(entry.key, List<String>.from(value));
+        }
+      }
+
+      // Preserve any edits queued during this sync.
+      final latestDirty = prefs.getStringList('music_one_sync_dirty_keys') ?? <String>[];
+      for (final key in latestDirty) {
+        if (!dirtyKeys.contains(key) || stillDirty.contains(key)) {
+          if (!stillDirty.contains(key)) stillDirty.add(key);
+        }
+      }
+      await prefs.setStringList('music_one_sync_dirty_keys', stillDirty);
+      if (stillDirty.isEmpty) {
+        await prefs.remove('music_one_sync_dirty_user_id');
+      } else {
+        await prefs.setString('music_one_sync_dirty_user_id', user.id);
+        scheduleAutoSync(delay: const Duration(seconds: 2));
+      }
+      await prefs.setBool('music_one_favorites_dirty', false);
+      return row == null ? false : true;
+    } finally {
+      _syncInProgress = false;
     }
-    await prefs.setBool('music_one_favorites_dirty', false);
-    return true;
   }
 
   static Future<void> signOut() async {
+    _autoSyncTimer?.cancel();
     final supabase = client;
     if (supabase != null) await supabase.auth.signOut();
   }
