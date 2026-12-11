@@ -221,3 +221,14 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Statistics deduplicate tracks across collections and clearly distinguish catalogue duration from actual listening time.
 - Added regression tests for smart-mix filtering, duration boundaries, deduplication, and artist ranking.
 - Updated package version to 2.20.0+22.
+
+
+## MUSIC ONE 2.21 — listening journal and queue tools
+
+- Added a private on-device listening journal that records up to 500 recent track starts with timestamps. Existing recent tracks and play counts remain intact; older entries are not assigned invented dates.
+- Added listening insights to the Profile: seven-day activity chart, total plays, active days, current and best consecutive-day streaks, most-played tracks, and top artists.
+- Added report copy and JSON journal export. The journal is included automatically in MUSIC ONE backups because it uses the app's existing versioned local settings namespace.
+- Clearing listening history now clears both the legacy recent-track list and the timestamped journal while preserving favorites and playlists.
+- Added queue actions to save the current play order as a normal playlist, copy the queue as M3U, or save it to an M3U file.
+- Added tests for daily counts, streak boundaries, top-track ranking, serialization, malformed records, and history limits.
+- Updated package version to 2.21.0+23.

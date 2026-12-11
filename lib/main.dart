@@ -15,6 +15,7 @@ import 'lyrics_service.dart';
 import 'recommendation_service.dart';
 import 'music_track.dart';
 import 'library_experience.dart';
+import 'listening_history.dart';
 
 export 'music_track.dart' show MusicTrack;
 
@@ -603,6 +604,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _searchResults = [];
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
+  List<ListeningEvent> _listeningHistory = [];
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
   String _libraryDurationFilter = 'all';
@@ -801,6 +803,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           try { return MusicTrack.fromJson(Map<String, dynamic>.from(jsonDecode(item))); }
           catch (_) { return null; }
         }).whereType<MusicTrack>().toList();
+        final rawListeningHistory = prefs.getString('music_one_listening_history');
+        if (rawListeningHistory != null) {
+          try {
+            _listeningHistory = decodeListeningHistory(rawListeningHistory);
+          } catch (_) {
+            _listeningHistory = [];
+          }
+        }
       });
       await _loadPersonalRecommendations();
     } catch (_) {}
@@ -1151,14 +1161,70 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _saveListeningHistory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'music_one_listening_history',
+        jsonEncode(_listeningHistory.map((event) => event.toJson()).toList()),
+      );
+    } catch (_) {
+      // Playback must never depend on optional local analytics storage.
+    }
+  }
+
+  Future<void> _exportListeningHistory() async {
+    if (_listeningHistory.isEmpty) {
+      _showMessage('Журнал пока пуст. Запусти несколько треков.');
+      return;
+    }
+    try {
+      final bytes = Uint8List.fromList(utf8.encode(
+        const JsonEncoder.withIndent('  ').convert({
+          'format': 'music-one-listening-history',
+          'version': 1,
+          'events': _listeningHistory.map((event) => event.toJson()).toList(),
+        }),
+      ));
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Экспортировать журнал прослушивания',
+        fileName: 'music_one_listening_history.json',
+        bytes: bytes,
+      );
+      if (path != null && mounted) _showMessage('Журнал прослушивания экспортирован.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось экспортировать журнал: $error');
+    }
+  }
+
+  Future<void> _copyListeningReport() async {
+    final summary = buildListeningSummary(_listeningHistory);
+    final lines = <String>[
+      'MUSIC ONE — МОЯ МУЗЫКАЛЬНАЯ НЕДЕЛЯ',
+      'Всего запусков: ${summary.totalPlays}',
+      'За последние 7 дней: ${summary.playsLastSevenDays}',
+      'Активных дней: ${summary.activeDays}',
+      'Текущая серия: ${summary.currentStreak} дн.',
+      'Лучшая серия: ${summary.bestStreak} дн.',
+      '',
+      'ТОП ТРЕКОВ',
+      ...summary.topTracks.map((item) => '${item.track.artist} — ${item.track.title} · ${item.plays}'),
+      '',
+      'ТОП ИСПОЛНИТЕЛЕЙ',
+      ...summary.topArtists.map((item) => '${item.artist} · ${item.plays} запусков'),
+    ];
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (mounted) _showMessage('Музыкальный отчёт скопирован.');
+  }
+
   Future<void> _confirmClearRecent() async {
-    if (_recentTracks.isEmpty && _playCount == 0) return;
+    if (_recentTracks.isEmpty && _playCount == 0 && _listeningHistory.isEmpty) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF1B1A16),
         title: const Text('Очистить историю?'),
-        content: const Text('Будут удалены недавно прослушанные треки и счётчик запусков. Избранное и плейлисты останутся без изменений.'),
+        content: const Text('Будут удалены список недавно прослушанных треков, журнал запусков и счётчик воспроизведения. Избранное и плейлисты останутся без изменений.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
           FilledButton(
@@ -1172,9 +1238,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (confirmed != true || !mounted) return;
     setState(() {
       _recentTracks.clear();
+      _listeningHistory.clear();
       _playCount = 0;
     });
     await _saveRecent();
+    await _saveListeningHistory();
     if (mounted) _showMessage('История прослушивания очищена.');
   }
 
@@ -2014,7 +2082,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _recentTracks.removeWhere((item) => item.id == track.id);
       _recentTracks.insert(0, track);
       _playCount++;
+      _listeningHistory.insert(0, ListeningEvent(track: track, playedAt: DateTime.now()));
+      if (_listeningHistory.length > 500) {
+        _listeningHistory = _listeningHistory.take(500).toList();
+      }
       _saveRecent();
+      _saveListeningHistory();
     }
     if (resetQueue) {
       final activePlaylist = _activePlaylistName == '__favorites__'
@@ -2338,6 +2411,83 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  Future<void> _saveQueueAsPlaylist() async {
+    final tracks = _queue.where((track) => track.id.isNotEmpty && track.audio.isNotEmpty).toList();
+    if (tracks.isEmpty) {
+      _showMessage('В очереди пока нет треков для сохранения.');
+      return;
+    }
+    final controller = TextEditingController(text: 'Моя очередь');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Сохранить очередь как плейлист'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Название плейлиста'),
+          onSubmitted: (name) => Navigator.pop(dialogContext, name.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Сохранить')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final baseName = value.trim();
+    if (baseName.isEmpty) {
+      _showMessage('Введи название плейлиста.');
+      return;
+    }
+    final base = baseName.length > 40 ? baseName.substring(0, 40).trimRight() : baseName;
+    var name = base;
+    var suffix = 2;
+    while (_playlists.keys.any((item) => item.toLowerCase() == name.toLowerCase())) {
+      final ending = ' ($suffix)';
+      name = '${base.substring(0, base.length.clamp(1, 40 - ending.length).toInt())}$ending';
+      suffix++;
+    }
+    setState(() {
+      _playlists[name] = List<MusicTrack>.from(tracks);
+      _activePlaylistName = name;
+      _selectedTab = 2;
+    });
+    await _savePlaylists();
+    if (mounted) _showMessage('Очередь сохранена как «$name» · ${tracks.length} треков.');
+  }
+
+  Future<void> _copyQueueM3u() async {
+    final content = buildM3uPlaylist(_queue);
+    if (content == '#EXTM3U') {
+      _showMessage('В очереди нет доступных интернет-ссылок на аудио.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: content));
+    if (mounted) _showMessage('Очередь скопирована в формате M3U.');
+  }
+
+  Future<void> _exportQueueM3uFile() async {
+    final content = buildM3uPlaylist(_queue);
+    if (content == '#EXTM3U') {
+      _showMessage('В очереди нет доступных интернет-ссылок на аудио.');
+      return;
+    }
+    try {
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Сохранить очередь MUSIC ONE',
+        fileName: 'music_one_queue.m3u',
+        bytes: Uint8List.fromList(utf8.encode(content)),
+      );
+      if (path != null && mounted) _showMessage('Очередь сохранена в M3U-файл.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось сохранить очередь: $error');
+    }
+  }
+
   void _openQueueSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -2382,7 +2532,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         '${_queue.length} треков',
                         style: const TextStyle(color: Colors.white54, fontSize: 12),
                       ),
-                      const SizedBox(width: 8),
+                      PopupMenuButton<String>(
+                        tooltip: 'Действия с очередью',
+                        onSelected: (action) {
+                          if (action == 'playlist') _saveQueueAsPlaylist();
+                          if (action == 'copy_m3u') _copyQueueM3u();
+                          if (action == 'save_m3u') _exportQueueM3uFile();
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(value: 'playlist', child: ListTile(
+                            dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Сохранить как плейлист'))),
+                          PopupMenuItem(value: 'copy_m3u', child: ListTile(
+                            dense: true, leading: Icon(Icons.copy_rounded), title: Text('Копировать M3U'))),
+                          PopupMenuItem(value: 'save_m3u', child: ListTile(
+                            dense: true, leading: Icon(Icons.save_alt_rounded), title: Text('Сохранить M3U-файл'))),
+                        ],
+                      ),
+                      const SizedBox(width: 4),
                       IconButton(
                         tooltip: 'Очистить очередь, оставив текущий трек',
                         onPressed: _queue.length > (_currentTrack == null ? 0 : 1)
@@ -4004,12 +4170,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _settingsGroup('СТАТИСТИКА И ДАННЫЕ', [
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.headphones_rounded, color: _accent), title: const Text('Запусков воспроизведения'), trailing: Text('$_playCount')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.history_rounded, color: _accent), title: const Text('Недавно прослушано'), trailing: Text('${_recentTracks.length}')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.insights_rounded, color: _accent), title: const Text('Записей в журнале'), trailing: Text('${_listeningHistory.length} / 500')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.favorite_rounded, color: _accent), title: const Text('Избранные треки'), trailing: Text('${_favorites.length}')),
             TextButton.icon(onPressed: _confirmClearRecent, icon: const Icon(Icons.delete_outline_rounded), label: const Text('Очистить историю прослушивания')),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.20'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.21'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
@@ -4077,6 +4244,102 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         style: const TextStyle(color: Colors.white54, fontSize: 10)),
     ]),
   );
+
+  Widget _listeningInsightsCard() {
+    final summary = buildListeningSummary(_listeningHistory);
+    final maxDaily = summary.lastSevenDays.fold<int>(1, (value, item) => item.plays > value ? item.plays : value);
+    const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+    return _settingsGroup('ЖУРНАЛ ПРОСЛУШИВАНИЯ', [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _profileStat('${summary.totalPlays}', 'Всего запусков', Icons.play_circle_outline_rounded),
+        _profileStat('${summary.playsLastSevenDays}', 'За 7 дней', Icons.calendar_view_week_rounded),
+        _profileStat('${summary.currentStreak} дн.', 'Текущая серия', Icons.local_fire_department_rounded),
+        _profileStat('${summary.bestStreak} дн.', 'Лучшая серия', Icons.emoji_events_outlined),
+      ]),
+      const SizedBox(height: 14),
+      const Text('АКТИВНОСТЬ ЗА 7 ДНЕЙ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 88,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: summary.lastSevenDays.map((day) {
+            final height = day.plays == 0 ? 4.0 : 12.0 + 48.0 * day.plays / maxDaily;
+            final weekday = weekdays[day.date.weekday - 1];
+            return Expanded(child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text('${day.plays}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                  const SizedBox(height: 5),
+                  Container(
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: day.plays == 0 ? Colors.white12 : _accent.withValues(alpha: .35 + .65 * day.plays / maxDaily),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(weekday, style: const TextStyle(color: Colors.white38, fontSize: 9)),
+                ],
+              ),
+            ));
+          }).toList(),
+        ),
+      ),
+      if (summary.topTracks.isNotEmpty) ...[
+        const Divider(height: 22, color: Colors.white12),
+        const Text('ЧАЩЕ ВСЕГО ВКЛЮЧАЛИСЬ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        ...summary.topTracks.map((item) => ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.music_note_rounded, color: _accent, size: 18),
+          title: Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(item.track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Text('${item.plays}×', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+          onTap: () => _playOrToggleTrack(item.track),
+        )),
+      ],
+      if (summary.topArtists.isNotEmpty) ...[
+        const Divider(height: 22, color: Colors.white12),
+        const Text('ТОП ИСПОЛНИТЕЛЕЙ ПО ЗАПУСКАМ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        ...summary.topArtists.map((item) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Text('${item.plays}×', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+          ]),
+        )),
+      ],
+      if (_listeningHistory.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 10),
+          child: Text('Журнал начнёт собираться с новых запусков. Старую историю не будем датировать задним числом.',
+            style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
+        ),
+      const SizedBox(height: 10),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        OutlinedButton.icon(
+          onPressed: _listeningHistory.isEmpty ? null : _copyListeningReport,
+          icon: const Icon(Icons.copy_rounded, size: 16),
+          label: const Text('Копировать отчёт'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _listeningHistory.isEmpty ? null : _exportListeningHistory,
+          icon: const Icon(Icons.save_alt_rounded, size: 16),
+          label: const Text('Экспорт журнала'),
+        ),
+      ]),
+      const Padding(
+        padding: EdgeInsets.only(top: 7),
+        child: Text('Журнал хранит до 500 последних запусков на этом устройстве. Он не записывает и не отправляет данные в интернет.',
+          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
+      ),
+    ]);
+  }
 
   Widget _libraryInsightsCard() {
     final insights = buildLibraryInsights(
@@ -4205,6 +4468,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ),
           const SizedBox(height: 14),
           const SizedBox(height: 18),
+          _listeningInsightsCard(),
+          const SizedBox(height: 14),
           _libraryInsightsCard(),
           const SizedBox(height: 14),
           const Text('ИСТОЧНИК МУЗЫКИ', style: TextStyle(
