@@ -76,6 +76,70 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     super.dispose();
   }
 
+  Future<List<Map<String, dynamic>>> _fetchRadioStations(String query) async {
+    const hosts = [
+      'de1.api.radio-browser.info',
+      'at1.api.radio-browser.info',
+      'nl1.api.radio-browser.info',
+    ];
+    Object? lastError;
+    for (final host in hosts) {
+      try {
+        final uri = Uri.https(host, '/json/stations/search', {
+          'limit': '60',
+          'order': 'clickcount',
+          'reverse': 'true',
+          'hidebroken': 'true',
+          'lastcheckok': '1',
+          'hls': 'false',
+          if (query.isNotEmpty) 'name': query,
+        });
+        final response = await http.get(uri, headers: {
+          'User-Agent': 'MUSIC-ONE/1.0 (desktop audio player)',
+          'Accept': 'application/json',
+        }).timeout(const Duration(seconds: 9));
+        if (response.statusCode != 200) {
+          throw HttpException('Radio Browser вернул код ${response.statusCode}.');
+        }
+        return (jsonDecode(response.body) as List)
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => _value(item, ['name']).isNotEmpty &&
+                _value(item, ['url_resolved', 'url']).startsWith('http') &&
+                _value(item, ['lastcheckok'], '1') == '1' &&
+                _value(item, ['hls'], '0') != '1' &&
+                const {'MP3', 'AAC', 'AAC+'}.contains(_value(item, ['codec']).toUpperCase()))
+            .toList();
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw Exception('Не удалось связаться с каталогом радио: $lastError');
+  }
+
+  Future<String> _lookupBookCover(String title, String author) async {
+    try {
+      final uri = Uri.https('openlibrary.org', '/search.json', {
+        'title': title,
+        if (author.isNotEmpty) 'author': author,
+        'limit': '1',
+        'fields': 'cover_i',
+      });
+      final response = await http.get(uri, headers: {
+        'User-Agent': 'MUSIC-ONE/1.0 (book cover lookup)',
+        'Accept': 'application/json',
+      }).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return '';
+      final decoded = jsonDecode(response.body);
+      final docs = decoded is Map ? decoded['docs'] : null;
+      if (docs is! List || docs.isEmpty || docs.first is! Map) return '';
+      final coverId = docs.first['cover_i'];
+      return coverId == null ? '' : 'https://covers.openlibrary.org/b/id/$coverId-M.jpg';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<void> _load() async {
     if (!mounted || _collectionTitle != null) return;
     final requestId = ++_loadRequest;
@@ -128,28 +192,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               .toList();
           break;
         case AudioSectionKind.radio:
-          final uri = Uri.https('de1.api.radio-browser.info', '/json/stations/search', {
-            'limit': '100',
-            'order': 'clickcount',
-            'reverse': 'true',
-            'hidebroken': 'true',
-            'lastcheckok': '1',
-            'hls': 'false',
-            if (query.isNotEmpty) 'name': query,
-          });
-          final response = await http.get(uri, headers: {
-            'User-Agent': 'MUSIC-ONE/1.0 (desktop audio player)',
-          }).timeout(const Duration(seconds: 18));
-          if (response.statusCode != 200) throw Exception('Каталог радиостанций временно недоступен.');
-          items = (jsonDecode(response.body) as List)
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .where((item) => _value(item, ['name']).isNotEmpty &&
-                  _value(item, ['url_resolved', 'url']).isNotEmpty &&
-                  _value(item, ['lastcheckok'], '1') == '1' &&
-                  _value(item, ['hls'], '0') != '1' &&
-                  const {'MP3', 'AAC', 'AAC+'}.contains(_value(item, ['codec']).toUpperCase()))
-              .toList();
+          items = await _fetchRadioStations(query);
           break;
       }
       if (requestId != _loadRequest || !mounted) return;
@@ -415,6 +458,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             ? _collectionImage
             : _value(detail, ['coverart_jpg', 'coverart_thumbnail'], _collectionImage);
         var authors = detail == null ? _collectionArtist : _authors(detail['authors']);
+        if (cover.isEmpty) {
+          cover = await _lookupBookCover(
+            _value(item, ['title'], 'Аудиокнига'),
+            authors,
+          );
+        }
         if (chapters.isEmpty && bookId.isNotEmpty) {
           try {
             final tracksUri = Uri.https('librivox.org', '/api/feed/audiotracks', {
