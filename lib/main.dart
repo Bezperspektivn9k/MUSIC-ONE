@@ -6982,9 +6982,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Container(
         margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF151B15),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _accent.withValues(alpha: .13), width: .9),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF182330), Color(0xFF111923)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFF344457).withValues(alpha: .7), width: .9),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
         ),
         padding: EdgeInsets.fromLTRB(compact ? 8 : 18, 10, compact ? 8 : 18, 7),
@@ -7189,11 +7189,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             contentPadding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 14 : 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             selected: selected,
-            selectedTileColor: _accent.withValues(alpha: .105),
-            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF969188)),
+            selectedTileColor: _accent.withValues(alpha: .14),
+            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF91A0B0)),
             title: _sidebarCollapsed ? null : Text(label, style: TextStyle(
               fontSize: 12,
-              color: selected ? Colors.white : const Color(0xFFAAA49A),
+              color: selected ? Colors.white : const Color(0xFFB2BECC),
               fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
             )),
             onTap: () {
@@ -7222,8 +7222,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _desktopSidebar() => Container(
         width: _sidebarCollapsed ? 66 : _sidebarWidth,
         decoration: const BoxDecoration(
-          color: Color(0xFF090C09),
-          border: Border(right: BorderSide(color: Color(0xFF222A22), width: .8)),
+          color: Color(0xFF090F17),
+          border: Border(right: BorderSide(color: Color(0xFF253140), width: .8)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 16),
@@ -7311,7 +7311,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
             _miniPlayer(),
             NavigationBar(
-              backgroundColor: const Color(0xFF101510),
+              backgroundColor: const Color(0xFF0D141D),
               surfaceTintColor: Colors.transparent,
               indicatorColor: _accent.withValues(alpha: .16),
               selectedIndex: _selectedTab > 4 ? 4 : _selectedTab,
