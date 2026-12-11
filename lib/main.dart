@@ -709,7 +709,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final Set<String> _downloadingTrackIds = <String>{};
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
-  String _libraryDurationFilter = 'all';
+  final String _libraryDurationFilter = 'all';
   String _libraryGenreFilter = 'all';
   bool _libraryPlayableOnly = false;
   String _playlistSearchQuery = '';
@@ -1655,22 +1655,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         )),
       ])),
     );
-  }
-
-  Future<void> _movePlaylistTrack(String name, String trackId, int offset) async {
-    final tracks = _playlists[name];
-    if (tracks == null) return;
-    final oldIndex = tracks.indexWhere((item) => item.id == trackId);
-    final newIndex = oldIndex + offset;
-    if (oldIndex < 0 || newIndex < 0 || newIndex >= tracks.length) return;
-    final queueMirrorsPlaylist = _queue.length == tracks.length &&
-        tracks.every((item) => _queue.any((queued) => queued.id == item.id));
-    setState(() {
-      final track = tracks.removeAt(oldIndex);
-      tracks.insert(newIndex, track);
-    });
-    if (queueMirrorsPlaylist) _reorderQueue(oldIndex, newIndex);
-    await _savePlaylists();
   }
 
   void _togglePlaylistTrackSelection(String trackId) {
@@ -2997,7 +2981,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 48, height: 48,
                 child: track.image.isNotEmpty ? Image.network(track.image, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => _coverPlaceholder()) : _coverPlaceholder())),
+                  errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -3714,7 +3698,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
                 onPlayAll: () => _playCollection(_newReleases),
                 onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 246, child: ListView.separated(
+              SizedBox(height: 254, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 174 : 154))),
@@ -3765,7 +3749,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(_recentTracks),
                 onShuffle: () => _playCollection(_recentTracks, shuffle: true),
               ),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 226, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _recentTracks.take(12).length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
