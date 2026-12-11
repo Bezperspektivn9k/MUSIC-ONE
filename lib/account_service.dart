@@ -51,6 +51,19 @@ class AccountService {
       value is double ||
       (value is List && value.every((item) => item is String));
 
+  static bool _sameStringList(Object? first, Object? second) {
+    if (first is! List || second is! List ||
+        !first.every((item) => item is String) ||
+        !second.every((item) => item is String) ||
+        first.length != second.length) {
+      return false;
+    }
+    for (var i = 0; i < first.length; i++) {
+      if (first[i] != second[i]) return false;
+    }
+    return true;
+  }
+
   static Future<bool> syncLocalData() async {
     final supabase = client;
     final user = supabase?.auth.currentUser;
@@ -86,13 +99,26 @@ class AccountService {
       throw const FormatException('Облачная копия имеет неверный формат.');
     }
 
-    // Existing cloud values win. Local keys absent from an older cloud
-    // snapshot are added, which also migrates favorites from older versions.
+    // Cloud values remain authoritative for settings. Favorites are different:
+    // when this device has a saved favorites list, manual sync publishes its
+    // current contents (including removals). On a fresh device with no local
+    // favorites key, the cloud list is kept and restored below.
     final mergedPayload = Map<String, dynamic>.from(raw);
     var needsUpload = false;
+
     for (final entry in localPayload.entries) {
+      if (entry.key == 'jamendo_favorites') continue;
       if (!mergedPayload.containsKey(entry.key)) {
         mergedPayload[entry.key] = entry.value;
+        needsUpload = true;
+      }
+    }
+
+    final localFavorites = localPayload['jamendo_favorites'];
+    if (localFavorites is List && localFavorites.every((item) => item is String)) {
+      final cloudFavorites = mergedPayload['jamendo_favorites'];
+      if (!_sameStringList(localFavorites, cloudFavorites)) {
+        mergedPayload['jamendo_favorites'] = List<String>.from(localFavorites);
         needsUpload = true;
       }
     }
