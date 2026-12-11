@@ -33,6 +33,11 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   bool _loading = false;
   bool _loadingCountries = false;
   bool _playing = false;
+  bool _checkingStations = false;
+  int _checkedStations = 0;
+  int _reachableStations = 0;
+  int _unreachableStations = 0;
+  final Map<String, bool> _stationHealth = {};
   String? _error;
 
   static const _sections = {
@@ -136,6 +141,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         _favorites = favorites;
       });
     } catch (_) {}
+    await _loadHealthCache();
     // The station list does not depend on the country-name catalogue.
     // Load both in parallel so a slow translation/API request cannot delay radio.
     await Future.wait<void>([
@@ -185,6 +191,129 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       }
     } finally {
       if (mounted) setState(() => _loadingCountries = false);
+    }
+  }
+
+  static const _healthKey = 'music_one_radio_health_v1';
+  static const _healthMaxAge = Duration(hours: 24);
+
+  Future<void> _loadHealthCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_healthKey);
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final now = DateTime.now();
+      final restored = <String, bool>{};
+      for (final entry in decoded.entries) {
+        if (entry.value is! Map) continue;
+        final record = Map<String, dynamic>.from(entry.value as Map);
+        final checkedAt = DateTime.tryParse(record['checkedAt']?.toString() ?? '');
+        final reachable = record['reachable'];
+        if (checkedAt == null || reachable is! bool ||
+            now.difference(checkedAt) > _healthMaxAge) continue;
+        restored[entry.key.toString()] = reachable;
+      }
+      if (mounted) setState(() => _stationHealth.addAll(restored));
+    } catch (_) {
+      // A damaged health cache must never prevent the radio catalogue from loading.
+    }
+  }
+
+  Future<void> _saveHealthCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toIso8601String();
+      final data = <String, dynamic>{
+        for (final entry in _stationHealth.entries)
+          entry.key: {'reachable': entry.value, 'checkedAt': now},
+      };
+      await prefs.setString(_healthKey, jsonEncode(data));
+    } catch (_) {}
+  }
+
+  Future<bool> _probeStream(String url) async {
+    HttpClient? client;
+    try {
+      client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 7)
+        ..userAgent = 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)';
+      final request = await client.getUrl(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
+      request.followRedirects = true;
+      request.maxRedirects = 5;
+      request.headers.set(HttpHeaders.acceptHeader, '*/*');
+      final response = await request.close()
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode < 200 || response.statusCode >= 400) return false;
+      if (response.contentLength == 0) return true;
+      // Read only the first bytes. Radio streams are endless.
+      await response.first.timeout(const Duration(seconds: 6));
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  Future<bool> _checkStation(Map<String, dynamic> station) async {
+    final streams = <String>{
+      _value(station, ['url_resolved']),
+      _value(station, ['url']),
+    }.where((url) => url.startsWith('http')).toList();
+    for (final stream in streams) {
+      if (await _probeStream(stream)) return true;
+    }
+    return false;
+  }
+
+  Future<void> _checkAllStations() async {
+    if (_checkingStations || _stations.isEmpty) return;
+    final stations = List<Map<String, dynamic>>.from(_stations);
+    setState(() {
+      _checkingStations = true;
+      _checkedStations = 0;
+      _reachableStations = 0;
+      _unreachableStations = 0;
+    });
+    var nextIndex = 0;
+    Future<void> worker() async {
+      while (true) {
+        final index = nextIndex++;
+        if (index >= stations.length) return;
+        final station = stations[index];
+        final id = _id(station);
+        if (id.isEmpty) {
+          if (mounted) setState(() => _checkedStations++);
+          continue;
+        }
+        final reachable = await _checkStation(station);
+        if (!mounted) return;
+        setState(() {
+          _stationHealth[id] = reachable;
+          _checkedStations++;
+          if (reachable) {
+            _reachableStations++;
+          } else {
+            _unreachableStations++;
+          }
+        });
+      }
+    }
+
+    try {
+      await Future.wait(List.generate(4, (_) => worker()));
+      await _saveHealthCache();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Проверка завершена: доступно $_reachableStations, '
+              'недоступно $_unreachableStations.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _checkingStations = false);
     }
   }
 
@@ -366,11 +495,13 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     if (streams.isEmpty || widget.onPlay == null || _playing) return;
     setState(() => _playing = true);
     Object? lastError;
+    final stationId = _id(station);
     try {
       for (final stream in streams) {
+        if (!await _probeStream(stream)) continue;
         try {
           await widget.onPlay!(MusicTrack(
-            id: 'radio:${_id(station)}',
+            id: 'radio:$stationId',
             title: _value(station, ['name'], 'Радиостанция'),
             artist: _value(station, ['country'], 'Интернет-радио'),
             album: 'Радио',
@@ -380,12 +511,16 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             shareUrl: _value(station, ['homepage']),
             duration: 0,
           ));
+          _stationHealth[stationId] = true;
+          await _saveHealthCache();
           return;
         } catch (error) {
           lastError = error;
         }
       }
-      throw lastError ?? Exception('У станции нет доступного адреса потока.');
+      _stationHealth[stationId] = false;
+      await _saveHealthCache();
+      throw lastError ?? Exception('Поток не отвечает или недоступен из этой сети.');
     } catch (error) {
       if (mounted) {
         final message = error.toString();
@@ -532,8 +667,29 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             style: const TextStyle(color: Color(0xFF89847A), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2),
           )),
           if (_loading) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent)),
-          IconButton(tooltip: 'Обновить каталог', onPressed: _loading ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
+          OutlinedButton.icon(
+            onPressed: _checkingStations || _loading || _stations.isEmpty ? null : _checkAllStations,
+            icon: _checkingStations
+                ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent))
+                : const Icon(Icons.wifi_tethering_rounded, size: 16),
+            label: Text(_checkingStations ? '$_checkedStations/${_stations.length}' : 'Проверить'),
+          ),
+          IconButton(tooltip: 'Обновить каталог', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
+        if (_checkingStations) ...[
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: _stations.isEmpty ? null : _checkedStations / _stations.length,
+            color: widget.accent,
+            backgroundColor: Colors.white12,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Проверено $_checkedStations из ${_stations.length} · '
+            'доступно $_reachableStations · недоступно $_unreachableStations',
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+        ],
         if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
         if (!_loading && _error == null && _stations.isEmpty && !(_section == 'country' && _countryCode.isEmpty))
           Padding(
@@ -551,6 +707,10 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           final subtitle = '$countryName · ${_value(station, ['codec'], 'Аудио')}';
           final image = _value(station, ['favicon']);
           final favorite = _favorites.containsKey(_id(station));
+          final health = _stationHealth[_id(station)];
+          final healthLabel = health == null
+              ? 'Не проверено'
+              : health ? 'Доступно из этой сети' : 'Не отвечает из этой сети';
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Material(
@@ -567,6 +727,16 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white54))),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Tooltip(
+                    message: healthLabel,
+                    child: Icon(
+                      health == null ? Icons.help_outline_rounded
+                          : health ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+                      color: health == null ? Colors.white30
+                          : health ? const Color(0xFF75D69A) : Colors.orangeAccent,
+                      size: 17,
+                    ),
+                  ),
                   IconButton(
                     tooltip: favorite ? 'Убрать из избранного' : 'В избранное',
                     onPressed: () => _toggleFavorite(station),
