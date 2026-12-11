@@ -339,6 +339,36 @@ void main() {
     expect(ranked.map((track) => track.id).toSet().length, 4);
   });
 
+  test('personal recommendations boost selected genres and fresh discoveries', () {
+    MusicTrack makeTrack(String id, List<String> genres) => MusicTrack(
+      id: id,
+      title: id,
+      artist: 'Artist $id',
+      album: '',
+      genres: genres,
+      image: '',
+      audio: 'https://example.com/$id.mp3',
+      license: '',
+      shareUrl: '',
+      duration: 180,
+    );
+
+    final ranked = rankPersonalRecommendations(
+      source: [
+        makeTrack('heard-rock', ['rock']),
+        makeTrack('fresh-pop', ['pop']),
+        makeTrack('fresh-rock', ['rock']),
+      ],
+      preferredArtistNames: const [],
+      preferredGenres: ['rock'],
+      excludedTrackIds: ['heard-rock'],
+      limit: 3,
+    );
+
+    expect(ranked.first.id, 'fresh-rock');
+    expect(ranked.last.id, 'heard-rock');
+  });
+
   test('playlist summary reports duration and unique artists', () {
     final tracks = [
       sampleTrack('one'),
