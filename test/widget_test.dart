@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_one/main.dart';
@@ -84,6 +86,64 @@ void main() {
     expect(album.name, 'Late Night');
     expect(album.artist, 'Example Artist');
     expect(album.image, 'https://example.com/album.jpg');
+  });
+
+
+  MusicTrack sampleTrack(String id) => MusicTrack(
+        id: id,
+        title: 'Track $id',
+        artist: 'Artist',
+        album: '',
+        image: '',
+        audio: 'https://example.com/$id.mp3',
+        license: '',
+        shareUrl: '',
+        duration: 180,
+      );
+
+  test('playback queue keeps selected track first and removes duplicates', () {
+    final first = sampleTrack('one');
+    final second = sampleTrack('two');
+    final third = sampleTrack('three');
+
+    final queue = buildPlaybackQueue(
+      source: [first, second, first, third],
+      selected: second,
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['two', 'one', 'three']);
+  });
+
+  test('shuffled playback queue keeps selected track first and every track once', () {
+    final tracks = [
+      sampleTrack('one'),
+      sampleTrack('two'),
+      sampleTrack('three'),
+      sampleTrack('four'),
+    ];
+    final queue = buildPlaybackQueue(
+      source: tracks,
+      selected: tracks[2],
+      shuffle: true,
+      random: Random(7),
+    );
+
+    expect(queue.first.id, 'three');
+    expect(queue.map((track) => track.id).toSet(),
+        {'one', 'two', 'three', 'four'});
+    expect(queue.length, 4);
+  });
+
+  test('playback queue adds selected track when it is outside the source', () {
+    final selected = sampleTrack('selected');
+    final queue = buildPlaybackQueue(
+      source: [sampleTrack('one')],
+      selected: selected,
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
   });
 
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
