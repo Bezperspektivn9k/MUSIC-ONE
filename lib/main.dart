@@ -3517,9 +3517,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    AspectRatio(
-                      aspectRatio: 1,
-                      child: Stack(fit: StackFit.expand, children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _openAlbumFromTrack(track),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: Stack(fit: StackFit.expand, children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(5),
                           child: track.image.isNotEmpty
@@ -3566,7 +3569,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             ),
                           ),
                         ),
-                      ]),
+                        ]),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
