@@ -29,6 +29,13 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   bool _loading = false;
   String? _error;
   List<Map<String, dynamic>> _items = [];
+  String? _collectionTitle;
+  String _collectionArtist = '';
+  String _collectionImage = '';
+  bool _playingRequest = false;
+
+  bool get _showingEpisodes => widget.kind == AudioSectionKind.podcasts && _collectionTitle != null;
+  bool get _showingChapters => widget.kind == AudioSectionKind.audiobooks && _collectionTitle != null;
 
   String get _title => switch (widget.kind) {
         AudioSectionKind.podcasts => 'Подкасты',
@@ -95,16 +102,20 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         case AudioSectionKind.audiobooks:
           final uri = Uri.https('librivox.org', '/api/feed/audiobooks', {
             'format': 'json',
-            'limit': '30',
+            'limit': '40',
+            'extended': '1',
+            'coverart': '1',
+            'sort_order': 'desc',
             if (query.isNotEmpty) 'title': query,
           });
           final response = await http.get(uri).timeout(const Duration(seconds: 18));
           if (response.statusCode != 200) throw Exception('Каталог аудиокниг временно недоступен.');
           final decoded = jsonDecode(response.body);
-          final raw = decoded is Map ? (decoded['books'] ?? decoded['books_list']) : decoded;
+          final raw = decoded is Map ? decoded['books'] : decoded;
           items = (raw as List? ?? [])
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
+              .where((item) => _value(item, ['title']).isNotEmpty)
               .toList();
           break;
         case AudioSectionKind.radio:
@@ -122,6 +133,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           items = (jsonDecode(response.body) as List)
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
+              .where((item) => _value(item, ['name']).isNotEmpty && _value(item, ['url_resolved', 'url']).isNotEmpty)
               .toList();
           break;
       }
@@ -153,28 +165,146 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     }
   }
 
+  String _xmlText(String value) => value
+      .replaceAll('&amp;', '&').replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>').replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'").replaceAll('&apos;', "'")
+      .replaceAll(RegExp(r'<[^>]+>'), '').trim();
+
+  String _rssTag(String source, String tag) {
+    final match = RegExp('<(?:[A-Za-z0-9_]+:)?' + tag +
+        r'(?:\s[^>]*)?>([\s\S]*?)</(?:[A-Za-z0-9_]+:)?' + tag + '>',
+        caseSensitive: false).firstMatch(source);
+    return match == null ? '' : _xmlText(match.group(1) ?? '');
+  }
+
+  String _rssAttribute(String source, String tag, String attribute) {
+    final tagMatch = RegExp('<(?:[A-Za-z0-9_]+:)?' + tag + r'\b([^>]*)>',
+        caseSensitive: false).firstMatch(source);
+    if (tagMatch == null) return '';
+    final attr = RegExp(attribute + r'\s*=\s*["\x27]([^"\x27]+)["\x27]',
+        caseSensitive: false).firstMatch(tagMatch.group(1) ?? '');
+    return attr?.group(1) ?? '';
+  }
+
+  int _seconds(String value) {
+    final parts = value.split(':').map((v) => int.tryParse(v) ?? 0).toList();
+    if (parts.length == 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length == 2) return parts[0] * 60 + parts[1];
+    return int.tryParse(value) ?? 0;
+  }
+
+  String _authors(dynamic value) {
+    if (value is! List) return '';
+    return value.whereType<Map>().map((author) =>
+      [author['first_name'], author['last_name']]
+        .where((part) => part != null && part.toString().trim().isNotEmpty)
+        .join(' ')).where((name) => name.trim().isNotEmpty).join(', ');
+  }
+
   Future<void> _activate(Map<String, dynamic> item) async {
-    if (widget.kind == AudioSectionKind.radio) {
-      final stream = _value(item, ['url_resolved', 'url']);
-      if (stream.isEmpty || widget.onPlay == null) return;
-      final name = _value(item, ['name'], 'Радиостанция');
-      await widget.onPlay!(MusicTrack(
-        id: 'radio:${_value(item, ['stationuuid'], stream)}',
-        title: name,
-        artist: _value(item, ['country'], 'Интернет-радио'),
-        album: 'Радио',
-        image: _value(item, ['favicon']),
-        audio: stream,
-        license: '',
-        shareUrl: _value(item, ['homepage']),
-        duration: 0,
-      ));
+    if (_showingEpisodes) {
+      final audio = _value(item, ['audio']);
+      if (audio.isEmpty || widget.onPlay == null) return;
+      setState(() => _playingRequest = true);
+      try {
+        await widget.onPlay!(MusicTrack(
+          id: 'podcast:\${audio.hashCode}',
+          title: _value(item, ['title'], 'Выпуск подкаста'),
+          artist: _collectionArtist,
+          album: _collectionTitle ?? 'Подкасты',
+          image: _value(item, ['image'], _collectionImage),
+          audio: audio, license: '', shareUrl: '',
+          duration: int.tryParse(_value(item, ['duration'])) ?? 0,
+        ));
+      } finally {
+        if (mounted) setState(() => _playingRequest = false);
+      }
       return;
     }
-    final url = widget.kind == AudioSectionKind.podcasts
-        ? _value(item, ['collectionViewUrl', 'feedUrl'])
-        : _value(item, ['url_librivox', 'url_iarchive']);
-    await _open(url);
+    if (_showingChapters) {
+      final audio = _value(item, ['listen_url']);
+      if (audio.isEmpty || widget.onPlay == null) return;
+      setState(() => _playingRequest = true);
+      try {
+        await widget.onPlay!(MusicTrack(
+          id: 'librivox:\${_value(item, ['id'], audio)}',
+          title: _value(item, ['title'], 'Глава аудиокниги'),
+          artist: _collectionArtist.isEmpty ? 'LibriVox' : _collectionArtist,
+          album: _collectionTitle ?? 'Аудиокниги',
+          image: _collectionImage, audio: audio,
+          license: 'Public Domain', shareUrl: '',
+          duration: _seconds(_value(item, ['playtime'])),
+        ));
+      } finally {
+        if (mounted) setState(() => _playingRequest = false);
+      }
+      return;
+    }
+    if (widget.kind == AudioSectionKind.podcasts) {
+      final feed = Uri.tryParse(_value(item, ['feedUrl']));
+      if (feed == null || !feed.hasScheme) return;
+      setState(() {
+        _loading = true;
+        _collectionTitle = _value(item, ['collectionName'], 'Подкаст');
+        _collectionArtist = _value(item, ['artistName'], 'Подкаст');
+        _collectionImage = _value(item, ['artworkUrl600', 'artworkUrl100']);
+      });
+      try {
+        final response = await http.get(feed).timeout(const Duration(seconds: 20));
+        if (response.statusCode != 200) throw Exception('Не удалось загрузить выпуски.');
+        final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
+        final episodes = <Map<String, dynamic>>[];
+        for (final match in RegExp(r'<item\b[^>]*>([\s\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
+          final block = match.group(1) ?? '';
+          final title = _rssTag(block, 'title');
+          final audio = _rssAttribute(block, 'enclosure', 'url');
+          if (title.isEmpty || audio.isEmpty) continue;
+          episodes.add({
+            'title': title, 'audio': audio,
+            'image': _rssAttribute(block, 'image', 'href').isEmpty ? _collectionImage : _rssAttribute(block, 'image', 'href'),
+            'duration': _seconds(_rssTag(block, 'duration')).toString(),
+          });
+        }
+        if (episodes.isEmpty) throw Exception('В RSS-ленте нет доступных аудиовыпусков.');
+        if (mounted) setState(() => _items = episodes);
+      } catch (error) {
+        if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
+      return;
+    }
+    if (widget.kind == AudioSectionKind.audiobooks) {
+      final raw = item['sections'];
+      final chapters = raw is List ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : <Map<String, dynamic>>[];
+      if (chapters.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У этой книги нет доступного списка глав.')));
+        return;
+      }
+      setState(() {
+        _collectionTitle = _value(item, ['title'], 'Аудиокнига');
+        _collectionArtist = _authors(item['authors']);
+        _collectionImage = _value(item, ['coverart_jpg', 'coverart_thumbnail']);
+        _items = chapters;
+      });
+      return;
+    }
+    final stream = _value(item, ['url_resolved', 'url']);
+    if (stream.isEmpty || widget.onPlay == null) return;
+    setState(() => _playingRequest = true);
+    try {
+      await widget.onPlay!(MusicTrack(
+        id: 'radio:\${_value(item, ['stationuuid'], stream)}',
+        title: _value(item, ['name'], 'Радиостанция'),
+        artist: _value(item, ['country'], 'Интернет-радио'),
+        album: 'Радио', image: _value(item, ['favicon']),
+        audio: stream, license: '', shareUrl: _value(item, ['homepage']),
+        duration: 0,
+      ));
+    } finally {
+      if (mounted) setState(() => _playingRequest = false);
+    }
   }
 
   @override
@@ -215,7 +345,14 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         const SizedBox(height: 18),
         Text(_description, style: const TextStyle(color: Color(0xFFAAA99F), fontSize: 12, height: 1.5)),
         const SizedBox(height: 22),
-        Material(
+        if (_collectionTitle != null)
+          Row(children: [
+            IconButton(onPressed: () => _load(), icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Назад к каталогу'),
+            if (_collectionImage.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(_collectionImage, width: 42, height: 42, fit: BoxFit.cover)),
+            const SizedBox(width: 10),
+            Expanded(child: Text(_collectionTitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
+          ]),
+        if (_collectionTitle == null) Material(
           color: const Color(0xFF171A17),
           borderRadius: BorderRadius.circular(14),
           child: TextField(
@@ -247,21 +384,31 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (!_loading && _error == null && _items.isEmpty)
           const Padding(padding: EdgeInsets.symmetric(vertical: 28), child: Text('Пока ничего не найдено. Попробуй другой запрос.', style: TextStyle(color: Colors.white54))),
         ..._items.map((item) {
-          final title = widget.kind == AudioSectionKind.podcasts
-              ? _value(item, ['collectionName'], 'Без названия')
-              : widget.kind == AudioSectionKind.audiobooks
-                  ? _value(item, ['title'], 'Без названия')
-                  : _value(item, ['name'], 'Радиостанция');
-          final subtitle = widget.kind == AudioSectionKind.podcasts
-              ? _value(item, ['artistName'], 'Подкаст')
-              : widget.kind == AudioSectionKind.audiobooks
-                  ? _value(item, ['authors', 'description'], 'LibriVox')
-                  : '${_value(item, ['country'], 'Интернет')} · ${_value(item, ['codec'], 'Аудио')}';
-          final image = widget.kind == AudioSectionKind.podcasts
-              ? _value(item, ['artworkUrl600', 'artworkUrl100'])
-              : widget.kind == AudioSectionKind.audiobooks
-                  ? _value(item, ['coverart'])
-                  : _value(item, ['favicon']);
+          final title = _showingEpisodes || _showingChapters
+              ? _value(item, ['title'], 'Без названия')
+              : widget.kind == AudioSectionKind.podcasts
+                  ? _value(item, ['collectionName'], 'Без названия')
+                  : widget.kind == AudioSectionKind.audiobooks
+                      ? _value(item, ['title'], 'Без названия')
+                      : _value(item, ['name'], 'Радиостанция');
+          final subtitle = _showingEpisodes
+              ? 'Выпуск подкаста'
+              : _showingChapters
+                  ? 'Глава аудиокниги'
+                  : widget.kind == AudioSectionKind.podcasts
+                      ? _value(item, ['artistName'], 'Подкаст')
+                      : widget.kind == AudioSectionKind.audiobooks
+                          ? _authors(item['authors'])
+                          : '${_value(item, ['country'], 'Страна не указана')} · ${_value(item, ['codec'], 'Аудио')}';
+          final image = _showingEpisodes
+              ? _value(item, ['image'], _collectionImage)
+              : _showingChapters
+                  ? _collectionImage
+                  : widget.kind == AudioSectionKind.podcasts
+                      ? _value(item, ['artworkUrl600', 'artworkUrl100'])
+                      : widget.kind == AudioSectionKind.audiobooks
+                          ? _value(item, ['coverart_jpg', 'coverart_thumbnail'])
+                          : _value(item, ['favicon']);
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Material(
@@ -278,8 +425,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 ),
                 title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                 subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white54))),
-                trailing: Icon(widget.kind == AudioSectionKind.radio ? Icons.play_circle_fill_rounded : Icons.open_in_new_rounded, color: widget.accent, size: 23),
-                onTap: () => _activate(item),
+                trailing: IconButton(
+                  tooltip: _showingEpisodes || _showingChapters || widget.kind == AudioSectionKind.radio ? 'Воспроизвести' : 'Открыть',
+                  onPressed: _loading || _playingRequest ? null : () => _activate(item),
+                  icon: Icon(_showingEpisodes || _showingChapters || widget.kind == AudioSectionKind.radio ? Icons.play_circle_fill_rounded : Icons.chevron_right_rounded, color: widget.accent, size: 25),
+                ),
+                onTap: _loading || _playingRequest ? null : () => _activate(item),
               ),
             ),
           );
