@@ -511,7 +511,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String? _activePlaylistName;
   bool _playlistSelectionMode = false;
   final Set<String> _selectedPlaylistTrackIds = {};
-  bool _bulkPlaylistActionInProgress = false;
   List<MusicTrack> _queue = [];
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
