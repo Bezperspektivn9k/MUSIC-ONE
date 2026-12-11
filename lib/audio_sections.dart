@@ -224,8 +224,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     Object? lastError;
     for (final host in hosts) {
       try {
-        // Radio Browser caps one response at 1000 records. Fetch every page
-        // for the selected country instead of silently stopping at 80.
+        // Request the catalogue in 1000-record pages and continue until the
+        // selected country's results are exhausted instead of stopping at 80.
         final pageSize = section == 'country' ? 1000 : 100;
         final collected = <Map<String, dynamic>>[];
         var offset = 0;
