@@ -3303,14 +3303,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             const SizedBox(height: 17),
             Material(
               color: const Color(0xFF171512),
-              borderRadius: BorderRadius.circular(6),
-              child: InkWell(
-                onTap: () => setState(() => _selectedTab = 1),
-                borderRadius: BorderRadius.circular(6),
+               borderRadius: BorderRadius.circular(15),
+               child: InkWell(
+                 onTap: () => setState(() => _selectedTab = 1),
+                 borderRadius: BorderRadius.circular(15),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  child: Row(children: [
-                    Icon(Icons.search_rounded, color: _accent, size: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
+                   child: Row(children: [
+                     Container(width: 34, height: 34, decoration: BoxDecoration(color: _accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.search_rounded, color: _accent, size: 19)),
                     const SizedBox(width: 11),
                     const Expanded(child: Text('Что хочешь послушать?', style: TextStyle(
                       color: Color(0xFFAAA49A), fontSize: 13))),
@@ -3347,10 +3347,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       padding: const EdgeInsets.only(right: 9),
                       child: Material(
                         color: genre.color.withValues(alpha: .18),
-                        borderRadius: BorderRadius.circular(5),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _openGenre(genre.query),
+                        borderRadius: BorderRadius.circular(13),
+                         clipBehavior: Clip.antiAlias,
+                         child: InkWell(
+                           borderRadius: BorderRadius.circular(13),
+                           onTap: () => _openGenre(genre.query),
                           child: SizedBox(
                             width: 116,
                             child: Stack(children: [
@@ -3381,14 +3382,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (featured != null)
               Material(
                 color: const Color(0xFF171512),
-                borderRadius: BorderRadius.circular(3),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => _playOrToggleTrack(featured),
+                borderRadius: BorderRadius.circular(20),
+                 clipBehavior: Clip.antiAlias,
+                 child: InkWell(
+                   borderRadius: BorderRadius.circular(20),
+                   onTap: () => _playOrToggleTrack(featured),
                   child: Container(
-                    height: wide ? 164 : 132,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.white.withValues(alpha: .07)),
+                    height: wide ? 188 : 148,
+                     decoration: BoxDecoration(
+                       borderRadius: BorderRadius.circular(20),
+                       border: Border.all(color: Colors.white.withValues(alpha: .09)),
+                       boxShadow: [BoxShadow(color: _accent.withValues(alpha: .08), blurRadius: 28, offset: const Offset(0, 10))],
                       gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
                         colors: [Color.lerp(_accent, const Color(0xFF241B1E), .82)!, const Color(0xFF171512), const Color(0xFF11100E)]),
                     ),
