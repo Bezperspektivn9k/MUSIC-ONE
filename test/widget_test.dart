@@ -294,7 +294,7 @@ void main() {
 
   test('backup includes MUSIC ONE preferences but excludes playback session and foreign keys', () {
     final backup = buildMusicOneBackup({
-      'music_one_favorites': ['track-a', 'track-b'],
+      'jamendo_favorites': ['track-a', 'track-b'],
       'music_one_volume': 65,
       'music_one_playback_session': '{"positionMs":1200}',
       'other_app_setting': true,
@@ -302,7 +302,7 @@ void main() {
 
     expect(backup['format'], 'music-one-backup');
     final data = Map<String, dynamic>.from(backup['data'] as Map);
-    expect(data['music_one_favorites'], ['track-a', 'track-b']);
+    expect(data['jamendo_favorites'], ['track-a', 'track-b']);
     expect(data['music_one_volume'], 65);
     expect(data.containsKey('music_one_playback_session'), isFalse);
     expect(data.containsKey('other_app_setting'), isFalse);
@@ -310,13 +310,13 @@ void main() {
 
   test('backup parser restores supported values and ignores unsafe keys', () {
     final backup = buildMusicOneBackup({
-      'music_one_favorites': ['track-a'],
+      'jamendo_favorites': ['track-a'],
       'music_one_theme': 'Graphite',
       'unrelated': 'ignored',
     });
     final restored = parseMusicOneBackup(jsonEncode(backup));
 
-    expect(restored['music_one_favorites'], ['track-a']);
+    expect(restored['jamendo_favorites'], ['track-a']);
     expect(restored['music_one_theme'], 'Graphite');
     expect(restored.containsKey('unrelated'), isFalse);
   });
