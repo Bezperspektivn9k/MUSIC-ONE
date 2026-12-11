@@ -58,6 +58,12 @@ class OfflineDownloadService {
     final safeId = track.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final file = File('${directory.path}${Platform.pathSeparator}$safeId.mp3');
 
+    // Reuse a completed local copy instead of downloading the same audio again.
+    if (await file.exists()) {
+      if (await file.length() > 0) return file.path;
+      await file.delete();
+    }
+
     final request = http.Request('GET', Uri.parse(track.downloadUrl));
     final response = await _client.send(request).timeout(const Duration(seconds: 60));
     if (response.statusCode != 200) {
@@ -66,8 +72,17 @@ class OfflineDownloadService {
 
     final sink = file.openWrite();
     try {
-      await response.stream.pipe(sink);
+      // The request timeout above covers response headers. This inactivity
+      // timeout also protects the streamed body from hanging indefinitely.
+      await response.stream
+          .timeout(const Duration(seconds: 30))
+          .pipe(sink);
     } catch (_) {
+      try {
+        await sink.close();
+      } catch (_) {
+        // The stream may already have closed the sink.
+      }
       if (await file.exists()) await file.delete();
       rethrow;
     }
