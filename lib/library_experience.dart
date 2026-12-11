@@ -77,7 +77,12 @@ LibraryInsights buildLibraryInsights({
   required Iterable<MusicTrack> recent,
   required Iterable<MusicTrack> playlists,
 }) {
-  final tracks = _uniquePlayable([...favorites, ...recent, ...playlists]);
+  final allTracks = <MusicTrack>[];
+  final seen = <String>{};
+  for (final track in [...favorites, ...recent, ...playlists]) {
+    if (seen.add(_smartTrackKey(track))) allTracks.add(track);
+  }
+  final tracks = allTracks;
   final counts = <String, int>{};
   final names = <String, String>{};
   final albums = <String>{};
@@ -103,7 +108,7 @@ LibraryInsights buildLibraryInsights({
     });
   return LibraryInsights(
     uniqueTracks: tracks.length,
-    playableTracks: tracks.length,
+    playableTracks: _uniquePlayable(tracks).length,
     uniqueArtists: counts.length,
     uniqueAlbums: albums.length,
     knownDurationSeconds: seconds,
