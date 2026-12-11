@@ -175,6 +175,19 @@ List<MusicTrack> mergeMusicTracks({
   return result;
 }
 
+({List<MusicTrack> source, List<MusicTrack> destination}) moveMusicTracksBetweenPlaylists({
+  required Iterable<MusicTrack> source,
+  required Iterable<MusicTrack> destination,
+  required Set<String> selectedIds,
+}) {
+  final moving = source.where((track) => selectedIds.contains(track.id)).toList();
+  final remaining = source.where((track) => !selectedIds.contains(track.id)).toList();
+  return (
+    source: remaining,
+    destination: mergeMusicTracks(existing: destination, incoming: moving),
+  );
+}
+
 String summarizePlaylist(Iterable<MusicTrack> tracks) {
   final items = tracks.toList();
   if (items.isEmpty) return 'Плейлист пуст';
@@ -1412,6 +1425,85 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await _savePlaylists();
     if (mounted) {
       _showMessage('Скопировано в «$targetName»: ${_playlists[targetName]!.length - before} новых треков.');
+    }
+  }
+
+  Future<void> _moveSelectedPlaylistTracks(String sourceName) async {
+    final source = _playlists[sourceName];
+    if (source == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selectedIds = Set<String>.from(_selectedPlaylistTrackIds);
+    final selected = source.where((track) => selectedIds.contains(track.id)).toList();
+    if (selected.isEmpty) return;
+    final targetName = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1A16),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 4, 8, 12),
+              child: Text(
+                'ПЕРЕМЕСТИТЬ В ПЛЕЙЛИСТ',
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              ),
+            ),
+            ..._playlists.keys.where((name) => name != sourceName).map((name) =>
+              ListTile(
+                leading: Icon(Icons.drive_file_move_outline_rounded, color: _accent),
+                title: Text(name),
+                subtitle: Text('${_playlists[name]?.length ?? 0} треков'),
+                onTap: () => Navigator.pop(sheetContext, name),
+              )),
+          ],
+        ),
+      ),
+    );
+    if (targetName == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Переместить выбранные треки?'),
+        content: Text(
+          '${selected.length} треков будут перенесены из «$sourceName» в «$targetName». '
+          'Повторы в целевом плейлисте не добавятся.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Переместить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final currentSource = _playlists[sourceName];
+    final currentDestination = _playlists[targetName];
+    if (currentSource == null || currentDestination == null) return;
+    final result = moveMusicTracksBetweenPlaylists(
+      source: currentSource,
+      destination: currentDestination,
+      selectedIds: selectedIds,
+    );
+    final movedCount = currentSource.length - result.source.length;
+    setState(() {
+      _playlists[sourceName] = result.source;
+      _playlists[targetName] = result.destination;
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    await _savePlaylists();
+    if (mounted) {
+      _showMessage('Перемещено: $movedCount треков в «$targetName».');
     }
   }
 
@@ -3241,12 +3333,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 tooltip: 'Дополнительные действия с выбором',
                 onSelected: (action) {
                   if (action == 'copy') _copySelectedPlaylistTracks(activeName);
+                  if (action == 'move') _moveSelectedPlaylistTracks(activeName);
                   if (action == 'favorites') _addSelectedTracksToFavorites(activeName);
                   if (action == 'invert') _invertVisiblePlaylistSelection(visibleActiveTracks);
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'copy', child: ListTile(
                     dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Копировать в другой плейлист'))),
+                  PopupMenuItem(value: 'move', child: ListTile(
+                    dense: true, leading: Icon(Icons.drive_file_move_outline_rounded), title: Text('Переместить в другой плейлист'))),
                   PopupMenuItem(value: 'favorites', child: ListTile(
                     dense: true, leading: Icon(Icons.favorite_border_rounded), title: Text('Добавить в избранное'))),
                   PopupMenuItem(value: 'invert', child: ListTile(
