@@ -57,6 +57,7 @@ class OfflineDownloadService {
     await directory.create(recursive: true);
     final safeId = track.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final file = File('${directory.path}${Platform.pathSeparator}$safeId.mp3');
+    final temporaryFile = File('${file.path}.part');
 
     // Reuse a completed local copy instead of downloading the same audio again.
     if (await file.exists()) {
@@ -64,13 +65,15 @@ class OfflineDownloadService {
       await file.delete();
     }
 
+    if (await temporaryFile.exists()) await temporaryFile.delete();
+
     final request = http.Request('GET', Uri.parse(track.downloadUrl));
     final response = await _client.send(request).timeout(const Duration(seconds: 60));
     if (response.statusCode != 200) {
       throw HttpException('Сервер загрузки ответил кодом ${response.statusCode}.');
     }
 
-    final sink = file.openWrite();
+    final sink = temporaryFile.openWrite();
     try {
       // The request timeout above covers response headers. This inactivity
       // timeout also protects the streamed body from hanging indefinitely.
@@ -83,13 +86,15 @@ class OfflineDownloadService {
       } catch (_) {
         // The stream may already have closed the sink.
       }
-      if (await file.exists()) await file.delete();
+      if (await temporaryFile.exists()) await temporaryFile.delete();
       rethrow;
     }
-    if (!await file.exists() || await file.length() == 0) {
-      if (await file.exists()) await file.delete();
+    if (!await temporaryFile.exists() || await temporaryFile.length() == 0) {
+      if (await temporaryFile.exists()) await temporaryFile.delete();
       throw const FileSystemException('Получен пустой аудиофайл.');
     }
+    // Publish the file only after the full stream has been written.
+    await temporaryFile.rename(file.path);
     return file.path;
   }
 
