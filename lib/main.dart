@@ -815,6 +815,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     try {
       controller.text = (await Clipboard.getData('text/plain'))?.text ?? '';
     } catch (_) {}
+    if (!mounted) {
+      controller.dispose();
+      return;
+    }
     final raw = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
