@@ -28,6 +28,15 @@ class AccountService {
     await supabase.auth.resetPasswordForEmail(email.trim());
   }
 
+  static Future<void> updatePublicProfile({required String displayName, required String bio}) async {
+    final supabase = client;
+    if (supabase == null || supabase.auth.currentUser == null) return;
+    await supabase.auth.updateUser(UserAttributes(data: {
+      'display_name': displayName.trim(),
+      'bio': bio.trim(),
+    }));
+  }
+
   static Future<bool> syncLocalData() async {
     final supabase = client;
     final user = supabase?.auth.currentUser;
