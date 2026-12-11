@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -301,6 +301,31 @@ void main() {
 
     expect(summarizePlaylist(tracks), '3 композиций · 6 мин · 2 исполнителей');
     expect(summarizePlaylist([]), 'Плейлист пуст');
+  });
+
+  test('select all playlist tracks toggles only the visible tracks', () {
+    final visible = [sampleTrack('visible-a'), sampleTrack('visible-b')];
+    final selected = togglePlaylistTrackSelection(
+      selectedIds: ['hidden-track'],
+      visibleTracks: visible,
+    );
+    expect(selected, {'hidden-track', 'visible-a', 'visible-b'});
+
+    final cleared = togglePlaylistTrackSelection(
+      selectedIds: selected,
+      visibleTracks: visible,
+    );
+    expect(cleared, {'hidden-track'});
+  });
+
+  test('select all playlist tracks handles an empty visible collection', () {
+    expect(
+      togglePlaylistTrackSelection(
+        selectedIds: ['already-selected'],
+        visibleTracks: const <MusicTrack>[],
+      ),
+      {'already-selected'},
+    );
   });
 
   test('sleep timer accepts custom durations from 1 to 720 minutes', () {
