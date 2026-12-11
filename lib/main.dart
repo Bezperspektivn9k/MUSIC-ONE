@@ -1056,6 +1056,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     super.dispose();
   }
 
+  Future<void> _saveAppLanguage(String language) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_language', language);
+    if (!mounted) return;
+    setState(() => _appLanguage = language);
+  }
+
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -7323,12 +7330,6 @@ class _SongScreenState extends State<SongScreen> {
       });
       if (_showLyrics) _loadLyrics();
     } catch (_) {}
-  }
-
-  Future<void> _saveAppLanguage(String language) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('music_one_language', language);
-    if (mounted) setState(() => _appLanguage = language);
   }
 
   Future<void> _saveDisplaySettings() async {
