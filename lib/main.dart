@@ -763,6 +763,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _searchController.dispose();
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
+    _offlineService.dispose();
     _player.dispose();
     super.dispose();
   }
