@@ -2,7 +2,9 @@ class MusicTrack {
   final String id;
   final String title;
   final String artist;
+  final String artistId;
   final String album;
+  final String albumId;
   final String image;
   final String audio;
   final String license;
@@ -16,7 +18,9 @@ class MusicTrack {
     required this.id,
     required this.title,
     required this.artist,
+    this.artistId = '',
     required this.album,
+    this.albumId = '',
     required this.image,
     required this.audio,
     required this.license,
@@ -31,7 +35,9 @@ class MusicTrack {
         id: json['id']?.toString() ?? '',
         title: json['name']?.toString() ?? 'Без названия',
         artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
+        artistId: json['artist_id']?.toString() ?? '',
         album: json['album_name']?.toString() ?? '',
+        albumId: json['album_id']?.toString() ?? '',
         image: json['image']?.toString() ?? '',
         audio: json['audio']?.toString() ?? '',
         license: json['license_ccurl']?.toString() ?? '',
@@ -49,7 +55,9 @@ class MusicTrack {
         'id': id,
         'name': title,
         'artist_name': artist,
+        'artist_id': artistId,
         'album_name': album,
+        'album_id': albumId,
         'image': image,
         'audio': audio,
         'license_ccurl': license,
