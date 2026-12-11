@@ -2987,15 +2987,24 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _updateArtworkTheme(track);
     _schedulePlaybackSessionSave();
     try {
-      await _player.stop();
+      // Player.open replaces the current media itself; an explicit stop()
+      // here only adds another native round-trip before every track/station.
       await _player.setVolume(_volumePercent / 100);
-      final offlineMatches = _offlineTracks.where((item) => item.track.id == track.id).toList();
-      final offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
+      final isRadio = track.id.startsWith('radio:');
+      String? offlinePath;
+      if (!isRadio) {
+        final offlineMatch = _offlineTracks.cast<OfflineTrack?>().firstWhere(
+          (item) => item?.track.id == track.id,
+          orElse: () => null,
+        );
+        offlinePath = offlineMatch?.path;
+      }
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
           : UrlSource(track.audio);
-      // Stream online audio directly through the shared media engine.
+      // Radio streams go straight to the shared engine without a filesystem
+      // lookup; normal tracks still prefer a valid downloaded copy.
       await _player.play(source);
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
