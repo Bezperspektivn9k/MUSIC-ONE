@@ -20,6 +20,7 @@ import 'music_track.dart';
 import 'library_experience.dart';
 import 'listening_history.dart';
 import 'offline_downloads.dart';
+import 'audio_sections.dart';
 import 'catalogue_tools.dart';
 
 export 'music_track.dart' show MusicTrack, musicTracksFromJamendoRows;
@@ -3760,14 +3761,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _header() {
     final title = _catalogDetailArtist?.name ??
         _catalogDetailAlbum?.name ??
-        const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки']
-            .elementAt(_selectedTab.clamp(0, 4).toInt());
+        const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки', 'Подкасты', 'Аудиокниги', 'Радио']
+            .elementAt(_selectedTab.clamp(0, 7).toInt());
     final subtitle = _catalogDetailArtist != null
         ? 'ИСПОЛНИТЕЛЬ'
         : _catalogDetailAlbum != null
             ? 'АЛЬБОМ'
-            : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ']
-                .elementAt(_selectedTab.clamp(0, 4).toInt());
+            : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ', 'ШОУ И ВЫПУСКИ', 'ИСТОРИИ И КНИГИ', 'СТАНЦИИ СО ВСЕГО МИРА']
+                .elementAt(_selectedTab.clamp(0, 7).toInt());
     return Container(
       height: 70,
       padding: const EdgeInsets.symmetric(horizontal: 26),
@@ -3793,6 +3794,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.55)),
           ],
         )),
+        if (MediaQuery.sizeOf(context).width < 760)
+          PopupMenuButton<int>(
+            tooltip: 'Другие аудиоформаты',
+            icon: const Icon(Icons.widgets_outlined, color: Color(0xFFB5B8AE), size: 19),
+            onSelected: (index) => setState(() => _selectedTab = index),
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 5, child: ListTile(leading: Icon(Icons.mic_none_rounded), title: Text('Подкасты'))),
+              PopupMenuItem(value: 6, child: ListTile(leading: Icon(Icons.menu_book_outlined), title: Text('Аудиокниги'))),
+              PopupMenuItem(value: 7, child: ListTile(leading: Icon(Icons.radio_outlined), title: Text('Радио'))),
+            ],
+          ),
         InkWell(
           borderRadius: BorderRadius.circular(22),
           onTap: () => setState(() => _selectedTab = 3),
@@ -6940,6 +6952,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         return _profilePage();
       case 4:
         return _settingsPage();
+      case 5:
+        return AudioSectionPage(kind: AudioSectionKind.podcasts, accent: _accent, onPlay: _playTrack);
+      case 6:
+        return AudioSectionPage(kind: AudioSectionKind.audiobooks, accent: _accent, onPlay: _playTrack);
+      case 7:
+        return AudioSectionPage(kind: AudioSectionKind.radio, accent: _accent, onPlay: _playTrack);
       default:
         return _homePage();
     }
@@ -7035,6 +7053,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
+          if (!_sidebarCollapsed)
+            const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
+              child: Text('АУДИОФОРМАТЫ', style: TextStyle(
+                color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
+          _navigationItem(5, Icons.mic_none_rounded, 'Подкасты'),
+          _navigationItem(6, Icons.menu_book_outlined, 'Аудиокниги'),
+          _navigationItem(7, Icons.radio_outlined, 'Радио'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
