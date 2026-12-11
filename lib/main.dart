@@ -3503,6 +3503,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
           if (activeName == null) ...[
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
+            IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
             IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
           ]
           else IconButton(
@@ -3638,6 +3639,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onSelected: (action) {
                   if (action == 'json') _exportPlaylist(activeName);
                   if (action == 'm3u') _exportPlaylistM3u(activeName);
+                  if (action == 'm3uFile') _exportPlaylistM3uFile(activeName);
                   if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
                   if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
                 },
@@ -3646,6 +3648,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Копировать MUSIC ONE JSON'))),
                   PopupMenuItem(value: 'm3u', child: ListTile(
                     dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Копировать M3U'))),
+                  PopupMenuItem(value: 'm3uFile', child: ListTile(
+                    dense: true, leading: Icon(Icons.save_alt_rounded), title: Text('Сохранить M3U-файл'))),
                   PopupMenuDivider(),
                   PopupMenuItem(value: 'dedupe', child: ListTile(
                     dense: true, leading: Icon(Icons.auto_fix_high_rounded), title: Text('Удалить повторы'))),
@@ -4011,7 +4015,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.12'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.19'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
