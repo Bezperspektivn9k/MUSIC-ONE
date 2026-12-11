@@ -18,6 +18,7 @@ import 'music_track.dart';
 import 'library_experience.dart';
 import 'listening_history.dart';
 import 'offline_downloads.dart';
+import 'catalogue_tools.dart';
 
 export 'music_track.dart' show MusicTrack;
 
@@ -682,28 +683,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<void>? _completeSubscription;
 
   bool get _isPlaying => _playerState == PlayerState.playing;
-  List<MusicTrack> get _visibleCatalogResults {
-    final rows = _searchResults.where((track) {
-      if (_catalogPlayableOnly && track.audio.trim().isEmpty) return false;
-      if (_catalogDownloadableOnly && !canDownloadTrack(track)) return false;
-      return true;
-    }).toList();
-    switch (_catalogSortMode) {
-      case 'title':
-        rows.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-        break;
-      case 'artist':
-        rows.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
-        break;
-      case 'duration':
-        rows.sort((a, b) => a.duration.compareTo(b.duration));
-        break;
-      case 'duration_desc':
-        rows.sort((a, b) => b.duration.compareTo(a.duration));
-        break;
-    }
-    return rows;
-  }
+  List<MusicTrack> get _visibleCatalogResults =>
+      filterAndSortCatalogueTracks(
+        _searchResults,
+        playableOnly: _catalogPlayableOnly,
+        downloadableOnly: _catalogDownloadableOnly,
+        sortMode: _catalogSortMode,
+      );
 
   List<MusicTrack> get _visibleTracks => _selectedTab == 1
       ? _searchResults
