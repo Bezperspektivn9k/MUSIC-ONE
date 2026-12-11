@@ -337,6 +337,7 @@ List<MusicTrack> filterAndSortLibraryTracks({
   required String sortMode,
   String durationFilter = 'all',
   bool playableOnly = false,
+  String genreFilter = 'all',
 }) {
   final tokens = query.trim().toLowerCase().split(RegExp(r'\s+'))
     ..removeWhere((token) => token.isEmpty);
@@ -362,6 +363,7 @@ List<MusicTrack> filterAndSortLibraryTracks({
     }
 
     if (playableOnly && track.audio.trim().isEmpty) return false;
+    if (genreFilter != 'all' && !track.genres.any((genre) => genre.toLowerCase() == genreFilter.toLowerCase())) return false;
     switch (durationFilter) {
       case 'short':
         if (track.duration <= 0 || track.duration >= 180) return false;
@@ -708,6 +710,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
   String _libraryDurationFilter = 'all';
+  String _libraryGenreFilter = 'all';
   bool _libraryPlayableOnly = false;
   String _playlistSearchQuery = '';
   String _playlistSortMode = 'custom';
@@ -2661,7 +2664,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               query: _librarySearchQuery,
               sortMode: _librarySortMode,
               durationFilter: _libraryDurationFilter,
-              playableOnly: _libraryPlayableOnly,
+                 playableOnly: _libraryPlayableOnly,
+                 genreFilter: _libraryGenreFilter,
+                genreFilter: _libraryGenreFilter,
             )
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
       _queue = buildPlaybackQueue(
@@ -4678,17 +4683,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             runSpacing: 5,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              for (final option in <(String, String)>[
-                ('all', 'Любая длина'),
-                ('short', 'До 3 мин'),
-                ('medium', '3–5 мин'),
-                ('long', 'От 5 мин'),
-                ('unknown', 'Без данных'),
-              ])
-                ChoiceChip(
-                  label: Text(option.$2),
-                  selected: _libraryDurationFilter == option.$1,
-                  onSelected: (_) => setState(() => _libraryDurationFilter = option.$1),
+              FilterChip(
+                label: const Text('Все жанры'),
+                selected: _libraryGenreFilter == 'all',
+                onSelected: (_) => setState(() => _libraryGenreFilter = 'all'),
+                visualDensity: VisualDensity.compact,
+              ),
+              for (final genre in (tracks.expand((track) => track.genres).toSet().toList()..sort()).take(24))
+                FilterChip(
+                  label: Text(_genreLabel(genre)),
+                  selected: _libraryGenreFilter.toLowerCase() == genre.toLowerCase(),
+                  onSelected: (_) => setState(() => _libraryGenreFilter = genre),
                   visualDensity: VisualDensity.compact,
                 ),
               FilterChip(
@@ -4705,10 +4710,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               '${filterAndSortLibraryTracks(
                 tracks: tracks,
                 query: _librarySearchQuery,
-                sortMode: _librarySortMode,
-                durationFilter: _libraryDurationFilter,
-                playableOnly: _libraryPlayableOnly,
-              ).length} из ${tracks.length} треков',
+                 sortMode: _librarySortMode,
+                 durationFilter: _libraryDurationFilter,
+                 playableOnly: _libraryPlayableOnly,
+                 genreFilter: _libraryGenreFilter,
+               ).length} из ${tracks.length} треков',
               style: const TextStyle(color: Colors.white38, fontSize: 11),
             ),
           ),
