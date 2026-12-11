@@ -3524,13 +3524,26 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                               : _coverPlaceholder(),
                         ),
                         Positioned(
-                          right: 8, bottom: 8,
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 160),
-                            opacity: _currentTrack?.id == track.id && _isPlaying ? 1 : 0,
-                            child: CircleAvatar(
-                              radius: 16, backgroundColor: _accent,
-                              child: const Icon(Icons.equalizer_rounded, color: Colors.black, size: 19),
+                          right: 8,
+                          bottom: 8,
+                          child: Material(
+                            color: _accent,
+                            shape: const CircleBorder(),
+                            elevation: 5,
+                            child: IconButton(
+                              tooltip: _currentTrack?.id == track.id && _isPlaying
+                                  ? 'Пауза'
+                                  : 'Воспроизвести',
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+                              iconSize: 23,
+                              color: Colors.black,
+                              onPressed: () => _playOrToggleTrack(track),
+                              icon: Icon(
+                                _currentTrack?.id == track.id && _isPlaying
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                              ),
                             ),
                           ),
                         ),
@@ -3724,7 +3737,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
                 onPlayAll: () => _playCollection(_newReleases),
                 onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 254, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 174 : 154))),
@@ -3775,7 +3788,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(_recentTracks),
                 onShuffle: () => _playCollection(_recentTracks, shuffle: true),
               ),
-              SizedBox(height: 226, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _recentTracks.take(12).length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
@@ -3787,7 +3800,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Микс на сегодня', trailing: 'ОБНОВЛЯЕТСЯ КАЖДЫЙ ДЕНЬ',
                 onPlayAll: () => _playCollection(_dailyMix),
                 onShuffle: () => _playCollection(_dailyMix, shuffle: true)),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _dailyMix.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_dailyMix[index], width: wide ? 148 : 132))),
@@ -3797,7 +3810,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Подборка месяца', trailing: 'ОБНОВЛЯЕТСЯ РАЗ В МЕСЯЦ',
                 onPlayAll: () => _playCollection(_monthlyMix),
                 onShuffle: () => _playCollection(_monthlyMix, shuffle: true)),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _monthlyMix.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 148 : 132))),
@@ -3809,7 +3822,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   trailing: 'НОВОЕ ДЛЯ ТЕБЯ',
                   onPlayAll: () => _playCollection(entry.value),
                   onShuffle: () => _playCollection(entry.value, shuffle: true)),
-                SizedBox(height: 218, child: ListView.separated(
+                SizedBox(height: 260, child: ListView.separated(
                   scrollDirection: Axis.horizontal, itemCount: entry.value.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 13),
                   itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 148 : 132))),
@@ -3823,7 +3836,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(tracks),
                 onShuffle: () => _playCollection(tracks, shuffle: true),
               ),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: tracks.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
@@ -3839,7 +3852,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(_favorites),
                 onShuffle: () => _playCollection(_favorites, shuffle: true),
               ),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 260, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _favorites.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
