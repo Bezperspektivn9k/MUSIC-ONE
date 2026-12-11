@@ -263,9 +263,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       caseSensitive: false,
     ).allMatches(block)) {
       final attrs = match.group(1) ?? '';
-      final rel = RegExp(r'rel\s*=\s*["\\x27]([^"\\x27]+)',
+      final rel = RegExp('rel\\s*=\\s*["\\x27]([^"\\x27]+)',
           caseSensitive: false).firstMatch(attrs)?.group(1)?.toLowerCase();
-      final href = RegExp(r'href\s*=\s*["\\x27]([^"\\x27]+)',
+      final href = RegExp('href\\s*=\\s*["\\x27]([^"\\x27]+)',
           caseSensitive: false).firstMatch(attrs)?.group(1);
       if ((rel == 'enclosure' || rel == 'audio') && href != null) {
         final url = _xmlText(href);
@@ -470,12 +470,6 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 : _value(detail, ['coverart_jpg', 'coverart_thumbnail'], _collectionImage));
         var authors = detail?['authors_text']?.toString() ??
             (detail == null ? _collectionArtist : _authors(detail['authors']));
-        if (cover.isEmpty) {
-          cover = await _lookupBookCover(
-            _value(item, ['title'], 'Аудиокнига'),
-            authors,
-          );
-        }
         if (chapters.isEmpty && bookId.isNotEmpty) {
           try {
             final tracksUri = Uri.https('librivox.org', '/api/feed/audiotracks', {
@@ -513,6 +507,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               }
             } catch (_) {}
           }
+        }
+        if (cover.isEmpty) {
+          cover = await _lookupBookCover(
+            _value(item, ['title'], 'Аудиокнига'),
+            authors,
+          );
         }
         chapters = chapters.where((chapter) =>
             _value(chapter, ['listen_url', 'audio']).startsWith('http')).toList();
