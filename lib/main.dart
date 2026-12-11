@@ -3480,7 +3480,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         Widget trackCard(MusicTrack track, {double width = 170}) => SizedBox(
               width: width,
               child: InkWell(
-                onTap: () => _playOrToggleTrack(track),
+                onTap: () => _openAlbumFromTrack(track),
                 borderRadius: BorderRadius.circular(7),
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -3518,23 +3518,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                               constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                               icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 19),
                               onPressed: () => _showTrackActions(track),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          right: 9,
-                          bottom: 9,
-                          child: Material(
-                            color: _accent,
-                            shape: const CircleBorder(),
-                            elevation: 5,
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => _playOrToggleTrack(track),
-                              child: const Padding(
-                                padding: EdgeInsets.all(9),
-                                child: Icon(Icons.play_arrow_rounded, color: Colors.black, size: 23),
-                              ),
                             ),
                           ),
                         ),
