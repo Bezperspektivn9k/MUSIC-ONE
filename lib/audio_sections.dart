@@ -214,6 +214,15 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           audio: audio, license: '', shareUrl: '',
           duration: int.tryParse(_value(item, ['duration'])) ?? 0,
         ));
+      } catch (error) {
+        if (mounted) {
+          final message = error.toString();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(message.contains('80072EE2') || message.contains('Failed to set source')
+                ? 'Не удалось открыть аудиопоток. Возможно, сервер временно не отвечает. Попробуй другой выпуск или станцию.'
+                : 'Не удалось начать воспроизведение. Попробуй ещё раз.'),
+          ));
+        }
       } finally {
         if (mounted) setState(() => _playingRequest = false);
       }
@@ -233,6 +242,15 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           license: 'Public Domain', shareUrl: '',
           duration: _seconds(_value(item, ['playtime'])),
         ));
+      } catch (error) {
+        if (mounted) {
+          final message = error.toString();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(message.contains('80072EE2') || message.contains('Failed to set source')
+                ? 'Не удалось открыть аудиопоток. Возможно, сервер временно не отвечает. Попробуй другой выпуск или станцию.'
+                : 'Не удалось начать воспроизведение. Попробуй ещё раз.'),
+          ));
+        }
       } finally {
         if (mounted) setState(() => _playingRequest = false);
       }
@@ -299,6 +317,15 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         audio: stream, license: '', shareUrl: _value(item, ['homepage']),
         duration: 0,
       ));
+    } catch (error) {
+      if (mounted) {
+        final message = error.toString();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(message.contains('80072EE2') || message.contains('Failed to set source')
+              ? 'Не удалось открыть аудиопоток. Возможно, сервер временно не отвечает. Попробуй другой выпуск или станцию.'
+              : 'Не удалось начать воспроизведение. Попробуй ещё раз.'),
+        ));
+      }
     } finally {
       if (mounted) setState(() => _playingRequest = false);
     }
