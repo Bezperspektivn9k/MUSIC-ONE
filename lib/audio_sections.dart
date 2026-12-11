@@ -20,12 +20,14 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   static final Map<String, List<Map<String, dynamic>>> _cache = {};
   static const _countryKey = 'music_one_radio_country_code';
   static const _favoritesKey = 'music_one_radio_favorites';
+  static const _languageKey = 'music_one_language';
 
   final _search = TextEditingController();
   List<Map<String, dynamic>> _stations = [];
   List<Map<String, dynamic>> _countries = [];
   Map<String, Map<String, dynamic>> _favorites = {};
   String _countryCode = '';
+  String _language = 'system';
   String _section = 'popular';
   int _request = 0;
   bool _loading = false;
@@ -65,27 +67,30 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       _value(item, ['stationuuid', 'url_resolved', 'url']);
 
 
-  static const Map<String, String> _countryNamesRu = {
-    'GB': 'Великобритания', 'US': 'США', 'RU': 'Россия', 'UA': 'Украина',
-    'BY': 'Беларусь', 'KZ': 'Казахстан', 'DE': 'Германия', 'FR': 'Франция',
-    'IT': 'Италия', 'ES': 'Испания', 'PT': 'Португалия', 'PL': 'Польша',
-    'NL': 'Нидерланды', 'BE': 'Бельгия', 'CH': 'Швейцария', 'AT': 'Австрия',
-    'SE': 'Швеция', 'NO': 'Норвегия', 'DK': 'Дания', 'FI': 'Финляндия',
-    'IE': 'Ирландия', 'GR': 'Греция', 'TR': 'Турция', 'CN': 'Китай',
-    'JP': 'Япония', 'KR': 'Южная Корея', 'IN': 'Индия', 'BR': 'Бразилия',
-    'MX': 'Мексика', 'CA': 'Канада', 'AU': 'Австралия', 'NZ': 'Новая Зеландия',
-    'AR': 'Аргентина', 'CL': 'Чили', 'CO': 'Колумбия', 'ZA': 'ЮАР',
-    'AE': 'ОАЭ', 'IL': 'Израиль', 'EG': 'Египет', 'GE': 'Грузия',
-    'AM': 'Армения', 'AZ': 'Азербайджан', 'UZ': 'Узбекистан',
-    'KG': 'Кыргызстан', 'MD': 'Молдова', 'CZ': 'Чехия', 'SK': 'Словакия',
-    'RO': 'Румыния', 'BG': 'Болгария', 'HR': 'Хорватия', 'RS': 'Сербия',
-    'IS': 'Исландия', 'TH': 'Таиланд', 'ID': 'Индонезия',
-    'MY': 'Малайзия', 'PH': 'Филиппины', 'SG': 'Сингапур',
-  };
+  String _languageCode() {
+    if (_language != 'system') return _language;
+    final device = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    return const {'ru','en','uk','de','fr','es','tr','zh','ja'}.contains(device) ? device : 'en';
+  }
 
   String _countryLabel(Map<String, dynamic> item) {
     final code = _value(item, ['iso_3166_1']).toUpperCase();
-    return _countryNamesRu[code] ?? _value(item, ['name']);
+    final translations = item['translations'];
+    final lang = _languageCode();
+    const apiKeys = {'de':'deu','fr':'fra','it':'ita','es':'spa','pt':'por','ru':'rus','uk':'ukr','tr':'tur','zh':'zho','ja':'jpn'};
+    if (translations is Map && apiKeys.containsKey(lang)) {
+      final localized = translations[apiKeys[lang]];
+      if (localized is Map) {
+        final name = localized['common']?.toString().trim() ?? '';
+        if (name.isNotEmpty) return name;
+      }
+    }
+    if (lang == 'ru') {
+      const names = {'GB':'Великобритания','US':'США','RU':'Россия','UA':'Украина','BY':'Беларусь','KZ':'Казахстан','DE':'Германия','FR':'Франция','IT':'Италия','ES':'Испания','PT':'Португалия','PL':'Польша','NL':'Нидерланды','BE':'Бельгия','CH':'Швейцария','AT':'Австрия','SE':'Швеция','NO':'Норвегия','DK':'Дания','FI':'Финляндия','IE':'Ирландия','GR':'Греция','TR':'Турция','CN':'Китай','JP':'Япония','KR':'Южная Корея','IN':'Индия','BR':'Бразилия','MX':'Мексика','CA':'Канада','AU':'Австралия','NZ':'Новая Зеландия','AR':'Аргентина','CL':'Чили','CO':'Колумбия','ZA':'ЮАР','AE':'ОАЭ','IL':'Израиль','EG':'Египет','GE':'Грузия','AM':'Армения','AZ':'Азербайджан','UZ':'Узбекистан','KG':'Кыргызстан','MD':'Молдова','CZ':'Чехия','SK':'Словакия','RO':'Румыния','BG':'Болгария','HR':'Хорватия','RS':'Сербия','IS':'Исландия','TH':'Таиланд','ID':'Индонезия','MY':'Малайзия','PH':'Филиппины','SG':'Сингапур'};
+      if (names.containsKey(code)) return names[code]!;
+    }
+    final name = item['name']?.toString().trim() ?? '';
+    return name.isNotEmpty ? name : code;
   }
 
   List<Map<String, dynamic>> _removeDuplicates(
@@ -127,6 +132,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       if (!mounted) return;
       setState(() {
         _countryCode = prefs.getString(_countryKey) ?? '';
+        _language = prefs.getString(_languageKey) ?? 'system';
         _favorites = favorites;
       });
     } catch (_) {}
@@ -137,31 +143,72 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   Future<void> _loadCountries() async {
     if (!mounted) return;
     setState(() => _loadingCountries = true);
-    const hosts = ['de1.api.radio-browser.info', 'at1.api.radio-browser.info', 'nl1.api.radio-browser.info'];
     try {
+      final response = await http.get(
+        Uri.https('restcountries.com', '/v3.1/all', {'fields':'cca2,name,translations'}),
+        headers: const {'User-Agent':'MUSIC-ONE/1.0','Accept':'application/json'},
+      ).timeout(const Duration(seconds: 12));
+      if (response.statusCode != 200) throw HttpException('HTTP ${response.statusCode}');
+      final byCode = <String, Map<String, dynamic>>{};
+      for (final raw in jsonDecode(response.body) as List) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final code = _value(item, ['cca2']).toUpperCase();
+        final name = item['name'] is Map ? (item['name'] as Map)['common']?.toString() ?? '' : '';
+        if (code.length == 2 && name.trim().isNotEmpty) {
+          byCode.putIfAbsent(code, () => {'iso_3166_1':code,'name':name.trim(),'translations':item['translations'] is Map ? item['translations'] : <String,dynamic>{}});
+        }
+      }
+      final countries = byCode.values.toList()..sort((a,b) => _countryLabel(a).toLowerCase().compareTo(_countryLabel(b).toLowerCase()));
+      if (mounted) setState(() => _countries = countries);
+    } catch (_) {
+      const hosts = ['de1.api.radio-browser.info','at1.api.radio-browser.info','nl1.api.radio-browser.info'];
       for (final host in hosts) {
         try {
-          final response = await http.get(
-            Uri.https(host, '/json/countries', {
-              'order': 'stationcount', 'reverse': 'true', 'hidebroken': 'true',
-            }),
-            headers: const {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/json'},
-          ).timeout(const Duration(seconds: 8));
-          if (response.statusCode != 200) throw HttpException('HTTP ${response.statusCode}');
-          final countries = (jsonDecode(response.body) as List)
-              .whereType<Map>()
-              .map((item) => Map<String, dynamic>.from(item))
-              .where((item) => _value(item, ['iso_3166_1']).length == 2 && _value(item, ['name']).isNotEmpty)
-              .toList()
-            ..sort((a, b) => _value(a, ['name']).toLowerCase().compareTo(_value(b, ['name']).toLowerCase()));
-          if (!mounted) return;
-          setState(() => _countries = countries);
-          return;
+          final response = await http.get(Uri.https(host, '/json/countries', {'order':'name','reverse':'false','hidebroken':'true'}), headers: const {'User-Agent':'MUSIC-ONE/1.0','Accept':'application/json'}).timeout(const Duration(seconds: 8));
+          if (response.statusCode != 200) continue;
+          final byCode = <String, Map<String,dynamic>>{};
+          for (final raw in jsonDecode(response.body) as List) {
+            if (raw is! Map) continue;
+            final item = Map<String,dynamic>.from(raw);
+            final code = _value(item, ['iso_3166_1']).toUpperCase();
+            if (code.length == 2 && _value(item, ['name']).isNotEmpty) byCode.putIfAbsent(code, () => item);
+          }
+          final countries = byCode.values.toList()..sort((a,b) => _countryLabel(a).toLowerCase().compareTo(_countryLabel(b).toLowerCase()));
+          if (mounted) setState(() => _countries = countries);
+          break;
         } catch (_) {}
       }
     } finally {
       if (mounted) setState(() => _loadingCountries = false);
     }
+  }
+
+  Future<void> _chooseCountry() async {
+    final controller = TextEditingController();
+    String query = '';
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final filtered = _countries.where((item) => _countryLabel(item).toLowerCase().contains(query.toLowerCase()) || _value(item, ['iso_3166_1']).toLowerCase().contains(query.toLowerCase())).toList();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1B201C),
+            title: const Text('Выбрать страну'),
+            content: SizedBox(width: 420,height: 520,child: Column(children: [
+              TextField(controller: controller, autofocus: true, decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded),hintText: 'Поиск страны или кода…'),onChanged: (value) => setDialogState(() => query = value.trim())),
+              const SizedBox(height: 10),
+              Expanded(child: filtered.isEmpty ? const Center(child: Text('Страны не найдены')) : ListView.builder(itemCount: filtered.length,itemBuilder: (context,index) {
+                final item = filtered[index]; final code = _value(item, ['iso_3166_1']);
+                return ListTile(dense: true,title: Text(_countryLabel(item)),trailing: Text(code,style: const TextStyle(color: Colors.white38)),onTap: () => Navigator.pop(dialogContext,code));
+              })),
+            ])),
+          );
+        },
+      ),
+    );
+    controller.dispose();
+    if (selected != null) await _selectCountry(selected);
   }
 
   Future<List<Map<String, dynamic>>> _fetchStations({
@@ -371,25 +418,19 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         const Text('Подбирай станции по стране, открывай мировой каталог и сохраняй любимые эфиры.',
           style: TextStyle(color: Color(0xFFAAA99F), fontSize: 12, height: 1.5)),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          decoration: BoxDecoration(color: const Color(0xFF171A17), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .07))),
-          child: Row(children: [
-            Icon(Icons.public_rounded, color: widget.accent, size: 19),
-            const SizedBox(width: 10),
-            Expanded(child: DropdownButtonHideUnderline(child: DropdownButton<String>(
-              value: _countries.any((item) => _value(item, ['iso_3166_1']) == _countryCode) ? _countryCode : null,
-              isExpanded: true,
-              dropdownColor: const Color(0xFF20231F),
-              hint: const Text('Выбери свою страну'),
-              items: _countries.map((item) {
-                final code = _value(item, ['iso_3166_1']);
-                return DropdownMenuItem<String>(value: code, child: Text(_countryLabel(item), maxLines: 1, overflow: TextOverflow.ellipsis));
-              }).toList(),
-              onChanged: _loadingCountries ? null : _selectCountry,
-            ))),
-            if (_loadingCountries) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent)),
-          ]),
+        InkWell(
+          onTap: _loadingCountries ? null : _chooseCountry,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            decoration: BoxDecoration(color: const Color(0xFF171A17),borderRadius: BorderRadius.circular(14),border: Border.all(color: Colors.white.withValues(alpha: .07))),
+            child: Row(children: [
+              Icon(Icons.public_rounded,color: widget.accent,size: 19),
+              const SizedBox(width: 10),
+              Expanded(child: Text(countryName.isEmpty ? 'Выбрать страну' : countryName,style: const TextStyle(fontWeight: FontWeight.w700))),
+              if (_loadingCountries) SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2,color: widget.accent)) else const Icon(Icons.search_rounded,color: Colors.white54),
+            ]),
+          ),
         ),
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 8, children: _sections.entries.map((entry) {
@@ -478,7 +519,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         ..._stations.map((station) {
           final name = _value(station, ['name'], 'Радиостанция');
           final countryCode = _value(station, ['countrycode']).toUpperCase();
-          final countryName = _countryNamesRu[countryCode] ?? _value(station, ['country'], 'Страна не указана');
+          final countryEntry = _countries.where((item) => _value(item, ['iso_3166_1']).toUpperCase() == countryCode).firstOrNull;
+          final countryName = countryEntry == null ? _value(station, ['country'], 'Страна не указана') : _countryLabel(countryEntry);
           final subtitle = '$countryName · ${_value(station, ['codec'], 'Аудио')}';
           final image = _value(station, ['favicon']);
           final favorite = _favorites.containsKey(_id(station));
