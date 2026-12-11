@@ -1,5 +1,12 @@
 # MUSIC ONE
 
+## Current 2.24 development
+
+- Catalogue search results now support batch playback, shuffled playback, adding all playable results to the queue, and adding the whole visible result set to Favorites.
+- Batch actions respect the current catalogue filters and sorting, ignore entries without playable audio, and avoid duplicate queue or Favorites entries.
+- Queue updates preserve the existing playback order and current track; Favorites are saved through the existing local persistence.
+
+
 MUSIC ONE is a Flutter music discovery and streaming application for Windows and Android.
 
 ## Core catalogue and library
