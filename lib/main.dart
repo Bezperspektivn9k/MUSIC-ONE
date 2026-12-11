@@ -543,7 +543,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           catch (_) { return null; }
         }).whereType<MusicTrack>().toList();
       });
-      await _player.setPlaybackRate(_playbackRate);
       await _loadPersonalRecommendations();
     } catch (_) {}
   }
@@ -1542,6 +1541,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _player.stop();
       await _player.setVolume(_volumePercent / 100);
       await _player.play(UrlSource(track.audio));
+      await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
         if (mounted) setState(() => _position = resumeAt);
@@ -1648,7 +1648,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     const allowed = <double>[0.75, 1.0, 1.25, 1.5, 2.0];
     final exact = allowed.contains(value) ? value : 1.0;
     setState(() => _playbackRate = exact);
-    await _player.setPlaybackRate(exact);
+    if (_playerState == PlayerState.playing || _playerState == PlayerState.paused) {
+      await _player.setPlaybackRate(exact);
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('music_one_playback_rate', exact);
   }
