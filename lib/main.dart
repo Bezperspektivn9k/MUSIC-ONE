@@ -208,6 +208,52 @@ String summarizePlaylist(Iterable<MusicTrack> tracks) {
   return '${items.length} композиций · $durationLabel · ${artists.length} исполнителей';
 }
 
+List<MapEntry<String, List<MusicTrack>>> filterAndSortPlaylists({
+  required Map<String, List<MusicTrack>> playlists,
+  required String query,
+  required String sortMode,
+}) {
+  final normalizedQuery = query.trim().toLowerCase();
+  final result = playlists.entries.where((entry) {
+    if (normalizedQuery.isEmpty) return true;
+    if (entry.key.toLowerCase().contains(normalizedQuery)) return true;
+    return entry.value.any((track) =>
+        track.title.toLowerCase().contains(normalizedQuery) ||
+        track.artist.toLowerCase().contains(normalizedQuery) ||
+        track.album.toLowerCase().contains(normalizedQuery));
+  }).toList();
+
+  switch (sortMode) {
+    case 'nameAsc':
+      result.sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
+      break;
+    case 'nameDesc':
+      result.sort((a, b) => b.key.toLowerCase().compareTo(a.key.toLowerCase()));
+      break;
+    case 'tracksDesc':
+      result.sort((a, b) {
+        final byCount = b.value.length.compareTo(a.value.length);
+        return byCount != 0 ? byCount : a.key.toLowerCase().compareTo(b.key.toLowerCase());
+      });
+      break;
+    case 'tracksAsc':
+      result.sort((a, b) {
+        final byCount = a.value.length.compareTo(b.value.length);
+        return byCount != 0 ? byCount : a.key.toLowerCase().compareTo(b.key.toLowerCase());
+      });
+      break;
+    case 'durationDesc':
+      int duration(List<MusicTrack> tracks) =>
+          tracks.fold(0, (total, track) => total + (track.duration > 0 ? track.duration : 0));
+      result.sort((a, b) {
+        final byDuration = duration(b.value).compareTo(duration(a.value));
+        return byDuration != 0 ? byDuration : a.key.toLowerCase().compareTo(b.key.toLowerCase());
+      });
+      break;
+  }
+  return result;
+}
+
 int? parseSleepTimerMinutes(String value) {
   final minutes = int.tryParse(value.trim());
   if (minutes == null || minutes < 1 || minutes > 720) return null;
@@ -510,6 +556,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _librarySearchController = TextEditingController();
+  final TextEditingController _playlistSearchController = TextEditingController();
   final Random _random = Random();
 
   List<MusicTrack> _popular = [];
@@ -520,6 +567,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String _librarySortMode = 'custom';
   String _libraryDurationFilter = 'all';
   bool _libraryPlayableOnly = false;
+  String _playlistSearchQuery = '';
+  String _playlistSortMode = 'custom';
   Map<String, List<MusicTrack>> _playlists = {};
   String? _activePlaylistName;
   bool _playlistSelectionMode = false;
@@ -666,6 +715,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _completeSubscription?.cancel();
     _searchController.dispose();
     _librarySearchController.dispose();
+    _playlistSearchController.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -1300,7 +1350,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ),
         ..._playlists.entries.map((entry) => ListTile(
           leading: Icon(Icons.queue_music_rounded, color: _accent), title: Text(entry.key),
-          subtitle: Text('${entry.value.length} треков'),
+          subtitle: Text(summarizePlaylist(entry.value)),
           onTap: () async {
             final exists = entry.value.any((item) => item.id == track.id);
             if (!exists) {
@@ -3221,6 +3271,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
   Widget _libraryPage() {
+    final visiblePlaylists = filterAndSortPlaylists(
+      playlists: _playlists,
+      query: _playlistSearchQuery,
+      sortMode: _playlistSortMode,
+    );
     final activeName = _activePlaylistName;
     final activeTracks = activeName == '__favorites__'
         ? _favorites
@@ -3428,8 +3483,61 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             const Expanded(child: Text('ТВОИ ПЛЕЙЛИСТЫ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60))),
             TextButton.icon(onPressed: _createPlaylist, icon: const Icon(Icons.add_rounded, size: 16), label: const Text('Создать')),
           ]),
-          if (_playlists.isEmpty) _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.')
-          else ..._playlists.entries.map((entry) => Card(color: const Color(0xFF171512), child: ListTile(
+          if (_playlists.isEmpty)
+            _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.')
+          else ...[
+            TextField(
+              controller: _playlistSearchController,
+              onChanged: (value) => setState(() => _playlistSearchQuery = value),
+              decoration: InputDecoration(
+                hintText: 'Найти плейлист, трек или исполнителя…',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _playlistSearchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Очистить поиск плейлистов',
+                        onPressed: () {
+                          _playlistSearchController.clear();
+                          setState(() => _playlistSearchQuery = '');
+                        },
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                filled: true,
+                fillColor: const Color(0xFF171512),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(13),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${visiblePlaylists.length} из ${_playlists.length} плейлистов',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+              DropdownButton<String>(
+                value: _playlistSortMode,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                items: const [
+                  DropdownMenuItem(value: 'custom', child: Text('Мой порядок')),
+                  DropdownMenuItem(value: 'nameAsc', child: Text('А–Я')),
+                  DropdownMenuItem(value: 'nameDesc', child: Text('Я–А')),
+                  DropdownMenuItem(value: 'tracksDesc', child: Text('Больше треков')),
+                  DropdownMenuItem(value: 'tracksAsc', child: Text('Меньше треков')),
+                  DropdownMenuItem(value: 'durationDesc', child: Text('Дольше слушать')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _playlistSortMode = value);
+                },
+              ),
+            ]),
+            if (visiblePlaylists.isEmpty)
+              _messageState('Плейлисты не найдены', 'Измени запрос или очисти поиск.')
+            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF171512), child: ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
@@ -3470,6 +3578,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               _selectedPlaylistTrackIds.clear();
             }),
           ))),
+          ],
           const SizedBox(height: 18),
           const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
           const SizedBox(height: 10),
