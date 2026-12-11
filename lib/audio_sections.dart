@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'music_track.dart';
 
@@ -156,13 +155,6 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       if (value.isNotEmpty && value != 'null') return value;
     }
     return fallback;
-  }
-
-  Future<void> _open(String value) async {
-    final uri = Uri.tryParse(value);
-    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
   }
 
   String _xmlText(String value) => value
