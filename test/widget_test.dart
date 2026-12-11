@@ -8,6 +8,7 @@ import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 import 'package:music_one/library_experience.dart';
 import 'package:music_one/listening_history.dart';
+import 'package:music_one/offline_downloads.dart' show canDownloadTrack;
 
 void main() {
   test('MusicTrack keeps all playback metadata when serialized', () {
@@ -951,6 +952,53 @@ void main() {
     final summary = buildListeningSummary(events, now: DateTime.utc(2026, 12, 11), historyLimit: 3);
     expect(summary.totalPlays, 3);
     expect(summary.lastPlayedAt, events.last.playedAt);
+  });
+
+
+  test('lyrics cache removes expired, malformed, and oldest overflow entries', () {
+    final now = DateTime.utc(2026, 12, 11);
+    Map<String, String> record(DateTime savedAt, {bool notFound = false}) =>
+        jsonEncode({'savedAt': savedAt.toIso8601String(), 'notFound': notFound});
+
+    final cache = <String, String>{
+      'music_one_lyrics_cache_expired_positive': record(now.subtract(const Duration(days: 31))),
+      'music_one_lyrics_cache_expired_miss': record(now.subtract(const Duration(days: 2)), notFound: true),
+      'music_one_lyrics_cache_malformed': 'not-json',
+      'music_one_lyrics_cache_oldest': record(now.subtract(const Duration(days: 2))),
+      'music_one_lyrics_cache_newer': record(now.subtract(const Duration(days: 1))),
+      'music_one_lyrics_cache_fresh': record(now),
+    };
+
+    final removed = lyricsCacheKeysToRemove(cache, now: now, maxEntries: 2).toSet();
+    expect(removed, {
+      'music_one_lyrics_cache_expired_positive',
+      'music_one_lyrics_cache_expired_miss',
+      'music_one_lyrics_cache_malformed',
+      'music_one_lyrics_cache_oldest',
+    });
+  });
+
+  test('offline downloads require explicit permission and an HTTPS URL', () {
+    MusicTrack downloadable({required String url, required bool allowed, required bool known}) =>
+        MusicTrack(
+          id: 'download-test',
+          title: 'Download test',
+          artist: 'Artist',
+          album: '',
+          image: '',
+          audio: '',
+          license: '',
+          shareUrl: '',
+          duration: 120,
+          downloadUrl: url,
+          downloadAllowed: allowed,
+          downloadPermissionKnown: known,
+        );
+
+    expect(canDownloadTrack(downloadable(url: 'https://example.com/audio.mp3', allowed: true, known: true)), isTrue);
+    expect(canDownloadTrack(downloadable(url: 'https://example.com/audio.mp3', allowed: false, known: true)), isFalse);
+    expect(canDownloadTrack(downloadable(url: 'https://example.com/audio.mp3', allowed: true, known: false)), isFalse);
+    expect(canDownloadTrack(downloadable(url: 'http://example.com/audio.mp3', allowed: true, known: true)), isFalse);
   });
 
 }
