@@ -129,8 +129,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         final response = await http.get(
           Uri.https(host, '/json/stations/search', {
             'limit': '80',
-            'order': 'clickcount',
-            'reverse': 'true',
+            'order': section == 'world' ? 'name' : 'clickcount',
+            'reverse': section == 'world' ? 'false' : 'true',
             'hidebroken': 'true',
             'lastcheckok': '1',
             'hls': 'false',
