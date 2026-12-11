@@ -150,6 +150,31 @@ Set<String> togglePlaylistTrackSelection({
   return result;
 }
 
+Set<String> invertPlaylistTrackSelection({
+  required Iterable<String> selectedIds,
+  required Iterable<MusicTrack> visibleTracks,
+}) {
+  final result = Set<String>.from(selectedIds);
+  for (final track in visibleTracks) {
+    if (!result.add(track.id)) result.remove(track.id);
+  }
+  return result;
+}
+
+List<MusicTrack> mergeMusicTracks({
+  required Iterable<MusicTrack> existing,
+  required Iterable<MusicTrack> incoming,
+}) {
+  final result = <MusicTrack>[];
+  final seen = <String>{};
+  for (final track in [...existing, ...incoming]) {
+    final fallback = '${track.audio.trim().toLowerCase()}|${track.title.trim().toLowerCase()}|${track.artist.trim().toLowerCase()}';
+    final key = track.id.isNotEmpty ? 'id:${track.id}' : 'fallback:$fallback';
+    if (seen.add(key)) result.add(track);
+  }
+  return result;
+}
+
 String summarizePlaylist(Iterable<MusicTrack> tracks) {
   final items = tracks.toList();
   if (items.isEmpty) return 'Плейлист пуст';
@@ -486,6 +511,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String? _activePlaylistName;
   bool _playlistSelectionMode = false;
   final Set<String> _selectedPlaylistTrackIds = {};
+  bool _bulkPlaylistActionInProgress = false;
   List<MusicTrack> _queue = [];
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
@@ -1331,6 +1357,91 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     await _savePlaylists();
     if (mounted) _showMessage('Удалено треков: $removedCount.');
+  }
+
+  Future<void> _copySelectedPlaylistTracks(String sourceName) async {
+    final source = _playlists[sourceName];
+    if (source == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selected = source
+        .where((track) => _selectedPlaylistTrackIds.contains(track.id))
+        .toList();
+    if (selected.isEmpty) return;
+    final targetName = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1A16),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(8, 4, 8, 12),
+              child: Text(
+                'КОПИРОВАТЬ В ПЛЕЙЛИСТ',
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
+              ),
+            ),
+            ..._playlists.keys
+                .where((name) => name != sourceName)
+                .map((name) => ListTile(
+                      leading: Icon(Icons.queue_music_rounded, color: _accent),
+                      title: Text(name),
+                      subtitle: Text('${_playlists[name]?.length ?? 0} треков'),
+                      onTap: () => Navigator.pop(sheetContext, name),
+                    )),
+            if (_playlists.keys.every((name) => name == sourceName))
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('Создай ещё один плейлист, чтобы скопировать туда выбранные композиции.'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (targetName == null || !mounted) return;
+    final target = _playlists[targetName];
+    if (target == null) return;
+    final before = target.length;
+    setState(() {
+      _playlists[targetName] = mergeMusicTracks(existing: target, incoming: selected);
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    await _savePlaylists();
+    if (mounted) {
+      _showMessage('Скопировано в «$targetName»: ${_playlists[targetName]!.length - before} новых треков.');
+    }
+  }
+
+  Future<void> _addSelectedTracksToFavorites(String sourceName) async {
+    final source = _playlists[sourceName];
+    if (source == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selected = source.where((track) => _selectedPlaylistTrackIds.contains(track.id)).toList();
+    if (selected.isEmpty) return;
+    final before = _favorites.length;
+    setState(() {
+      _favorites = mergeMusicTracks(existing: _favorites, incoming: selected);
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    await _saveFavorites();
+    if (mounted) _showMessage('В избранное добавлено: ${_favorites.length - before}.');
+  }
+
+  void _invertVisiblePlaylistSelection(Iterable<MusicTrack> tracks) {
+    final updated = invertPlaylistTrackSelection(
+      selectedIds: _selectedPlaylistTrackIds,
+      visibleTracks: tracks,
+    );
+    setState(() {
+      _selectedPlaylistTrackIds
+        ..clear()
+        ..addAll(updated);
+      _playlistSelectionMode = _selectedPlaylistTrackIds.isNotEmpty;
+    });
   }
 
   Future<void> _reorderPlaylistTracks(String name, int oldIndex, int newIndex) async {
@@ -3126,6 +3237,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     ? null
                     : () => _toggleSelectAllVisiblePlaylistTracks(visibleActiveTracks),
                 icon: const Icon(Icons.checklist_rounded, color: Colors.white70),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Дополнительные действия с выбором',
+                onSelected: (action) {
+                  if (action == 'copy') _copySelectedPlaylistTracks(activeName);
+                  if (action == 'favorites') _addSelectedTracksToFavorites(activeName);
+                  if (action == 'invert') _invertVisiblePlaylistSelection(visibleActiveTracks);
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'copy', child: ListTile(
+                    dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Копировать в другой плейлист'))),
+                  PopupMenuItem(value: 'favorites', child: ListTile(
+                    dense: true, leading: Icon(Icons.favorite_border_rounded), title: Text('Добавить в избранное'))),
+                  PopupMenuItem(value: 'invert', child: ListTile(
+                    dense: true, leading: Icon(Icons.flip_rounded), title: Text('Инвертировать видимый выбор'))),
+                ],
+                icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
               ),
               IconButton(
                 tooltip: 'Удалить выбранные треки',
