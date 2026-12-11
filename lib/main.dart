@@ -107,6 +107,22 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+Set<String> togglePlaylistTrackSelection({
+  required Iterable<String> selectedIds,
+  required Iterable<MusicTrack> visibleTracks,
+}) {
+  final result = Set<String>.from(selectedIds);
+  final visibleIds = visibleTracks.map((track) => track.id).toSet();
+  if (visibleIds.isEmpty) return result;
+
+  if (visibleIds.every(result.contains)) {
+    result.removeAll(visibleIds);
+  } else {
+    result.addAll(visibleIds);
+  }
+  return result;
+}
+
 String summarizePlaylist(Iterable<MusicTrack> tracks) {
   final items = tracks.toList();
   if (items.isEmpty) return 'Плейлист пуст';
@@ -1208,6 +1224,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (_selectedPlaylistTrackIds.isEmpty) {
         _playlistSelectionMode = false;
       }
+    });
+  }
+
+  void _toggleSelectAllVisiblePlaylistTracks(Iterable<MusicTrack> tracks) {
+    setState(() {
+      _selectedPlaylistTrackIds
+        ..clear()
+        ..addAll(togglePlaylistTrackSelection(
+          selectedIds: _selectedPlaylistTrackIds,
+          visibleTracks: tracks,
+        ));
+      _playlistSelectionMode = _selectedPlaylistTrackIds.isNotEmpty;
     });
   }
 
@@ -2872,6 +2900,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (_playlistSelectionMode) ...[
               Text('${_selectedPlaylistTrackIds.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
               IconButton(
+                tooltip: visibleActiveTracks.isNotEmpty &&
+                        visibleActiveTracks.every((track) => _selectedPlaylistTrackIds.contains(track.id))
+                    ? 'Снять выбор с видимых треков'
+                    : 'Выбрать все видимые треки',
+                onPressed: visibleActiveTracks.isEmpty
+                    ? null
+                    : () => _toggleSelectAllVisiblePlaylistTracks(visibleActiveTracks),
+                icon: const Icon(Icons.checklist_rounded, color: Colors.white70),
+              ),
+              IconButton(
                 tooltip: 'Удалить выбранные треки',
                 onPressed: _selectedPlaylistTrackIds.isEmpty
                     ? null
@@ -3170,7 +3208,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               trailing: DropdownButton<double>(
                 value: _playbackRate,
                 underline: const SizedBox.shrink(),
-                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text('${rate}×'))).toList(),
+                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text('$rate×'))).toList(),
                 onChanged: (rate) { if (rate != null) _setPlaybackRate(rate); },
               ),
             ),
