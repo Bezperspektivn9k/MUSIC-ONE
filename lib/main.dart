@@ -4805,7 +4805,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (activeName == null) ...[
               IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
               IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
-              IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
+
             ]
             else IconButton(
               tooltip: 'Все плейлисты',
