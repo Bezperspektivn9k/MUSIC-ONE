@@ -3622,7 +3622,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 try {
                   final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 25));
                   if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
-                  final saved = await FilePicker.platform.saveFile(
+                  final saved = await FilePicker.saveFile(
                     dialogTitle: 'Сохранить изображение',
                     fileName: fileName,
                     bytes: response.bodyBytes,
@@ -3831,7 +3831,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   try {
                     final response = await http.get(Uri.parse(artist.image)).timeout(const Duration(seconds: 25));
                     if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
-                    final saved = await FilePicker.platform.saveFile(dialogTitle: 'Сохранить аватар исполнителя',
+                    final saved = await FilePicker.saveFile(dialogTitle: 'Сохранить аватар исполнителя',
                       fileName: 'music-one-artist.jpg', bytes: response.bodyBytes);
                     if (saved != null && mounted) _showMessage('Аватар сохранён.');
                   } catch (error) { if (mounted) _showMessage('Не удалось сохранить аватар: $error'); }
@@ -3940,8 +3940,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               InkWell(
                 onTap: () {
                   final matching = tracks.isNotEmpty ? tracks.first : null;
-                  if (matching != null) _openArtistFromTrack(matching);
-                  else if (album.artistId.isNotEmpty) {
+                  if (matching != null) {
+                    _openArtistFromTrack(matching);
+                  } else if (album.artistId.isNotEmpty) {
                     _service.getArtist(album.artistId).then((value) {
                       if (value != null && mounted) _openCatalogTracks(() => _service.getArtistTracks(value.id), value.name, artist: value);
                     });
