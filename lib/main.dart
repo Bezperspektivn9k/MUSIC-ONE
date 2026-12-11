@@ -3761,13 +3761,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final title = _catalogDetailArtist?.name ??
         _catalogDetailAlbum?.name ??
         const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки']
-            .elementAt(_selectedTab.clamp(0, 4));
+            .elementAt(_selectedTab.clamp(0, 4).toInt());
     final subtitle = _catalogDetailArtist != null
         ? 'ИСПОЛНИТЕЛЬ'
         : _catalogDetailAlbum != null
             ? 'АЛЬБОМ'
             : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ']
-                .elementAt(_selectedTab.clamp(0, 4));
+                .elementAt(_selectedTab.clamp(0, 4).toInt());
     return Container(
       height: 70,
       padding: const EdgeInsets.symmetric(horizontal: 26),
