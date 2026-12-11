@@ -413,13 +413,19 @@ class MusicArtist {
   final String id;
   final String name;
   final String image;
-  const MusicArtist({required this.id, required this.name, required this.image});
+  final String website;
+  final String shareUrl;
+  final String shortUrl;
+  const MusicArtist({required this.id, required this.name, required this.image, this.website = '', this.shareUrl = '', this.shortUrl = ''});
   factory MusicArtist.fromJson(Map<String, dynamic> json) => MusicArtist(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString() ?? 'Неизвестный исполнитель',
     image: json['image']?.toString() ?? '',
+    website: json['website']?.toString() ?? '',
+    shareUrl: json['shareurl']?.toString() ?? '',
+    shortUrl: json['shorturl']?.toString() ?? '',
   );
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'image': image};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'image': image, 'website': website, 'shareurl': shareUrl, 'shorturl': shortUrl};
 }
 
 class MusicAlbum {
@@ -427,12 +433,18 @@ class MusicAlbum {
   final String name;
   final String artist;
   final String image;
-  const MusicAlbum({required this.id, required this.name, required this.artist, required this.image});
+  final String artistId;
+  final String releaseDate;
+  final String shareUrl;
+  const MusicAlbum({required this.id, required this.name, required this.artist, required this.image, this.artistId = '', this.releaseDate = '', this.shareUrl = ''});
   factory MusicAlbum.fromJson(Map<String, dynamic> json) => MusicAlbum(
     id: json['id']?.toString() ?? '',
     name: json['name']?.toString() ?? 'Без названия',
     artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
     image: json['image']?.toString() ?? '',
+    artistId: json['artist_id']?.toString() ?? '',
+    releaseDate: json['releasedate']?.toString() ?? '',
+    shareUrl: json['shareurl']?.toString() ?? '',
   );
 }
 
@@ -2136,7 +2148,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
       if (!mounted) return;
       if (album == null) {
-        _showMessage('Страница альбома пока недоступна в каталоге.');
+        final releaseName = track.album.trim().isNotEmpty ? track.album.trim() : track.title;
+        final single = MusicAlbum(id: '', name: releaseName, artist: track.artist,
+          image: track.image, artistId: track.artistId);
+        await _openCatalogTracks(() async => [track], releaseName, album: single);
         return;
       }
       await _openCatalogTracks(
@@ -3555,6 +3570,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
             const Text('Музыкальный каталог · Jamendo', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            if (artist.website.trim().isNotEmpty || artist.shareUrl.trim().isNotEmpty || artist.shortUrl.trim().isNotEmpty) ...[
+              const SizedBox(height: 13),
+              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                if (artist.website.trim().isNotEmpty) _artistExternalLink('Официальный сайт', artist.website),
+                if (artist.shareUrl.trim().isNotEmpty) _artistExternalLink('Страница Jamendo', artist.shareUrl),
+                if (artist.shortUrl.trim().isNotEmpty) _artistExternalLink('Профиль артиста', artist.shortUrl),
+              ]),
+            ],
             const SizedBox(height: 17),
             Wrap(alignment: WrapAlignment.center, spacing: 9, runSpacing: 8, children: [
               FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
@@ -3605,9 +3628,99 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  Widget _artistExternalLink(String label, String url) => OutlinedButton.icon(
+    onPressed: () async {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (mounted) _showMessage('Ссылка скопирована: $label');
+    },
+    icon: const Icon(Icons.link_rounded, size: 15),
+    label: Text(label),
+  );
+
+  Widget _albumPage(MusicAlbum album) {
+    final tracks = _searchResults;
+    final date = album.releaseDate.trim();
+    final artist = album.artist.trim();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      children: [
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: _closeArtistPage,
+          icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к каталогу'))),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [_accent.withValues(alpha: .28), const Color(0xFF171512)]),
+            border: Border.all(color: _accent.withValues(alpha: .24))),
+          child: Column(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
+              width: 190, height: 190,
+              child: album.image.isNotEmpty
+                ? Image.network(album.image, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _coverPlaceholder())
+                : _coverPlaceholder())),
+            const SizedBox(height: 17),
+            Text(album.id.isEmpty ? 'СИНГЛ / ОТДЕЛЬНЫЙ РЕЛИЗ' : 'АЛЬБОМ',
+              style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
+            const SizedBox(height: 8),
+            Text(album.name, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+            if (artist.isNotEmpty) ...[
+              const SizedBox(height: 7),
+              InkWell(
+                onTap: () {
+                  final matching = tracks.isNotEmpty ? tracks.first : null;
+                  if (matching != null) _openArtistFromTrack(matching);
+                  else if (album.artistId.isNotEmpty) {
+                    _service.getArtist(album.artistId).then((value) {
+                      if (value != null && mounted) _openCatalogTracks(() => _service.getArtistTracks(value.id), value.name, artist: value);
+                    });
+                  }
+                },
+                child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
+              ),
+            ],
+            if (date.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Дата релиза: $date', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            ],
+            const SizedBox(height: 15),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
+                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать')),
+              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        Text('ТРЕКИ РЕЛИЗА · ${tracks.length}',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        const SizedBox(height: 10),
+        if (_catalogLoading && tracks.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
+        else if (_catalogError != null && tracks.isEmpty)
+          _messageState('Не удалось загрузить релиз', _catalogError!)
+        else if (tracks.isEmpty)
+          _messageState('Треков пока нет', 'Каталог не вернул композиции этого релиза.')
+        else
+          _trackContent(tracks, showCatalogHeader: false),
+        if (album.shareUrl.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _artistExternalLink('Открыть страницу релиза', album.shareUrl),
+        ],
+      ],
+    );
+  }
+
   Widget _searchPage() => _catalogDetailArtist != null
       ? _artistPage(_catalogDetailArtist!)
-      : ListView(
+      : _catalogDetailAlbum != null
+          ? _albumPage(_catalogDetailAlbum!)
+          : ListView(
         padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
         children: [
           const Text('Поиск и каталог', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
