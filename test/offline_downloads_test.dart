@@ -15,6 +15,7 @@ void main() {
     duration: 180,
     downloadUrl: 'https://example.com/download.mp3',
     downloadAllowed: true,
+    downloadPermissionKnown: true,
   );
 
   test('Jamendo metadata preserves download permission and URL', () {
