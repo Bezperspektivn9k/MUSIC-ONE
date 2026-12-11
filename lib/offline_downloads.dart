@@ -50,15 +50,15 @@ class OfflineDownloadService {
     final sink = file.openWrite();
     try {
       await response.stream.pipe(sink);
-      if (!await file.exists() || await file.length() == 0) {
-        throw const FileSystemException('Получен пустой аудиофайл.');
-      }
-      return file.path;
     } catch (_) {
-      await sink.close();
       if (await file.exists()) await file.delete();
       rethrow;
     }
+    if (!await file.exists() || await file.length() == 0) {
+      if (await file.exists()) await file.delete();
+      throw const FileSystemException('Получен пустой аудиофайл.');
+    }
+    return file.path;
   }
 
   Future<void> delete(String path) async {
