@@ -80,6 +80,13 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.10 development
+
+- Replaced deprecated playlist drag-and-drop handling with Flutter's `onReorderItem` callback, using its already-adjusted destination index.
+- Removed the remaining string-concatenation analyzer notices.
+- Custom playlists now show a compact summary with composition count, total known play time, and unique artist count; empty playlists and unknown durations are handled explicitly.
+- Added unit coverage for playlist summaries.
+
 ## Current 2.9 development
 
 - Added a sleep timer mode that stops playback after the currently playing track finishes, taking priority over repeat modes.
@@ -126,7 +133,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-9` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-10` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
