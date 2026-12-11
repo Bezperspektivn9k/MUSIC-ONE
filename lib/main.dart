@@ -538,7 +538,7 @@ class JamendoService {
       final results = await Future.wait(
         artistBatch.map((artist) async {
           try {
-            return await getArtistTracks(artist.id);
+            return await getArtistTracks(artist.id, artistName: artist.name);
           } catch (_) {
             return <MusicTrack>[];
           }
@@ -634,7 +634,7 @@ class JamendoService {
     return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
-  Future<List<MusicTrack>> getArtistTracks(String id) async {
+  Future<List<MusicTrack>> getArtistTracks(String id, {String artistName = ''}) async {
     if (id.trim().isEmpty) return [];
     final rows = await _requestEndpoint('artists/tracks/', {
       'artist_id': id,
@@ -645,8 +645,11 @@ class JamendoService {
       'track_type': 'single albumtrack',
       'audioformat': 'mp32',
     });
-    return musicTracksFromJamendoRows(rows)
-        .where((item) => item.id.isNotEmpty && item.audio.isNotEmpty)
+    return musicTracksFromJamendoRows(
+      rows,
+      fallbackArtistName: artistName,
+      fallbackArtistId: id,
+    ).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty)
         .toList();
   }
 
@@ -847,7 +850,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   List<MusicAlbum> _artistAlbumResults = [];
-  int _trackListVisibleLimit = 40;
+  int _trackListVisibleLimit = 12;
   int _artistProfileTab = 0;
   String _artistTrackFilter = 'all';
   List<MusicArtist> _similarArtistResults = [];
@@ -2498,7 +2501,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (track.artistId.trim().isNotEmpty && track.artist.trim().isNotEmpty) {
       final artist = MusicArtist(id: track.artistId, name: track.artist, image: '');
       unawaited(_openCatalogTracks(
-        () => _service.getArtistTracks(artist.id),
+        () => _service.getArtistTracks(artist.id, artistName: artist.name),
         artist.name,
         artist: artist,
         initialTracks: [track],
@@ -2525,7 +2528,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         return;
       }
       unawaited(_openCatalogTracks(
-        () => _service.getArtistTracks(artist!.id),
+        () => _service.getArtistTracks(artist!.id, artistName: artist.name),
         artist.name,
         artist: artist,
       ));
@@ -2613,7 +2616,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _catalogDetailArtist = artist;
       _catalogDetailAlbum = album;
       _searchResults = List<MusicTrack>.of(initialTracks);
-      _trackListVisibleLimit = 40;
+      _trackListVisibleLimit = 12;
       _searchError = null;
       _catalogError = null;
       _catalogLoading = true;
@@ -4382,7 +4385,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         else
           Wrap(spacing: 12, runSpacing: 12, children: _similarArtistResults.map((similar) => SizedBox(width: 150,
             child: InkWell(
-              onTap: () => _openCatalogTracks(() => _service.getArtistTracks(similar.id), similar.name, artist: similar),
+              onTap: () => _openCatalogTracks(() => _service.getArtistTracks(similar.id, artistName: similar.name), similar.name, artist: similar),
               borderRadius: BorderRadius.circular(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 150, height: 150,
@@ -4465,7 +4468,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       image: '',
                     );
                     unawaited(_openCatalogTracks(
-                      () => _service.getArtistTracks(album.artistId),
+                      () => _service.getArtistTracks(album.artistId, artistName: artist),
                       artist,
                       artist: artistInfo,
                     ));
@@ -4719,7 +4722,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   ],
                 ),
                 onTap: () => _openCatalogTracks(
-                  () => _service.getArtistTracks(artist.id),
+                  () => _service.getArtistTracks(artist.id, artistName: artist.name),
                   artist.name,
                   artist: artist,
                 ),
@@ -5575,7 +5578,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   avatar: _artistAvatar(artist.image, size: 26),
                   label: Text(artist.name),
                   onPressed: () => _openCatalogTracks(
-                    () => _service.getArtistTracks(artist.id),
+                    () => _service.getArtistTracks(artist.id, artistName: artist.name),
                     artist.name,
                     artist: artist,
                   ),
@@ -6538,7 +6541,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               child: Center(
                 child: OutlinedButton.icon(
                   onPressed: () => setState(() {
-                    _trackListVisibleLimit = (_trackListVisibleLimit + 40)
+                    _trackListVisibleLimit = (_trackListVisibleLimit + 12)
                         .clamp(0, tracks.length)
                         .toInt();
                   }),
