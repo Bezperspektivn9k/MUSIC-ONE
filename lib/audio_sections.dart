@@ -136,8 +136,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         _favorites = favorites;
       });
     } catch (_) {}
-    await _loadCountries();
-    await _load();
+    // The station list does not depend on the country-name catalogue.
+    // Load both in parallel so a slow translation/API request cannot delay radio.
+    await Future.wait<void>([
+      _loadCountries(),
+      _load(),
+    ]);
   }
 
   Future<void> _loadCountries() async {
