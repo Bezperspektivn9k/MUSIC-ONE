@@ -1454,7 +1454,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
             ..._playlists.keys.where((name) => name != sourceName).map((name) =>
               ListTile(
-                leading: Icon(Icons.drive_file_move_outline_rounded, color: _accent),
+                leading: Icon(Icons.drive_file_move, color: _accent),
                 title: Text(name),
                 subtitle: Text('${_playlists[name]?.length ?? 0} треков'),
                 onTap: () => Navigator.pop(sheetContext, name),
@@ -3341,7 +3341,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   PopupMenuItem(value: 'copy', child: ListTile(
                     dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Копировать в другой плейлист'))),
                   PopupMenuItem(value: 'move', child: ListTile(
-                    dense: true, leading: Icon(Icons.drive_file_move_outline_rounded), title: Text('Переместить в другой плейлист'))),
+                    dense: true, leading: Icon(Icons.drive_file_move), title: Text('Переместить в другой плейлист'))),
                   PopupMenuItem(value: 'favorites', child: ListTile(
                     dense: true, leading: Icon(Icons.favorite_border_rounded), title: Text('Добавить в избранное'))),
                   PopupMenuItem(value: 'invert', child: ListTile(
