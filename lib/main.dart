@@ -2610,7 +2610,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     try {
       final palette = await PaletteGenerator.fromImageProvider(
-        NetworkImage(track.image),
+        ResizeImage(NetworkImage(track.image), width: 256, height: 256),
         maximumColorCount: 16,
       ).timeout(const Duration(seconds: 8));
       if (!mounted || _currentTrack?.id != track.id) return;
@@ -3031,6 +3031,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             Row(children: [
               ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 48, height: 48,
                 child: track.image.isNotEmpty ? Image.network(track.image, fit: BoxFit.cover,
+                    cacheWidth: 128,
+                    cacheHeight: 128,
                   errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3525,6 +3527,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                           borderRadius: BorderRadius.circular(5),
                           child: track.image.isNotEmpty
                               ? Image.network(track.image, fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
                                   errorBuilder: (context, error, stack) => _coverPlaceholder())
                               : _coverPlaceholder(),
                         ),
@@ -3967,6 +3971,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 child: album.image.isNotEmpty ? GestureDetector(
                   onTap: () => _showProfileImage(album.image),
                   child: Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 160,
+                    cacheHeight: 160,
                     errorBuilder: (_, _, _) => _coverPlaceholder()))
                   : _coverPlaceholder())),
               const SizedBox(width: 10),
@@ -4016,6 +4022,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
             child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
               child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 144,
+                    cacheHeight: 144,
                 errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
           ),
           title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -4068,6 +4076,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               child: Stack(alignment: Alignment.bottomRight, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(100), child: SizedBox(width: 154, height: 154,
                   child: artist.image.isNotEmpty ? Image.network(artist.image, fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
                     errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
                 if (artist.image.isNotEmpty) CircleAvatar(radius: 17, backgroundColor: _accent,
                   child: const Icon(Icons.zoom_in_rounded, color: Colors.black, size: 19)),
@@ -4134,6 +4144,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 150, height: 150,
                   child: similar.image.isNotEmpty ? Image.network(similar.image, fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
                     errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
                 const SizedBox(height: 6),
                 Text(similar.name, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -4185,6 +4197,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 width: 190, height: 190,
                 child: album.image.isNotEmpty
                   ? Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 384,
+                    cacheHeight: 384,
                       errorBuilder: (_, _, _) => _coverPlaceholder())
                   : _coverPlaceholder())),
             ),
@@ -4432,7 +4446,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               color: const Color(0xFF171512),
               child: ListTile(
                 leading: CircleAvatar(backgroundColor: const Color(0xFF292722),
-                  backgroundImage: artist.image.isNotEmpty ? NetworkImage(artist.image) : null,
+                  backgroundImage: artist.image.isNotEmpty
+                      ? ResizeImage(NetworkImage(artist.image), width: 128, height: 128)
+                      : null,
                   child: artist.image.isEmpty ? Icon(Icons.person_rounded, color: _accent) : null),
                 title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: const Text('Исполнитель · Jamendo'),
@@ -4471,7 +4487,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               child: ListTile(
                 leading: ClipRRect(borderRadius: BorderRadius.circular(7),
                   child: SizedBox(width: 52, height: 52, child: album.image.isNotEmpty
-                    ? Image.network(album.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _coverPlaceholder())
+                    ? Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 144,
+                    cacheHeight: 144, errorBuilder: (_, _, _) => _coverPlaceholder())
                     : _coverPlaceholder())),
                 title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -5135,6 +5153,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 height: 46,
                 child: entry.value.isNotEmpty && entry.value.first.image.isNotEmpty
                     ? Image.network(entry.value.first.image, fit: BoxFit.cover,
+                    cacheWidth: 128,
+                    cacheHeight: 128,
                         errorBuilder: (context, error, stackTrace) => Container(
                           color: _accent.withValues(alpha: .12),
                           child: Icon(Icons.queue_music_rounded, color: _accent),
@@ -5336,7 +5356,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 runSpacing: 7,
                 children: _preferredArtists.map((artist) => InputChip(
                   avatar: artist.image.isNotEmpty
-                      ? CircleAvatar(backgroundImage: NetworkImage(artist.image))
+                      ? CircleAvatar(backgroundImage: ResizeImage(NetworkImage(artist.image), width: 112, height: 112))
                       : Icon(Icons.person_rounded, color: _accent, size: 17),
                   label: Text(artist.name),
                   onPressed: () => _openCatalogTracks(
@@ -5986,6 +6006,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ? Image.network(
                     image,
                     fit: BoxFit.cover,
+                    cacheWidth: 256,
+                    cacheHeight: 256,
                     errorBuilder: (_, _, _) => _coverPlaceholder(),
                   )
                 : _coverPlaceholder(),
@@ -6091,7 +6113,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   width: 49,
                   height: 49,
                   child: track.image.isNotEmpty
-                      ? Image.network(track.image, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => _coverPlaceholder())
+                      ? Image.network(track.image, fit: BoxFit.cover,
+                    cacheWidth: 128,
+                    cacheHeight: 128, errorBuilder: (context, error, stackTrace) => _coverPlaceholder())
                       : _coverPlaceholder(),
                 ),
               ),
@@ -6201,6 +6225,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               height: 54,
               child: track.image.isNotEmpty
                   ? Image.network(track.image, fit: BoxFit.cover,
+                    cacheWidth: 144,
+                    cacheHeight: 144,
                       errorBuilder: (context, error, stack) => _coverPlaceholder())
                   : _coverPlaceholder(),
             ),
@@ -7029,6 +7055,8 @@ class _SongScreenState extends State<SongScreen> {
             ? Image.network(
                 widget.getCurrentTrack().image,
                 fit: BoxFit.cover,
+                    cacheWidth: 768,
+                    cacheHeight: 768,
                 errorBuilder: (context, error, stackTrace) => _coverFallback(),
               )
               : _coverFallback(),
