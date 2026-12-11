@@ -843,7 +843,6 @@ class MusicHomePage extends StatefulWidget {
 class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
-  String? _temporaryAudioDirectoryPath;
   final OfflineDownloadService _offlineService = OfflineDownloadService();
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _librarySearchController = TextEditingController();
@@ -1044,7 +1043,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
     _offlineService.dispose();
-    unawaited(_deleteTemporaryAudio());
     _player.dispose();
     super.dispose();
   }
@@ -2915,78 +2913,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await _playTrack(collection.first, resetQueue: false);
   }
 
-  String _spokenAudioExtension(Uri uri) {
-    final path = uri.path.toLowerCase();
-    for (final extension in ['.mp3', '.m4a', '.aac', '.ogg', '.wav', '.flac', '.wma']) {
-      if (path.endsWith(extension)) return extension;
-    }
-    return '.mp3';
-  }
-
-  Future<File> _downloadSpokenAudio(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
-      throw Exception('Некорректная ссылка на аудиофайл.');
-    }
-    final directory = await Directory.systemTemp.createTemp('music_one_audio_');
-    final file = File('${directory.path}/audio${_spokenAudioExtension(uri)}');
-    final client = http.Client();
-    IOSink? sink;
-    try {
-      final request = http.Request('GET', uri)
-        ..followRedirects = true
-        ..maxRedirects = 8
-        ..headers['User-Agent'] = 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)'
-        ..headers['Accept'] = 'audio/mpeg,audio/mp4,audio/aac,audio/*;q=0.9,*/*;q=0.5'
-        ..headers['Accept-Encoding'] = 'identity'
-        ..headers['Connection'] = 'keep-alive';
-      final response = await client.send(request).timeout(const Duration(seconds: 60));
-      if (response.statusCode != 200 && response.statusCode != 206) {
-        throw HttpException('Аудиосервер вернул код ${response.statusCode}.');
-      }
-      final contentType = response.headers['content-type']?.toLowerCase() ?? '';
-      if (contentType.contains('text/html') || contentType.contains('application/json') ||
-          contentType.contains('text/plain')) {
-        throw const FormatException('Вместо аудио сервер вернул веб-страницу.');
-      }
-      final expectedLength = response.contentLength;
-      if (expectedLength != null && expectedLength > 700 * 1024 * 1024) {
-        throw Exception('Аудиофайл слишком большой для загрузки.');
-      }
-      sink = file.openWrite();
-      var received = 0;
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
-        received += chunk.length;
-        if (received > 700 * 1024 * 1024) {
-          throw Exception('Аудиофайл слишком большой для загрузки.');
-        }
-        sink.add(chunk);
-      }
-      await sink.flush();
-      await sink.close();
-      sink = null;
-      if (received == 0) throw const FormatException('Аудиофайл пуст.');
-      _temporaryAudioDirectoryPath = directory.path;
-      return file;
-    } catch (_) {
-      if (sink != null) await sink.close();
-      if (await directory.exists()) await directory.delete(recursive: true);
-      rethrow;
-    } finally {
-      client.close();
-    }
-  }
-
-  Future<void> _deleteTemporaryAudio() async {
-    final path = _temporaryAudioDirectoryPath;
-    _temporaryAudioDirectoryPath = null;
-    if (path == null) return;
-    try {
-      final directory = Directory(path);
-      if (await directory.exists()) await directory.delete(recursive: true);
-    } catch (_) {}
-  }
-
   Future<void> _playTrack(
     MusicTrack track, {
     bool resetQueue = true,
@@ -3045,34 +2971,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _schedulePlaybackSessionSave();
     try {
       await _player.stop();
-      await _deleteTemporaryAudio();
       await _player.setVolume(_volumePercent / 100);
       final offlineMatches = _offlineTracks.where((item) => item.track.id == track.id).toList();
       final offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
-      final isSpokenWord = track.id.startsWith('podcast:') || track.id.startsWith('librivox:');
-      File? spokenFile;
-      Object? downloadError;
-      if (!useOfflineFile && isSpokenWord) {
-        try {
-          spokenFile = await _downloadSpokenAudio(track.audio);
-        } catch (error) {
-          downloadError = error;
-        }
-      }
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
-          : spokenFile != null
-              ? DeviceFileSource(spokenFile.path)
-              : UrlSource(track.audio);
-      try {
-        await _player.play(source);
-      } catch (streamError) {
-        if (spokenFile == null && isSpokenWord && downloadError != null) {
-          throw Exception('Не удалось загрузить выпуск ($downloadError) и открыть прямой поток ($streamError).');
-        }
-        rethrow;
-      }
+          : UrlSource(track.audio);
+      // media_kit streams spoken-word audio directly. Avoid downloading an
+      // entire podcast episode or audiobook chapter before playback begins.
+      await _player.play(source);
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
