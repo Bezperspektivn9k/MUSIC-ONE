@@ -90,7 +90,7 @@ int activeLyricsLineIndex(List<LyricsLine> lines, Duration position) {
 class LyricsService {
   static const _baseUrl = 'https://lrclib.net/api';
   static const _cachePrefix = 'music_one_lyrics_cache_';
-  static const _client = http.Client();
+  static final http.Client _client = http.Client();
   static const _userAgent = 'MUSIC ONE/2.3 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
 
   Future<TrackLyrics?> getLyrics({
