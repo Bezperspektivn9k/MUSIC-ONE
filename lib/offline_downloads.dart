@@ -19,8 +19,25 @@ class OfflineTrack {
   Map<String, dynamic> toJson() => {'track': track.toJson(), 'path': path};
 }
 
+String downloadAvailabilityMessage(MusicTrack track) {
+  if (!track.downloadPermissionKnown) {
+    return 'Jamendo не передал сведения о разрешении на скачивание.';
+  }
+  if (!track.downloadAllowed) {
+    return 'Правообладатель не разрешил скачивание этой композиции.';
+  }
+  if (track.downloadUrl.trim().isEmpty) {
+    return 'Jamendo разрешил скачивание, но не предоставил ссылку на файл.';
+  }
+  final uri = Uri.tryParse(track.downloadUrl.trim());
+  if (uri == null || uri.host.isEmpty || uri.scheme != 'https') {
+    return 'Jamendo предоставил неподдерживаемую или небезопасную ссылку.';
+  }
+  return 'Скачивание доступно.';
+}
+
 bool canDownloadTrack(MusicTrack track) {
-  if (!track.downloadAllowed || track.downloadUrl.trim().isEmpty) return false;
+  if (!track.downloadPermissionKnown || !track.downloadAllowed) return false;
   final uri = Uri.tryParse(track.downloadUrl.trim());
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }

@@ -10,6 +10,7 @@ class MusicTrack {
   final int duration;
   final String downloadUrl;
   final bool downloadAllowed;
+  final bool downloadPermissionKnown;
 
   const MusicTrack({
     required this.id,
@@ -23,6 +24,7 @@ class MusicTrack {
     required this.duration,
     this.downloadUrl = '',
     this.downloadAllowed = false,
+    this.downloadPermissionKnown = false,
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) => MusicTrack(
@@ -36,7 +38,11 @@ class MusicTrack {
         shareUrl: json['shareurl']?.toString() ?? '',
         duration: int.tryParse(json['duration']?.toString() ?? '') ?? 0,
         downloadUrl: json['audiodownload']?.toString() ?? '',
-        downloadAllowed: json['audiodownload_allowed'] == true || json['audiodownload_allowed']?.toString().toLowerCase() == 'true',
+        downloadAllowed: json['audiodownload_allowed'] == true ||
+            json['audiodownload_allowed']?.toString().toLowerCase() == 'true' ||
+            json['audiodownload_allowed']?.toString() == '1',
+        downloadPermissionKnown: json.containsKey('audiodownload_allowed') &&
+            json['audiodownload_allowed'] != null,
       );
 
   Map<String, dynamic> toJson() => {
@@ -50,6 +56,6 @@ class MusicTrack {
         'shareurl': shareUrl,
         'duration': duration,
         'audiodownload': downloadUrl,
-        'audiodownload_allowed': downloadAllowed,
+        'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
       };
 }

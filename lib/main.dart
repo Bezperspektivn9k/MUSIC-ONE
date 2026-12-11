@@ -610,6 +610,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _recentTracks = [];
   List<ListeningEvent> _listeningHistory = [];
   List<OfflineTrack> _offlineTracks = [];
+  final Set<String> _downloadingTrackIds = <String>{};
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
   String _libraryDurationFilter = 'all';
@@ -1858,13 +1859,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _downloadTrack(MusicTrack track) async {
     if (!canDownloadTrack(track)) {
-      _showMessage('Эту композицию нельзя скачать: автор не разрешил загрузку.');
+      _showMessage(downloadAvailabilityMessage(track));
       return;
     }
     if (_offlineTracks.any((item) => item.track.id == track.id)) {
       _showMessage('Композиция уже сохранена для офлайн-прослушивания.');
       return;
     }
+    if (_downloadingTrackIds.contains(track.id)) {
+      _showMessage('Эта композиция уже скачивается.');
+      return;
+    }
+    setState(() => _downloadingTrackIds.add(track.id));
     _showMessage('Скачивание «${track.title}»…');
     try {
       final path = await _offlineService.download(track);
@@ -1879,6 +1885,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted) _showMessage('Композиция сохранена для офлайн-прослушивания.');
     } catch (error) {
       if (mounted) _showMessage('Не удалось скачать композицию: $error');
+    } finally {
+      if (mounted) setState(() => _downloadingTrackIds.remove(track.id));
     }
   }
 
@@ -2454,6 +2462,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 const SizedBox(height: 14),
                 _infoLine('Альбом', track.album.isEmpty ? 'Не указан' : track.album),
                 _infoLine('Длительность', _formatTrackDuration(track.duration)),
+                _infoLine(
+                  'Офлайн-загрузка',
+                  _offlineTracks.any((item) => item.track.id == track.id)
+                      ? 'Сохранено на этом устройстве'
+                      : _downloadingTrackIds.contains(track.id)
+                          ? 'Скачивается…'
+                          : downloadAvailabilityMessage(track),
+                ),
                 const SizedBox(height: 10),
                 const Text('ЛИЦЕНЗИЯ', style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
                 const SizedBox(height: 5),
@@ -2861,13 +2877,34 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 if (action == 'end') _addToQueue(track);
                                 if (action == 'favorite') _toggleFavorite(track);
                                 if (action == 'info') _showTrackInfo(track);
+                                if (action == 'download') _downloadTrack(track);
+                                if (action == 'remove_download') _removeOfflineTrack(track);
                               },
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(value: 'next', child: Text('Воспроизвести следующим')),
-                                PopupMenuItem(value: 'end', child: Text('Добавить в очередь')),
-                                PopupMenuItem(value: 'favorite', child: Text('В избранное')),
-                                PopupMenuItem(value: 'info', child: Text('Информация о треке')),
-                              ],
+                              itemBuilder: (context) {
+                                final isOffline = _offlineTracks.any((item) => item.track.id == track.id);
+                                final isDownloading = _downloadingTrackIds.contains(track.id);
+                                return [
+                                  const PopupMenuItem(value: 'next', child: Text('Воспроизвести следующим')),
+                                  const PopupMenuItem(value: 'end', child: Text('Добавить в очередь')),
+                                  PopupMenuItem(value: 'favorite', child: Text(_isFavorite(track) ? 'Убрать из избранного' : 'В избранное')),
+                                  const PopupMenuItem(value: 'info', child: Text('Информация о треке')),
+                                  if (isOffline)
+                                    const PopupMenuItem(value: 'remove_download', child: ListTile(
+                                      dense: true, leading: Icon(Icons.delete_outline_rounded), title: Text('Удалить офлайн-копию')))
+                                  else if (isDownloading)
+                                    const PopupMenuItem(enabled: false, child: ListTile(
+                                      dense: true, leading: Icon(Icons.downloading_rounded), title: Text('Скачивание…')))
+                                  else if (canDownloadTrack(track))
+                                    const PopupMenuItem(value: 'download', child: ListTile(
+                                      dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания')))
+                                  else
+                                    PopupMenuItem(enabled: false, child: ListTile(
+                                      dense: true, leading: const Icon(Icons.info_outline_rounded),
+                                      title: const Text('Скачивание недоступно'),
+                                      subtitle: Text(downloadAvailabilityMessage(track), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    )),
+                                ];
+                              },
                             ),
                           ),
                         ),
@@ -4709,9 +4746,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     if (_offlineTracks.any((item) => item.track.id == track.id))
                       const PopupMenuItem(value: 'remove_download', child: ListTile(
                         dense: true, leading: Icon(Icons.delete_outline_rounded), title: Text('Удалить офлайн-копию')))
+                    else if (_downloadingTrackIds.contains(track.id))
+                      const PopupMenuItem(enabled: false, child: ListTile(
+                        dense: true, leading: Icon(Icons.downloading_rounded), title: Text('Скачивание…')))
                     else if (canDownloadTrack(track))
                       const PopupMenuItem(value: 'download', child: ListTile(
-                        dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания'))),
+                        dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания')))
+                    else
+                      PopupMenuItem(enabled: false, child: ListTile(
+                        dense: true, leading: const Icon(Icons.info_outline_rounded),
+                        title: const Text('Скачивание недоступно'),
+                        subtitle: Text(downloadAvailabilityMessage(track), maxLines: 2, overflow: TextOverflow.ellipsis))),
                     const PopupMenuItem(value: 'info', child: ListTile(
                       dense: true, leading: Icon(Icons.info_outline_rounded), title: Text('Информация о треке'))),
                     if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__') ...[
