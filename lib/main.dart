@@ -2236,7 +2236,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final offlineMatches = _offlineTracks.where((item) => item.track.id == track.id).toList();
       final offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
-      await _player.play(useOfflineFile ? DeviceFileSource(offlinePath!) : UrlSource(track.audio));
+      await _player.play(useOfflineFile ? DeviceFileSource(offlinePath) : UrlSource(track.audio));
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
@@ -4450,7 +4450,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: summary.lastSevenDays.map((day) {
-            final height = day.plays == 0 ? 4.0 : 12.0 + 48.0 * day.plays / maxDaily;
+            final height = day.plays == 0 ? 4.0 : 10.0 + 34.0 * day.plays / maxDaily;
             final weekday = weekdays[day.date.weekday - 1];
             return Expanded(child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -4458,7 +4458,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Text('${day.plays}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Container(
                     height: height,
                     decoration: BoxDecoration(
@@ -4466,7 +4466,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       borderRadius: BorderRadius.circular(5),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(weekday, style: const TextStyle(color: Colors.white38, fontSize: 9)),
                 ],
               ),
