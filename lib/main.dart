@@ -1709,8 +1709,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           await prefs.setInt(entry.key, value);
         } else if (value is double) {
           await prefs.setDouble(entry.key, value);
-        } else if (value is List<String>) {
-          await prefs.setStringList(entry.key, value);
+        } else if (value is List && value.every((item) => item is String)) {
+          await prefs.setStringList(entry.key, value.cast<String>());
         }
       }
       await _loadFavorites();
