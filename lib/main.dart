@@ -2397,6 +2397,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           onTap: track.artist.trim().isEmpty ? null : () => _openArtistFromTrack(track),
           child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
         ),
+        if (track.genres.isNotEmpty) ...[
+          const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
+          Text(track.genres.take(2).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white54, fontSize: 11)),
+        ],
         const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
         InkWell(
           onTap: () => _openAlbumFromTrack(track),
@@ -2756,17 +2761,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return;
     }
     if (_queue.isEmpty) return;
-    if (_queueIndex <= 0) {
-      if (_repeatAll && _queue.length > 1) {
-        _queueIndex = _queue.length - 1;
-      } else {
-        await _player.seek(Duration.zero);
+    var previous = _queueIndex - 1;
+    var checked = 0;
+    while (checked < _queue.length) {
+      if (previous < 0) {
+        if (_repeatAll && _queue.length > 1) {
+          previous = _queue.length - 1;
+        } else {
+          await _player.seek(Duration.zero);
+          return;
+        }
+      }
+      final candidate = _queue[previous];
+      if (!_blacklistedTrackIds.contains(candidate.id)) {
+        _queueIndex = previous;
+        await _playTrack(candidate, resetQueue: false);
         return;
       }
-    } else {
-      _queueIndex--;
+      previous--;
+      checked++;
     }
-    await _playTrack(_queue[_queueIndex], resetQueue: false);
+    _showMessage('В очереди нет доступных треков вне чёрного списка.');
   }
 
   void _removeQueueTrack(MusicTrack track) {
@@ -6071,8 +6086,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     tooltip: 'Удалить',
                     onPressed: () async {
                       final name = _activePlaylistName!;
-                      setState(() => _playlists[name]?.removeWhere((item) => item.id == track.id));
-                      await _savePlaylists();
+                      if (name == '__blacklist__') {
+                        await _toggleBlacklist(track);
+                      } else {
+                        setState(() => _playlists[name]?.removeWhere((item) => item.id == track.id));
+                        await _savePlaylists();
+                      }
                     },
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
                   ),
@@ -6134,8 +6153,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: SizedBox(
-              width: 42,
-              height: 42,
+              width: 54,
+              height: 54,
               child: track.image.isNotEmpty
                   ? Image.network(track.image, fit: BoxFit.cover,
                       errorBuilder: (context, error, stack) => _coverPlaceholder())
@@ -6148,9 +6167,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
               Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF938E85))),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF938E85))),
             ],
           )),
         ]),
