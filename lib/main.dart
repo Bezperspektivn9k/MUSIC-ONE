@@ -6982,11 +6982,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       case 4:
         return _settingsPage();
       case 5:
-        return AudioSectionPage(kind: AudioSectionKind.podcasts, accent: _accent, onPlay: _playTrack);
+        return AudioSectionPage(key: const ValueKey(AudioSectionKind.podcasts), kind: AudioSectionKind.podcasts, accent: _accent, onPlay: _playTrack);
       case 6:
-        return AudioSectionPage(kind: AudioSectionKind.audiobooks, accent: _accent, onPlay: _playTrack);
+        return AudioSectionPage(key: const ValueKey(AudioSectionKind.audiobooks), kind: AudioSectionKind.audiobooks, accent: _accent, onPlay: _playTrack);
       case 7:
-        return AudioSectionPage(kind: AudioSectionKind.radio, accent: _accent, onPlay: _playTrack);
+        return AudioSectionPage(key: const ValueKey(AudioSectionKind.radio), kind: AudioSectionKind.radio, accent: _accent, onPlay: _playTrack);
       default:
         return _homePage();
     }
