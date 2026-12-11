@@ -3467,19 +3467,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             controller: _searchController,
             textInputAction: TextInputAction.search,
             onChanged: (value) {
-              if (_catalogMode != 1) return;
               _catalogSearchDebounce?.cancel();
 
-              // Invalidate any in-flight request as soon as the query changes.
-              // This prevents an older response from replacing newer results or
-              // leaving the loading indicator visible after the user clears text.
+              // Invalidate every previous search immediately, regardless of
+              // the selected catalogue type (tracks, artists, or albums).
               final requestId = ++_catalogRequestId;
               _searchRequestId++;
               final hasEnoughText = value.trim().length >= 2;
               setState(() {
-                _catalogLoading = hasEnoughText;
+                _searching = _catalogMode == 0 && hasEnoughText;
+                _catalogLoading = _catalogMode != 0 && hasEnoughText;
+                _searchError = null;
                 _catalogError = null;
+                _searchResults = [];
                 _artistResults = [];
+                _albumResults = [];
               });
               if (!hasEnoughText) return;
 
