@@ -328,7 +328,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             final response = await http.get(rss).timeout(const Duration(seconds: 20));
             if (response.statusCode == 200) {
               final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
-              for (final match in RegExp(r'<item\\b[^>]*>([\\s\\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
+              for (final match in RegExp(r'<item\b[^>]*>([\s\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
                 final block = match.group(1) ?? '';
                 final title = _rssTag(block, 'title');
                 final audio = _rssAttribute(block, 'enclosure', 'url');
