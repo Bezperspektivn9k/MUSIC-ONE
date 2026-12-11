@@ -33,7 +33,7 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Home shelf headings adapt to narrow window widths to avoid horizontal overflow.
 - The persistent mini-player switches to a compact previous/play/next layout on narrow screens and keeps the full desktop controls when space permits.
 - Full-screen player display preferences are remembered between launches.
-- The local profile has an editable display name, a personalized home greeting, and live counts for play launches, favorites, and custom playlists.
+- The local profile has an editable display name and a personalized home greeting; its summary focuses on favorites and custom playlists rather than technical playback-launch counts.
 - Catalogue search remembers the eight most recent successful queries across tracks, artists, and albums; saved queries can be reused with one tap or cleared.
 - Personal recommendation refreshes and popular-catalogue reloads ignore stale responses, preventing slower requests from replacing newer selections.
 - Personalized discovery now prioritizes tracks that are not already in listening history or favorites, while falling back to the full taste-based selection if no fresh tracks are available.
@@ -79,6 +79,11 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Drag sorting is disabled while a search filter or alternate sort order is active, preventing accidental changes to the saved order.
 - Added unit tests for safe playlist reordering and source-list preservation.
 
+
+## Current 2.16 development
+
+- Removed the playback-launch counter from the Profile page; favorites and custom playlist counts remain as the useful collection summary.
+- The playback counter remains available in Settings under Statistics & Data, separate from the personal profile.
 
 ## Current 2.15 development
 
