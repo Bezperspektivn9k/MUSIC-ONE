@@ -793,6 +793,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _artistAlbumsLoading = false;
   String? _artistAlbumsError;
   String _catalogReturnQuery = '';
+  int _catalogReturnMode = 0;
   int _catalogMode = 0;
   String _catalogSortMode = 'relevance';
   bool _catalogPlayableOnly = false;
@@ -2410,20 +2411,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _openArtistFromTrack(MusicTrack track) async {
     // The selected track already contains its artist ID, name and artwork.
     if (track.artistId.trim().isNotEmpty && track.artist.trim().isNotEmpty) {
-      final artist = MusicArtist(id: track.artistId, name: track.artist, image: track.image);
+      final artist = MusicArtist(id: track.artistId, name: track.artist, image: '');
       unawaited(_openCatalogTracks(
         () => _service.getArtistTracks(artist.id),
         artist.name,
         artist: artist,
+        initialTracks: [track],
       ));
-      // Optional profile URLs are refreshed in the background only.
-      unawaited(() async {
-        try {
-          final details = await _service.getArtist(artist.id);
-          if (!mounted || details == null || _catalogDetailArtist?.id != artist.id) return;
-          setState(() => _catalogDetailArtist = details);
-        } catch (_) {}
-      }());
       return;
     }
 
@@ -2471,12 +2465,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         () => _service.getAlbumTracks(track.albumId),
         releaseName,
         album: album,
+        initialTracks: [track],
       ));
       return;
     }
 
     // Standalone tracks without an album ID still open without a name lookup.
-    unawaited(_openCatalogTracks(() async => [track], releaseName, album: album));
+    unawaited(_openCatalogTracks(
+      () async => [track],
+      releaseName,
+      album: album,
+      initialTracks: [track],
+    ));
   }
   Widget _trackMetadataLinks(MusicTrack track) {
     final linkStyle = TextStyle(color: _accent, fontSize: 12, decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: 0.55));
@@ -2509,19 +2509,25 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     String label, {
     MusicArtist? artist,
     MusicAlbum? album,
+    List<MusicTrack> initialTracks = const [],
   }) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
-    if (artist != null) _catalogReturnQuery = _searchController.text;
 
-    // Render the destination immediately; do not wait for network requests.
+    // Capture the search state only when entering the first details page.
+    // Opening an album from an artist page must still return to the original search.
+    if (_catalogDetailArtist == null && _catalogDetailAlbum == null) {
+      _catalogReturnQuery = _searchController.text;
+      _catalogReturnMode = _catalogMode;
+    }
+
     setState(() {
       _selectedTab = 1;
       _catalogMode = 0;
       _searchController.text = label;
       _catalogDetailArtist = artist;
       _catalogDetailAlbum = album;
-      _searchResults = [];
+      _searchResults = List<MusicTrack>.of(initialTracks);
       _searchError = null;
       _catalogError = null;
       _catalogLoading = true;
@@ -2537,28 +2543,50 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
     final tasks = <Future<void>>[];
 
+    // Refresh the main track list; keep the seed track if the API returns
+    // an empty list or temporarily fails.
     tasks.add(() async {
       try {
         final rows = await load();
         if (!mounted || requestId != _catalogRequestId) return;
         setState(() {
-          _searchResults = rows;
+          if (rows.isNotEmpty) _searchResults = rows;
           _searchError = null;
-          _catalogError = null;
+          _catalogError = rows.isEmpty && initialTracks.isEmpty
+              ? 'В каталоге пока нет доступных треков.'
+              : null;
           _catalogLoading = false;
         });
-        if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
       } catch (error) {
         if (!mounted || requestId != _catalogRequestId) return;
         setState(() {
           _catalogLoading = false;
-          _catalogError = error.toString();
+          if (initialTracks.isEmpty) _catalogError = error.toString();
         });
-        _showMessage('Не удалось загрузить треки: $error');
+        if (initialTracks.isEmpty) {
+          _showMessage('Не удалось загрузить треки: $error');
+        }
       }
     }());
 
     if (artist != null && artist.id.trim().isNotEmpty) {
+      // Fetch the real artist avatar/profile links when a track only supplied
+      // album artwork (or no artist image at all).
+      if (artist.image.trim().isEmpty) {
+        tasks.add(() async {
+          try {
+            final details = await _service.getArtist(artist.id);
+            if (!mounted ||
+                requestId != _catalogRequestId ||
+                details == null ||
+                _catalogDetailArtist?.id != artist.id) return;
+            setState(() => _catalogDetailArtist = details);
+          } catch (_) {
+            // Keep the page usable with its metadata if the avatar is missing.
+          }
+        }());
+      }
+
       tasks.add(() async {
         try {
           final albums = await _service.getArtistAlbums(artist.id);
@@ -2603,7 +2631,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _catalogRequestId++;
       _catalogDetailArtist = null;
       _catalogDetailAlbum = null;
-      _catalogMode = 1;
+      _catalogMode = _catalogReturnMode;
       _searchController.text = _catalogReturnQuery;
       _searchResults = [];
       _catalogLoading = false;
@@ -4296,9 +4324,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   if (matching != null) {
                     _openArtistFromTrack(matching);
                   } else if (album.artistId.isNotEmpty) {
-                    _service.getArtist(album.artistId).then((value) {
-                      if (value != null && mounted) _openCatalogTracks(() => _service.getArtistTracks(value.id), value.name, artist: value);
-                    });
+                    final artistInfo = MusicArtist(
+                      id: album.artistId,
+                      name: artist,
+                      image: '',
+                    );
+                    unawaited(_openCatalogTracks(
+                      () => _service.getArtistTracks(album.artistId),
+                      artist,
+                      artist: artistInfo,
+                    ));
                   }
                 },
                 child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
@@ -6523,7 +6558,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               color: selected ? Colors.white : const Color(0xFFAAA49A),
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             )),
-            onTap: () => setState(() {
+            onTap: () {
+              if (index == 1 &&
+                  (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
+                _closeArtistPage();
+                return;
+              }
+              setState(() {
                _selectedTab = index;
                if (index == 2) {
                  _activePlaylistName = null;
@@ -6532,7 +6573,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                  _librarySearchQuery = '';
                  _librarySearchController.clear();
                }
-             }),
+              });
+            },
           ),
         ),
       ),
