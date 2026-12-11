@@ -3485,9 +3485,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       playlists: _playlists.values.expand((tracks) => tracks),
       recommendations: _personalRecommendations,
     );
-    final activeSmartMix = activeName != null && activeName.startsWith('__smart_')
-        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').toList().firstOrNull
-        : null;
+    final matchingSmartMixes = activeName != null && activeName.startsWith('__smart_')
+        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').toList()
+        : <SmartMix>[];
+    final activeSmartMix = matchingSmartMixes.isEmpty ? null : matchingSmartMixes.first;
     final activeTracks = activeSmartMix?.tracks ??
         (activeName == '__favorites__' ? _favorites : activeName == '__recent__'
             ? _recentTracks : (activeName == null ? null : _playlists[activeName]));
