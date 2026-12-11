@@ -780,7 +780,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   double _playbackRate = 1.0;
   Duration _position = Duration.zero;
   final ValueNotifier<Duration> _positionNotifier = ValueNotifier(Duration.zero);
-  DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
   Color _accent = defaultAccent;
