@@ -3219,7 +3219,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -0.65),
                 )),
                 const SizedBox(width: 7),
                 if (trailing != null)
@@ -3283,12 +3283,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             );
 
         return ListView(
-          padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 22, wide ? 34 : 18, 34),
+          padding: EdgeInsets.fromLTRB(wide ? 38 : 18, 28, wide ? 38 : 18, 42),
           children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: Text('$greeting, $_displayName. Что послушаем?',
-                style: TextStyle(fontSize: wide ? 34 : 27, height: 1.08,
-                  fontWeight: FontWeight.w800, letterSpacing: -1.2))),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                 Text('MUSIC ONE  /  YOUR SOUND', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+                 const SizedBox(height: 8),
+                 Text('$greeting, $_displayName.', style: TextStyle(fontSize: wide ? 35 : 28, height: 1.04, fontWeight: FontWeight.w900, letterSpacing: -1.25)),
+                 const SizedBox(height: 5),
+                 const Text('Музыка под твой сегодняшний ритм', style: TextStyle(color: Color(0xFF969188), fontSize: 12)),
+               ])),
               if (_loading)
                 SizedBox(width: 18, height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2, color: _accent))
@@ -3732,7 +3736,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       else
         ..._artistAlbumResults.map((album) => Card(color: const Color(0xFF171512), child: ListTile(
           leading: GestureDetector(
-            onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image, 'music-one-album.jpg'),
+            onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
             child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
               child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
@@ -3892,7 +3896,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             border: Border.all(color: _accent.withValues(alpha: .24))),
           child: Column(children: [
             GestureDetector(
-              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image, 'music-one-album.jpg'),
+              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
               child: ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
                 width: 190, height: 190,
                 child: album.image.isNotEmpty
