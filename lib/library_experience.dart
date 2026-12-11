@@ -1,3 +1,5 @@
+import 'music_track.dart';
+
 class SmartMix {
   final String id;
   final String title;
