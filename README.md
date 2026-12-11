@@ -232,3 +232,11 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Added queue actions to save the current play order as a normal playlist, copy the queue as M3U, or save it to an M3U file.
 - Added tests for daily counts, streak boundaries, top-track ranking, serialization, malformed records, and history limits.
 - Updated package version to 2.21.0+23.
+
+
+## MUSIC ONE 2.22 — offline listening
+
+- Added offline downloads for Jamendo tracks only when the API explicitly reports that the rightsholder allows downloading.
+- Downloaded audio is stored in the app's private support directory on the current device; it is not copied into portable backups.
+- Added an Offline Downloads collection in the Library, persistent download metadata, playback from the local file when available, and removal of saved audio.
+- Tracks without explicit download permission remain stream-only. The app does not bypass Jamendo's download restrictions.
