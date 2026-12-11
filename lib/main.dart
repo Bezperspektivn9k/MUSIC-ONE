@@ -1228,13 +1228,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   void _toggleSelectAllVisiblePlaylistTracks(Iterable<MusicTrack> tracks) {
+    final updatedSelection = togglePlaylistTrackSelection(
+      selectedIds: _selectedPlaylistTrackIds,
+      visibleTracks: tracks,
+    );
     setState(() {
       _selectedPlaylistTrackIds
         ..clear()
-        ..addAll(togglePlaylistTrackSelection(
-          selectedIds: _selectedPlaylistTrackIds,
-          visibleTracks: tracks,
-        ));
+        ..addAll(updatedSelection);
       _playlistSelectionMode = _selectedPlaylistTrackIds.isNotEmpty;
     });
   }
