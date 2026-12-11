@@ -257,7 +257,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       final response = await request.close()
           .timeout(const Duration(seconds: 3));
       if (response.statusCode < 200 || response.statusCode >= 400 ||
-          response.contentLength == 0) return false;
+          response.contentLength == 0) {
+        return false;
+      }
       if (response.headers.contentType?.mimeType.toLowerCase() == 'text/html') {
         return false;
       }
