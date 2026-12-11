@@ -3746,8 +3746,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   padding: const EdgeInsets.all(16),
                   child: Row(children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 52,
+              height: 52,
                       decoration: BoxDecoration(
                         color: _accent.withValues(alpha: .12),
                         borderRadius: BorderRadius.circular(5),
@@ -4320,7 +4320,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   padding: EdgeInsets.only(right: option.$1 == 2 ? 0 : 7),
                   child: ChoiceChip(
                     showCheckmark: false,
-                    label: Center(child: Text(option.$2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                    label: Center(child: Text(option.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
                     selected: _catalogMode == option.$1,
                     onSelected: (_) {
                       setState(() {
@@ -4799,6 +4799,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
+        if (activeName == null)
+          Card(
+            color: const Color(0xFF171512),
+            child: ListTile(
+              leading: const Icon(Icons.block_rounded, color: Color(0xFFFF8585)),
+              title: const Text('Чёрный список', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${_blacklistedTracks.length} треков, которые не будут воспроизводиться'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => setState(() => _activePlaylistName = '__blacklist__'),
+            ),
+          ),
         if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__' || activeName?.startsWith('__smart_') == true) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
@@ -5525,7 +5536,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
             child: Column(children: [
               SizedBox(
-                height: 214,
+                height: 244,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -5533,8 +5544,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       left: 0,
                       right: 0,
                       top: 0,
-                      height: 184,
-                      child: Container(
+                      height: 244,
+                       child: Container(
                         decoration: BoxDecoration(
                           color: const Color(0xFF25251F),
                           borderRadius: BorderRadius.circular(18),
@@ -5599,9 +5610,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: 0,
-                      child: Center(
-                        child: GestureDetector(
+                      bottom: 12,
+                       child: Center(
+                         child: GestureDetector(
                           onTap: _chooseProfileAvatar,
                           child: Container(
                             padding: const EdgeInsets.all(4),
@@ -5615,7 +5626,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             ),
                             child: Stack(alignment: Alignment.bottomRight, children: [
                               CircleAvatar(
-                                radius: 54,
+                                radius: 58,
                                 backgroundColor: _accent.withValues(alpha: .14),
                                 backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
                                     ? FileImage(File(_profileAvatarPath))
@@ -6057,13 +6068,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     _activePlaylistName != '__downloads__' &&
                     !_playlistSelectionMode)
                   IconButton(
-                    tooltip: 'Убрать из плейлиста',
+                    tooltip: 'Удалить',
                     onPressed: () async {
                       final name = _activePlaylistName!;
                       setState(() => _playlists[name]?.removeWhere((item) => item.id == track.id));
                       await _savePlaylists();
                     },
-                    icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.white38),
+                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
                   ),
                 IconButton(
                   tooltip: favorite ? 'Убрать из избранного' : 'В избранное',
@@ -6071,48 +6082,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xFFEE83A5) : Colors.white38),
                 ),
                 if (!_playlistSelectionMode)
-                  PopupMenuButton<String>(
-                  tooltip: 'Действия с очередью',
-                  onSelected: (action) {
-                    if (action == 'next') _addNextInQueue(track);
-                    if (action == 'end') _addToQueue(track);
-                    if (action == 'info') _showTrackInfo(track);
-                    if (action == 'download') _downloadTrack(track);
-                    if (action == 'remove_download') _removeOfflineTrack(track);
-                    final playlistName = _activePlaylistName;
-                    if (action == 'up' && playlistName != null) _movePlaylistTrack(playlistName, track.id, -1);
-                    if (action == 'down' && playlistName != null) _movePlaylistTrack(playlistName, track.id, 1);
-                  },
-                  itemBuilder: (context) => [
-                    if (_offlineTracks.any((item) => item.track.id == track.id))
-                      const PopupMenuItem(value: 'remove_download', child: ListTile(
-                        dense: true, leading: Icon(Icons.delete_outline_rounded), title: Text('Удалить офлайн-копию')))
-                    else if (_downloadingTrackIds.contains(track.id))
-                      const PopupMenuItem(enabled: false, child: ListTile(
-                        dense: true, leading: Icon(Icons.downloading_rounded), title: Text('Скачивание…')))
-                    else if (canDownloadTrack(track))
-                      const PopupMenuItem(value: 'download', child: ListTile(
-                        dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания')))
-                    else
-                      PopupMenuItem(enabled: false, child: ListTile(
-                        dense: true, leading: const Icon(Icons.info_outline_rounded),
-                        title: const Text('Скачивание недоступно'),
-                        subtitle: Text(downloadAvailabilityMessage(track), maxLines: 2, overflow: TextOverflow.ellipsis))),
-                    const PopupMenuItem(value: 'info', child: ListTile(
-                      dense: true, leading: Icon(Icons.info_outline_rounded), title: Text('Информация о треке'))),
-                    if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__') ...[
-                      const PopupMenuItem(value: 'up', child: ListTile(
-                        dense: true, leading: Icon(Icons.arrow_upward_rounded), title: Text('Переместить выше'))),
-                      const PopupMenuItem(value: 'down', child: ListTile(
-                        dense: true, leading: Icon(Icons.arrow_downward_rounded), title: Text('Переместить ниже'))),
-                    ],
-                    const PopupMenuItem(value: 'next', child: ListTile(
-                      dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Воспроизвести следующим'))),
-                    const PopupMenuItem(value: 'end', child: ListTile(
-                      dense: true, leading: Icon(Icons.queue_music_rounded), title: Text('Добавить в конец очереди'))),
-                  ],
-                  icon: const Icon(Icons.queue_music_rounded, color: Colors.white54),
-                ),
+                  IconButton(
+                    tooltip: 'Действия с треком',
+                    onPressed: () => _showTrackActions(track),
+                    icon: const Icon(Icons.more_horiz_rounded, color: Colors.white54),
+                  ),
                 if (!_playlistSelectionMode) ...[
                   IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
                   Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
@@ -6176,7 +6150,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
               Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10, color: Color(0xFF938E85))),
+                style: const TextStyle(fontSize: 11, color: Color(0xFF938E85))),
             ],
           )),
         ]),
@@ -6187,7 +6161,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           color: Color(0xFF0B0A09),
           border: Border(top: BorderSide(color: Color(0xFF292621), width: .8)),
         ),
-        padding: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 5),
+        padding: EdgeInsets.fromLTRB(compact ? 9 : 18, 11, compact ? 9 : 18, 8),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             if (compact)
@@ -6205,6 +6179,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ),
               ),
               const Spacer(),
+              IconButton(
+                tooltip: 'Действия с треком',
+                onPressed: () => _showTrackActions(track),
+                icon: const Icon(Icons.more_horiz_rounded, size: 23),
+              ),
               IconButton(
                 tooltip: 'Перемешать',
                 onPressed: () => _setShuffle(!_shuffle),
@@ -6232,17 +6211,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               onPressed: _playNext,
               icon: const Icon(Icons.skip_next_rounded, size: 21),
             ),
-            IconButton(
+            if (compact) IconButton(
               tooltip: 'Действия с треком',
               visualDensity: VisualDensity.compact,
               onPressed: () => _showTrackActions(track),
-              icon: const Icon(Icons.more_horiz_rounded, size: 21),
-            ),
-            IconButton(
-              tooltip: 'Очередь воспроизведения (${_queue.length})',
-              visualDensity: VisualDensity.compact,
-              onPressed: _openQueueSheet,
-              icon: const Icon(Icons.queue_music_rounded, size: 19),
+              icon: const Icon(Icons.more_horiz_rounded, size: 23),
             ),
             if (!compact) ...[
               IconButton(
@@ -6264,14 +6237,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   color: _repeatOne ? _accent : const Color(0xFF938E85)),
               ),
               const Spacer(),
-              const Icon(Icons.volume_down_rounded, size: 17, color: Color(0xFF938E85)),
+              IconButton(
+                tooltip: 'Очередь воспроизведения (${_queue.length})',
+                visualDensity: VisualDensity.compact,
+                onPressed: _openQueueSheet,
+                icon: const Icon(Icons.queue_music_rounded, size: 22),
+              ),
+              const Icon(Icons.volume_down_rounded, size: 20, color: Color(0xFF938E85)),
               SizedBox(
-                width: 105,
+                width: 145,
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 2,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
+                    trackHeight: 4,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
                     activeTrackColor: _accent,
                     thumbColor: _accent,
                     inactiveTrackColor: Colors.white12,
