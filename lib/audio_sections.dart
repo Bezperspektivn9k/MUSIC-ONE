@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
@@ -258,13 +259,13 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       if (url.startsWith('http://') || url.startsWith('https://')) return url;
     }
     for (final match in RegExp(
-      r'<(?:[A-Za-z0-9_]+:)?link\\b([^>]*)>',
+      r'<(?:[A-Za-z0-9_]+:)?link\b([^>]*)>',
       caseSensitive: false,
     ).allMatches(block)) {
       final attrs = match.group(1) ?? '';
-      final rel = RegExp(r'rel\\s*=\\s*["\\x27]([^"\\x27]+)',
+      final rel = RegExp(r'rel\s*=\s*["\\x27]([^"\\x27]+)',
           caseSensitive: false).firstMatch(attrs)?.group(1)?.toLowerCase();
-      final href = RegExp(r'href\\s*=\\s*["\\x27]([^"\\x27]+)',
+      final href = RegExp(r'href\s*=\s*["\\x27]([^"\\x27]+)',
           caseSensitive: false).firstMatch(attrs)?.group(1);
       if ((rel == 'enclosure' || rel == 'audio') && href != null) {
         final url = _xmlText(href);
@@ -277,7 +278,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   List<Map<String, dynamic>> _parsePodcastFeed(String xml) {
     final episodes = <Map<String, dynamic>>[];
     final pattern = RegExp(
-      r'<(?:item|entry)\\b[^>]*>([\\s\\S]*?)</(?:item|entry)>',
+      r'<(?:item|entry)\b[^>]*>([\s\S]*?)</(?:item|entry)>',
       caseSensitive: false,
     );
     for (final match in pattern.allMatches(xml)) {
@@ -435,29 +436,40 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             'extended': '1',
             'coverart': '1',
           });
-          final response = await http.get(detailUri, headers: {
-            'User-Agent': 'MUSIC-ONE/1.0',
-            'Accept': 'application/json',
-          }).timeout(const Duration(seconds: 25));
-          if (response.statusCode == 200) {
-            final decoded = jsonDecode(response.body);
-            final books = decoded is Map ? decoded['books'] : null;
-            if (books is List && books.isNotEmpty && books.first is Map) {
-              detail = Map<String, dynamic>.from(books.first as Map);
+          try {
+            final response = await http.get(detailUri, headers: {
+              'User-Agent': 'MUSIC-ONE/1.0',
+              'Accept': 'application/json',
+            }).timeout(const Duration(seconds: 20));
+            if (response.statusCode == 200) {
+              final decoded = jsonDecode(response.body);
+              final books = decoded is Map ? decoded['books'] : null;
+              if (books is List && books.isNotEmpty && books.first is Map) {
+                detail = Map<String, dynamic>.from(books.first as Map);
+              }
             }
+          } catch (_) {
+            // Continue with the lighter audiotracks and RSS fallbacks below.
           }
         }
-        var chapters = <Map<String, dynamic>>[];
-        if (detail != null && detail['sections'] is List) {
+        var chapters = cachedDetail?['chapters'] is List
+            ? (cachedDetail!['chapters'] as List)
+                .whereType<Map>()
+                .map((v) => Map<String, dynamic>.from(v))
+                .toList()
+            : <Map<String, dynamic>>[];
+        if (chapters.isEmpty && detail != null && detail['sections'] is List) {
           chapters = (detail['sections'] as List)
               .whereType<Map>()
               .map((v) => Map<String, dynamic>.from(v))
               .toList();
         }
-        var cover = detail == null
-            ? _collectionImage
-            : _value(detail, ['coverart_jpg', 'coverart_thumbnail'], _collectionImage);
-        var authors = detail == null ? _collectionArtist : _authors(detail['authors']);
+        var cover = detail?['cover']?.toString() ??
+            (detail == null
+                ? _collectionImage
+                : _value(detail, ['coverart_jpg', 'coverart_thumbnail'], _collectionImage));
+        var authors = detail?['authors_text']?.toString() ??
+            (detail == null ? _collectionArtist : _authors(detail['authors']));
         if (cover.isEmpty) {
           cover = await _lookupBookCover(
             _value(item, ['title'], 'Аудиокнига'),
