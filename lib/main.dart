@@ -2993,11 +2993,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final isRadio = track.id.startsWith('radio:');
       String? offlinePath;
       if (!isRadio) {
-        final offlineMatch = _offlineTracks.cast<OfflineTrack?>().firstWhere(
-          (item) => item?.track.id == track.id,
-          orElse: () => null,
-        );
-        offlinePath = offlineMatch?.path;
+        final offlineMatches =
+            _offlineTracks.where((item) => item.track.id == track.id).toList();
+        offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
       }
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
       final source = useOfflineFile
