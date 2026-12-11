@@ -2888,6 +2888,132 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     return '$minutes:$secondsText';
   }
 
+  Future<void> _showTrackActions(MusicTrack track) async {
+    final actions = <({String id, String title, IconData icon})>[
+      (id: 'like', title: _isFavorite(track) ? 'Убрать из медиатеки' : 'Нравится', icon: _isFavorite(track) ? Icons.favorite : Icons.favorite_border),
+      (id: 'trailer', title: 'Трейлер', icon: Icons.movie_outlined),
+      (id: 'radio', title: 'Моя волна по треку', icon: Icons.graphic_eq_rounded),
+      (id: 'next', title: 'Играть следующим', icon: Icons.skip_next_rounded),
+      (id: 'end', title: 'Добавить в конец очереди', icon: Icons.queue_music_rounded),
+      (id: 'dislike', title: 'Не нравится', icon: Icons.thumb_down_alt_outlined),
+      (id: 'playlist', title: 'Добавить в плейлист', icon: Icons.playlist_add_rounded),
+      (id: 'share', title: 'Поделиться', icon: Icons.share_outlined),
+      (id: 'album', title: 'Перейти к альбому', icon: Icons.album_outlined),
+      (id: 'artist', title: 'Перейти к исполнителю', icon: Icons.person_outline_rounded),
+      (id: 'info', title: 'О треке', icon: Icons.info_outline_rounded),
+      (id: 'download', title: 'Скачать', icon: Icons.download_for_offline_outlined),
+      (id: 'report', title: 'Сообщить о проблеме', icon: Icons.flag_outlined),
+    ];
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1A16),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+          children: [
+            Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(4)))),
+            const SizedBox(height: 16),
+            Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 48, height: 48,
+                child: track.image.isNotEmpty ? Image.network(track.image, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _coverPlaceholder()) : _coverPlaceholder())),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              ])),
+            ]),
+            const Divider(color: Colors.white12, height: 24),
+            for (final action in actions)
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                leading: Icon(action.icon, color: action.id == 'like' ? const Color(0xFFEE83A5) : Colors.white70),
+                title: Text(action.title, style: const TextStyle(fontSize: 14)),
+                onTap: () => Navigator.pop(sheetContext, action.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    switch (selected) {
+      case 'like':
+        await _toggleFavorite(track);
+        break;
+      case 'next':
+        _addNextInQueue(track);
+        break;
+      case 'end':
+        _addToQueue(track);
+        break;
+      case 'playlist':
+        await _addToPlaylist(track);
+        break;
+      case 'share':
+        final link = track.shareUrl.trim();
+        if (link.isEmpty) {
+          _showMessage('Для этого трека ссылка пока недоступна.');
+        } else {
+          await Clipboard.setData(ClipboardData(text: link));
+          if (mounted) _showMessage('Ссылка на трек скопирована — можно отправить её.');
+        }
+        break;
+      case 'album':
+        await _openAlbumFromTrack(track);
+        break;
+      case 'artist':
+        await _openArtistFromTrack(track);
+        break;
+      case 'info':
+        await _showTrackInfo(track);
+        break;
+      case 'download':
+        await _downloadTrack(track);
+        break;
+      case 'radio':
+        _showMessage('Подбираем похожие композиции…');
+        try {
+          final related = await _service.search(track.artist);
+          if (!mounted) return;
+          final mix = related.where((item) => item.id != track.id).toList();
+          if (mix.isEmpty) {
+            _showMessage('Пока не удалось собрать волну по этому треку.');
+          } else {
+            _playCollection([track, ...mix]);
+            _showMessage('Запущена волна по треку «${track.title}».');
+          }
+        } catch (_) {
+          if (mounted) _showMessage('Не удалось собрать волну. Попробуй позже.');
+        }
+        break;
+      case 'trailer':
+        _showMessage('Трейлер для этой композиции пока не предоставлен каталогом.');
+        break;
+      case 'dislike':
+        final prefs = await SharedPreferences.getInstance();
+        final disliked = prefs.getStringList('music_one_disliked_tracks') ?? <String>[];
+        if (!disliked.contains(track.id)) disliked.add(track.id);
+        await prefs.setStringList('music_one_disliked_tracks', disliked);
+        if (mounted) _showMessage('Учтём: этот трек тебе не нравится.');
+        break;
+      case 'report':
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: const Color(0xFF1B1A16),
+            title: const Text('Сообщить о проблеме'),
+            content: const Text('Что не так с этой композицией? Сейчас отправка обращений ещё не подключена.'),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть'))],
+          ),
+        );
+        break;
+    }
+  }
+
   Future<void> _showTrackInfo(MusicTrack track) async {
     await showDialog<void>(
       context: context,
@@ -3248,6 +3374,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onRepeatAllChanged: _setRepeatAll,
         onOpenArtist: _openArtistFromTrack,
         onOpenAlbum: _openAlbumFromTrack,
+        isFavorite: _isFavorite(track),
+        onToggleFavorite: _toggleFavorite,
+        onMoreActions: _showTrackActions,
       ),
     ));
   }
@@ -6039,6 +6168,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               icon: const Icon(Icons.skip_next_rounded, size: 21),
             ),
             IconButton(
+              tooltip: 'Действия с треком',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _showTrackActions(track),
+              icon: const Icon(Icons.more_horiz_rounded, size: 21),
+            ),
+            IconButton(
               tooltip: 'Очередь воспроизведения (${_queue.length})',
               visualDensity: VisualDensity.compact,
               onPressed: _openQueueSheet,
@@ -6297,6 +6432,9 @@ class SongScreen extends StatefulWidget {
   final ValueChanged<bool> onRepeatAllChanged;
   final ValueChanged<MusicTrack> onOpenArtist;
   final ValueChanged<MusicTrack> onOpenAlbum;
+  final bool isFavorite;
+  final ValueChanged<MusicTrack> onToggleFavorite;
+  final ValueChanged<MusicTrack> onMoreActions;
 
   const SongScreen({
     super.key,
@@ -6330,6 +6468,9 @@ class SongScreen extends StatefulWidget {
     required this.onRepeatAllChanged,
     required this.onOpenArtist,
     required this.onOpenAlbum,
+    required this.isFavorite,
+    required this.onToggleFavorite,
+    required this.onMoreActions,
   });
 
   @override
@@ -6754,15 +6895,33 @@ class _SongScreenState extends State<SongScreen> {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: widget.getCurrentTrack().image.isNotEmpty
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: widget.getCurrentTrack().image.isNotEmpty
             ? Image.network(
                 widget.getCurrentTrack().image,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => _coverFallback(),
               )
-            : _coverFallback(),
+              : _coverFallback(),
+          ),
+          Positioned(
+            right: 12, top: 12,
+            child: Material(
+              color: Colors.black.withValues(alpha: .58),
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: widget.isFavorite ? 'Убрать из медиатеки' : 'Нравится — добавить в медиатеку',
+                onPressed: () => widget.onToggleFavorite(widget.getCurrentTrack()),
+                icon: Icon(widget.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: widget.isFavorite ? const Color(0xFFFF759D) : Colors.white, size: 25),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -6795,12 +6954,23 @@ class _SongScreenState extends State<SongScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Text(
           widget.getCurrentTrack().title,
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 29, height: 1.18, fontWeight: FontWeight.w900),
+        )),
+            IconButton(
+              tooltip: 'Действия с треком',
+              onPressed: () => widget.onMoreActions(widget.getCurrentTrack()),
+              icon: const Icon(Icons.more_horiz_rounded, size: 27),
+              color: Colors.white70,
+            ),
+          ],
         ),
         if (_showArtist) ...[
           const SizedBox(height: 9),
