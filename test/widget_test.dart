@@ -374,6 +374,20 @@ void main() {
     expect(activeLyricsLineIndex(lines, const Duration(seconds: 3)), 2);
   });
 
+  test('synced lyrics parser expands multiple timestamps for one lyric line', () {
+    final lines = parseSyncedLyrics(
+      '[00:02.5][00:01.25]Repeated line\n[00:04]Next line',
+    );
+
+    expect(lines.map((line) => line.text).toList(),
+        ['Repeated line', 'Repeated line', 'Next line']);
+    expect(lines.map((line) => line.timestamp).toList(), [
+      const Duration(milliseconds: 1250),
+      const Duration(milliseconds: 2500),
+      const Duration(seconds: 4),
+    ]);
+  });
+
   test('karaoke timing estimates the active character within a timed line', () {
     final lines = parseSyncedLyrics(
       '[00:00.000]ABCDE\n[00:05.000]Next line',
