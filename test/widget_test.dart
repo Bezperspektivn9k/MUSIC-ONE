@@ -7,6 +7,7 @@ import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, 
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 import 'package:music_one/library_experience.dart';
+import 'package:music_one/listening_history.dart';
 
 void main() {
   test('MusicTrack keeps all playback metadata when serialized', () {
@@ -755,6 +756,57 @@ void main() {
     expect(insights.knownDurationSeconds, 600);
     expect(insights.topArtists.first.name, 'Artist B');
     expect(insights.longestTrack?.id, 'b');
+  });
+
+  test('listening summary counts daily activity, streaks and top tracks', () {
+    final now = DateTime.utc(2026, 12, 11, 12);
+    final trackA = sampleTrack('a');
+    final trackB = MusicTrack(id: 'b', title: 'Track B', artist: 'Artist B', album: '', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 180);
+    final events = [
+      ListeningEvent(track: trackA, playedAt: DateTime.utc(2026, 12, 11, 10)),
+      ListeningEvent(track: trackA, playedAt: DateTime.utc(2026, 12, 11, 9)),
+      ListeningEvent(track: trackB, playedAt: DateTime.utc(2026, 12, 10, 9)),
+      ListeningEvent(track: trackA, playedAt: DateTime.utc(2026, 12, 9, 9)),
+    ];
+    final summary = buildListeningSummary(events, now: now);
+    expect(summary.totalPlays, 4);
+    expect(summary.playsLastSevenDays, 4);
+    expect(summary.currentStreak, 3);
+    expect(summary.bestStreak, 3);
+    expect(summary.activeDays, 3);
+    expect(summary.topTracks.first.track.id, 'a');
+    expect(summary.topTracks.first.plays, 3);
+    expect(summary.lastSevenDays.last.plays, 2);
+  });
+
+  test('listening summary starts current streak from yesterday if today is quiet', () {
+    final events = [
+      ListeningEvent(track: sampleTrack('a'), playedAt: DateTime.utc(2026, 12, 10, 10)),
+      ListeningEvent(track: sampleTrack('b'), playedAt: DateTime.utc(2026, 12, 9, 10)),
+      ListeningEvent(track: sampleTrack('c'), playedAt: DateTime.utc(2026, 12, 7, 10)),
+    ];
+    final summary = buildListeningSummary(events, now: DateTime.utc(2026, 12, 11, 12));
+    expect(summary.currentStreak, 2);
+    expect(summary.bestStreak, 2);
+  });
+
+  test('listening history serialization round trips and ignores malformed records', () {
+    final event = ListeningEvent(track: sampleTrack('roundtrip'), playedAt: DateTime.utc(2026, 12, 11, 8));
+    final raw = jsonEncode([event.toJson(), {'track': 'broken'}, {'track': sampleTrack('bad').toJson(), 'playedAt': 'not-a-date'}]);
+    final decoded = decodeListeningHistory(raw);
+    expect(decoded, hasLength(1));
+    expect(decoded.single.track.id, 'roundtrip');
+    expect(decoded.single.playedAt, event.playedAt);
+  });
+
+  test('listening history is limited to the most recent events', () {
+    final events = List.generate(8, (index) => ListeningEvent(
+      track: sampleTrack('$index'),
+      playedAt: DateTime.utc(2026, 12, 1).add(Duration(days: index)),
+    ));
+    final summary = buildListeningSummary(events, now: DateTime.utc(2026, 12, 11), historyLimit: 3);
+    expect(summary.totalPlays, 3);
+    expect(summary.lastPlayedAt, events.last.playedAt);
   });
 
 }
