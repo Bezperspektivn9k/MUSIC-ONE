@@ -4068,22 +4068,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setString('music_one_display_name', name);
   }
 
-  Widget _profileStat(String value, String label, IconData icon) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF171512),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Column(children: [
-        Icon(icon, color: _accent, size: 19),
-        const SizedBox(height: 8),
-        Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 3),
-        Text(label, textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white54, fontSize: 10)),
-      ]),
+  Widget _profileStat(String value, String label, IconData icon) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+    decoration: BoxDecoration(
+      color: const Color(0xFF171512),
+      borderRadius: BorderRadius.circular(7),
     ),
+    child: Column(children: [
+      Icon(icon, color: _accent, size: 19),
+      const SizedBox(height: 8),
+      Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 3),
+      Text(label, textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white54, fontSize: 10)),
+    ]),
   );
 
   Widget _profilePage() => ListView(

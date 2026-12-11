@@ -206,3 +206,8 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Queue construction tests also verify that catalogue entries without playable audio are excluded.
 
 - Playback queue construction is covered by tests for selected-track priority, duplicate removal, deterministic ordering, and tracks selected outside the source collection.
+
+
+## MUSIC ONE 2.19.1 hotfix
+
+- Fixed the profile statistics layout by removing a nested `Expanded` from the reusable statistic widget. The profile row remains responsible for assigning the available width, preventing a competing `FlexParentData` assertion when the profile page is built.
