@@ -150,6 +150,19 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       _loadCountries(),
       _load(),
     ]);
+
+    // A request made from app Settings is executed when the Radio page opens.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final forceScanRequested =
+          prefs.getBool('music_one_radio_force_scan_on_open') ?? false;
+      if (forceScanRequested) {
+        await prefs.setBool('music_one_radio_force_scan_on_open', false);
+        if (mounted && _stations.isNotEmpty) {
+          await _checkAllStations(force: true);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadCountries() async {
@@ -611,16 +624,16 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           return 2; // недоступные — внизу
         }
 
-        final healthOrder = rank(a).compareTo(rank(b));
-        if (healthOrder != 0) return healthOrder;
-
         int popularity(Map<String, dynamic> station) {
           final value = station['clickcount'];
           if (value is num) return value.toInt();
           return int.tryParse(value?.toString() ?? '') ?? 0;
         }
 
-        return popularity(b).compareTo(popularity(a));
+        // Popularity is the primary order; health only breaks popularity ties.
+        final popularityOrder = popularity(b).compareTo(popularity(a));
+        if (popularityOrder != 0) return popularityOrder;
+        return rank(a).compareTo(rank(b));
       });
     return ListView(
       padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 26, wide ? 34 : 18, 38),
@@ -751,13 +764,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 : const Icon(Icons.wifi_tethering_rounded, size: 16),
             label: Text(_checkingStations ? 'Отменить' : 'Проверить'),
           ),
-          IconButton(
-            tooltip: 'Перепроверить все станции, игнорируя кэш',
-            onPressed: _loading || _checkingStations || _stations.isEmpty
-                ? null
-                : () => _checkAllStations(force: true),
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-          ),
+
           IconButton(tooltip: 'Обновить каталог', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
         if (_checkingStations) ...[
