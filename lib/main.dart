@@ -107,6 +107,26 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+String summarizePlaylist(Iterable<MusicTrack> tracks) {
+  final items = tracks.toList();
+  if (items.isEmpty) return 'Плейлист пуст';
+
+  var totalSeconds = 0;
+  final artists = <String>{};
+  for (final track in items) {
+    if (track.duration > 0) totalSeconds += track.duration;
+    final artist = track.artist.trim();
+    if (artist.isNotEmpty) artists.add(artist.toLowerCase());
+  }
+
+  final durationLabel = totalSeconds <= 0
+      ? 'длительность неизвестна'
+      : totalSeconds >= 3600
+          ? '${totalSeconds ~/ 3600} ч ${(totalSeconds % 3600) ~/ 60} мин'
+          : '${totalSeconds ~/ 60} мин';
+  return '${items.length} композиций · $durationLabel · ${artists.length} исполнителей';
+}
+
 int? parseSleepTimerMinutes(String value) {
   final minutes = int.tryParse(value.trim());
   if (minutes == null || minutes < 1 || minutes > 720) return null;
@@ -1719,7 +1739,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         builder: (dialogContext) => AlertDialog(
           backgroundColor: const Color(0xFF1B1A16),
           title: const Text('Восстановить резервную копию?'),
-          content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ' + restored.length.toString() + '.'),
+          content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ${restored.length}.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
             FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Восстановить')),
@@ -2792,7 +2812,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ),
         ]),
         const SizedBox(height: 7),
-        Text(activeName == null ? 'Твоя музыка и собственные подборки.' : '${activeTracks?.length ?? 0} треков', style: const TextStyle(color: Colors.white54)),
+        Text(
+          activeName == null
+              ? 'Твоя музыка и собственные подборки.'
+              : activeName == '__favorites__' || activeName == '__recent__'
+                  ? '${activeTracks?.length ?? 0} треков'
+                  : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
+          style: const TextStyle(color: Colors.white54),
+        ),
         const SizedBox(height: 18),
         if (activeName == '__favorites__' || activeName == '__recent__') ...[
           Row(children: [
@@ -3143,7 +3170,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               trailing: DropdownButton<double>(
                 value: _playbackRate,
                 underline: const SizedBox.shrink(),
-                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text(rate.toString() + '×'))).toList(),
+                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text('${rate}×'))).toList(),
                 onChanged: (rate) { if (rate != null) _setPlaybackRate(rate); },
               ),
             ),
@@ -3487,8 +3514,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: true,
       itemCount: rows.length,
-      onReorder: (oldIndex, newIndex) {
-        if (newIndex > oldIndex) newIndex--;
+      onReorderItem: (oldIndex, newIndex) {
         _reorderPlaylistTracks(reorderPlaylistName, oldIndex, newIndex);
       },
       itemBuilder: (context, index) => rows[index],
