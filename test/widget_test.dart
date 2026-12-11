@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -403,6 +403,42 @@ void main() {
     expect(merged.map((track) => track.id), ['first', 'shared', 'last']);
     expect(existing.map((track) => track.id), ['first', 'shared']);
     expect(incoming.map((track) => track.id), ['shared', 'last']);
+  });
+
+  test('moving selected tracks removes them from source and appends to destination', () {
+    final source = [sampleTrack('one'), sampleTrack('move-a'), sampleTrack('two'), sampleTrack('move-b')];
+    final destination = [sampleTrack('existing')];
+    final result = moveMusicTracksBetweenPlaylists(
+      source: source,
+      destination: destination,
+      selectedIds: {'move-a', 'move-b'},
+    );
+    expect(result.source.map((track) => track.id), ['one', 'two']);
+    expect(result.destination.map((track) => track.id), ['existing', 'move-a', 'move-b']);
+    expect(source.map((track) => track.id), ['one', 'move-a', 'two', 'move-b']);
+    expect(destination.map((track) => track.id), ['existing']);
+  });
+
+  test('moving tracks does not duplicate items already in destination', () {
+    final result = moveMusicTracksBetweenPlaylists(
+      source: [sampleTrack('shared'), sampleTrack('new')],
+      destination: [sampleTrack('shared')],
+      selectedIds: {'shared', 'new'},
+    );
+    expect(result.source, isEmpty);
+    expect(result.destination.map((track) => track.id), ['shared', 'new']);
+  });
+
+  test('moving an empty selection leaves both playlists unchanged', () {
+    final source = [sampleTrack('source')];
+    final destination = [sampleTrack('destination')];
+    final result = moveMusicTracksBetweenPlaylists(
+      source: source,
+      destination: destination,
+      selectedIds: {},
+    );
+    expect(result.source, source);
+    expect(result.destination, destination);
   });
 
   test('merging tracks without IDs uses normalized metadata fallback', () {
