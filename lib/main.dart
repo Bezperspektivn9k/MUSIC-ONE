@@ -516,7 +516,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
-        _playbackRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
+        final savedRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
+        _playbackRate = const [0.75, 1.0, 1.25, 1.5, 2.0].contains(savedRate) ? savedRate : 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
         _searchHistory = prefs.getStringList('music_one_search_history') ?? [];
@@ -1715,6 +1716,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
       await _loadFavorites();
       await _loadSettings();
+      final restoredVolume = prefs.getInt('music_one_volume');
+      if (restoredVolume != null && mounted) {
+        setState(() => _volumePercent = restoredVolume.clamp(0, 100).toInt());
+        await _player.setVolume(_volumePercent / 100);
+      }
       if (mounted) _showMessage('Резервная копия восстановлена.');
     } catch (error) {
       if (mounted) _showMessage('Не удалось восстановить копию: $error');
