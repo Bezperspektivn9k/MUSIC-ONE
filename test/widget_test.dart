@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
+import 'package:music_one/library_experience.dart';
 
 void main() {
   test('MusicTrack keeps all playback metadata when serialized', () {
@@ -723,4 +724,37 @@ void main() {
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.text('MUSIC ONE'), findsWidgets);
   });
+  test('smart mixes are derived locally and omit empty collections', () {
+    final mixes = buildSmartMixes(
+      favorites: [sampleTrack('fav')],
+      recent: [sampleTrack('recent')],
+      playlists: const [],
+      recommendations: const [],
+    );
+    expect(mixes.map((mix) => mix.id), contains('fresh_favorites'));
+    expect(mixes.map((mix) => mix.id), contains('library_flow'));
+    expect(mixes.every((mix) => mix.tracks.isNotEmpty), isTrue);
+  });
+
+  test('smart quick and deep mixes respect duration boundaries', () {
+    MusicTrack make(String id, int seconds) => MusicTrack(id: id, title: id, artist: id, album: '', image: '', audio: 'https://example.com/$id.mp3', license: '', shareUrl: '', duration: seconds);
+    final mixes = buildSmartMixes(favorites: [make('short', 179), make('medium', 240), make('long', 300)], recent: const [], playlists: const [], recommendations: const []);
+    expect(mixes.firstWhere((mix) => mix.id == 'quick_listen').tracks.map((track) => track.id), ['short']);
+    expect(mixes.firstWhere((mix) => mix.id == 'deep_listen').tracks.map((track) => track.id), ['long']);
+  });
+
+  test('library insights deduplicate tracks and rank artists', () {
+    final a = sampleTrack('a');
+    final b = MusicTrack(id: 'b', title: 'B', artist: 'Artist B', album: 'Album', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 300);
+    final c = MusicTrack(id: 'c', title: 'C', artist: 'Artist B', album: 'Album 2', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 120);
+    final insights = buildLibraryInsights(favorites: [a, b], recent: [a, c], playlists: [b]);
+    expect(insights.uniqueTracks, 3);
+    expect(insights.playableTracks, 3);
+    expect(insights.uniqueArtists, 2);
+    expect(insights.uniqueAlbums, 2);
+    expect(insights.knownDurationSeconds, 600);
+    expect(insights.topArtists.first.name, 'Artist B');
+    expect(insights.longestTrack?.id, 'b');
+  });
+
 }
