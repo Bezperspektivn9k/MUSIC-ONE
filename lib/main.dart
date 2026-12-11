@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
@@ -1697,7 +1696,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       };
       final backup = buildMusicOneBackup(values);
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
-      final path = await FilePicker.platform.saveFile(
+      final path = await FilePicker.saveFile(
         dialogTitle: 'Сохранить резервную копию MUSIC ONE',
         fileName: 'music_one_backup.json',
         bytes: bytes,
@@ -1710,7 +1709,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _importBackup() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
       if (picked.isEmpty) return;
       final bytes = await picked.single.readAsBytes();
       final restored = parseMusicOneBackup(utf8.decode(bytes));
