@@ -5069,254 +5069,53 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setString('music_one_display_name', name);
   }
 
-  Widget _profileStat(String value, String label, IconData icon) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
-    decoration: BoxDecoration(
-      color: const Color(0xFF171512),
-      borderRadius: BorderRadius.circular(7),
-    ),
-    child: Column(children: [
-      Icon(icon, color: _accent, size: 19),
-      const SizedBox(height: 8),
-      Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 3),
-      Text(label, textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white54, fontSize: 10)),
-    ]),
-  );
-
-  Widget _listeningInsightsCard() {
-    final summary = buildListeningSummary(_listeningHistory);
-    final maxDaily = summary.lastSevenDays.fold<int>(1, (value, item) => item.plays > value ? item.plays : value);
-    const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-    return _settingsGroup('ЖУРНАЛ ПРОСЛУШИВАНИЯ', [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        _profileStat('${summary.totalPlays}', 'Всего запусков', Icons.play_circle_outline_rounded),
-        _profileStat('${summary.playsLastSevenDays}', 'За 7 дней', Icons.calendar_view_week_rounded),
-        _profileStat('${summary.currentStreak} дн.', 'Текущая серия', Icons.local_fire_department_rounded),
-        _profileStat('${summary.bestStreak} дн.', 'Лучшая серия', Icons.emoji_events_outlined),
-      ]),
-      const SizedBox(height: 14),
-      const Text('АКТИВНОСТЬ ЗА 7 ДНЕЙ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 10),
-      SizedBox(
-        height: 88,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: summary.lastSevenDays.map((day) {
-            final height = day.plays == 0 ? 4.0 : 10.0 + 34.0 * day.plays / maxDaily;
-            final weekday = weekdays[day.date.weekday - 1];
-            return Expanded(child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text('${day.plays}', style: const TextStyle(color: Colors.white54, fontSize: 10)),
-                  const SizedBox(height: 4),
-                  Container(
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: day.plays == 0 ? Colors.white12 : _accent.withValues(alpha: .35 + .65 * day.plays / maxDaily),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(weekday, style: const TextStyle(color: Colors.white38, fontSize: 9)),
-                ],
-              ),
-            ));
-          }).toList(),
-        ),
-      ),
-      if (summary.topTracks.isNotEmpty) ...[
-        const Divider(height: 22, color: Colors.white12),
-        const Text('ЧАЩЕ ВСЕГО ВКЛЮЧАЛИСЬ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        ...summary.topTracks.map((item) => ListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.music_note_rounded, color: _accent, size: 18),
-          title: Text(item.track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(item.track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Text('${item.plays}×', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-          onTap: () => _playOrToggleTrack(item.track),
-        )),
-      ],
-      if (summary.topArtists.isNotEmpty) ...[
-        const Divider(height: 22, color: Colors.white12),
-        const Text('ТОП ИСПОЛНИТЕЛЕЙ ПО ЗАПУСКАМ', style: TextStyle(color: Colors.white60, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        ...summary.topArtists.map((item) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(children: [
-            Expanded(child: Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Text('${item.plays}×', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-          ]),
-        )),
-      ],
-      if (_listeningHistory.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: Text('Журнал начнёт собираться с новых запусков. Старую историю не будем датировать задним числом.',
-            style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.4)),
-        ),
-      const SizedBox(height: 10),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton.icon(
-          onPressed: _listeningHistory.isEmpty ? null : _copyListeningReport,
-          icon: const Icon(Icons.copy_rounded, size: 16),
-          label: const Text('Копировать отчёт'),
-        ),
-        OutlinedButton.icon(
-          onPressed: _listeningHistory.isEmpty ? null : _exportListeningHistory,
-          icon: const Icon(Icons.save_alt_rounded, size: 16),
-          label: const Text('Экспорт журнала'),
-        ),
-      ]),
-      const Padding(
-        padding: EdgeInsets.only(top: 7),
-        child: Text('Журнал хранит до 500 последних запусков на этом устройстве. Он не записывает и не отправляет данные в интернет.',
-          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
-      ),
-    ]);
-  }
-
-  Widget _libraryInsightsCard() {
-    final insights = buildLibraryInsights(
-      favorites: _favorites,
-      recent: _recentTracks,
-      playlists: _playlists.values.expand((tracks) => tracks),
-    );
-    return _settingsGroup('ТВОЯ МУЗЫКАЛЬНАЯ КОЛЛЕКЦИЯ', [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        _profileStat('${insights.uniqueTracks}', 'Уникальных треков', Icons.library_music_rounded),
-        _profileStat('${insights.playableTracks}', 'Доступно онлайн', Icons.cloud_done_rounded),
-        _profileStat('${insights.uniqueArtists}', 'Исполнителей', Icons.mic_rounded),
-        _profileStat('${insights.uniqueAlbums}', 'Альбомов', Icons.album_rounded),
-        _profileStat(insights.totalDurationLabel, 'Известная длительность', Icons.schedule_rounded),
-      ]),
-      if (insights.longestTrack != null)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.timer_rounded, color: _accent),
-          title: const Text('Самая длинная композиция'),
-          subtitle: Text('${insights.longestTrack!.title} · ${insights.longestTrack!.artist}', maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: Text('${insights.longestTrack!.duration ~/ 60} мин'),
-        ),
-      if (insights.topArtists.isNotEmpty) ...[
-        const SizedBox(height: 5),
-        const Text('ЧАЩЕ ВСЕГО В КОЛЛЕКЦИИ', style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 7),
-        ...insights.topArtists.map((artist) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(children: [
-            Expanded(child: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-            Text('${artist.trackCount} тр.', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-          ]),
-        )),
-      ],
-      const Padding(
-        padding: EdgeInsets.only(top: 8),
-        child: Text('Статистика рассчитывается по уникальным трекам из избранного, истории и плейлистов. Время — сумма известных длительностей композиций, а не фактическое время прослушивания.',
-          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
-      ),
-    ]);
-  }
-
   Widget _profilePage() => ListView(
         padding: const EdgeInsets.all(22),
         children: [
           const Text('Профиль', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 22),
+          const SizedBox(height: 20),
           Container(
-            padding: const EdgeInsets.all(23),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: const Color(0xFF171512),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF302D27)),
-            ),
-            child: Column(children: [
-              CircleAvatar(
-                radius: 37,
-                backgroundColor: _accent.withValues(alpha: .13),
-                child: Icon(Icons.person_rounded, color: _accent, size: 40),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [const Color(0xFF24211B), const Color(0xFF171512)],
               ),
-              const SizedBox(height: 15),
-              Text(_displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              const Text('Твоя музыкальная коллекция', style: TextStyle(color: Colors.white54)),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: _accent.withValues(alpha: .24)),
+            ),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: _accent.withValues(alpha: .14),
+                child: Icon(Icons.person_rounded, color: _accent, size: 37),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  const Text('Твоя музыка. Твоя коллекция.',
+                    style: TextStyle(color: Colors.white54, fontSize: 12)),
+                ],
+              )),
+              IconButton(
+                tooltip: 'Изменить имя',
                 onPressed: _editDisplayName,
-                icon: const Icon(Icons.edit_rounded, size: 15),
-                label: const Text('Изменить имя'),
+                icon: Icon(Icons.edit_rounded, color: _accent),
               ),
             ]),
           ),
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(
-              child: _profileStat('${_favorites.length}', 'Избранное', Icons.favorite_rounded),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _profileStat('${_playlists.length}', 'Плейлистов', Icons.queue_music_rounded),
-            ),
-          ]),
-          const SizedBox(height: 18),
-          const Text('ТВОЯ МУЗЫКА', style: TextStyle(
+          const SizedBox(height: 22),
+          const Text('МОЯ КОЛЛЕКЦИЯ', style: TextStyle(
             color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Card(
-            color: const Color(0xFF171512),
-            child: ListTile(
-              leading: Icon(Icons.history_rounded, color: _accent),
-              title: const Text('Недавно прослушано'),
-              subtitle: Text('${_recentTracks.length} композиций'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => setState(() {
-                _activePlaylistName = '__recent__';
-                _selectedTab = 2;
-              }),
-            ),
-          ),
-          Card(
-            color: const Color(0xFF171512),
-            child: ListTile(
-              leading: Icon(Icons.favorite_rounded, color: _accent),
-              title: const Text('Избранное'),
-              subtitle: Text('${_favorites.length} композиций'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => setState(() {
-                _activePlaylistName = '__favorites__';
-                _selectedTab = 2;
-              }),
-            ),
-          ),
-          Card(
-            color: const Color(0xFF171512),
-            child: ListTile(
-              leading: Icon(Icons.queue_music_rounded, color: _accent),
-              title: const Text('Мои плейлисты'),
-              subtitle: Text('${_playlists.length} подборок'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => setState(() {
-                _activePlaylistName = null;
-                _selectedTab = 2;
-              }),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const SizedBox(height: 18),
-          _listeningInsightsCard(),
-          const SizedBox(height: 14),
-          _libraryInsightsCard(),
-          const SizedBox(height: 14),
-          const Text('ИСТОЧНИК МУЗЫКИ', style: TextStyle(
-            color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          _profileTile(Icons.library_music_rounded, 'Музыкальный каталог', 'Jamendo'),
-          _profileTile(Icons.info_outline_rounded, 'Каталог', 'Треки · исполнители · альбомы'),
+          const SizedBox(height: 9),
+          _profileTile(Icons.history_rounded, 'Недавно прослушано', '${_recentTracks.length} композиций'),
+          _profileTile(Icons.favorite_rounded, 'Избранное', '${_favorites.length} композиций'),
+          _profileTile(Icons.queue_music_rounded, 'Мои плейлисты', '${_playlists.length} подборок'),
         ],
       );
 
