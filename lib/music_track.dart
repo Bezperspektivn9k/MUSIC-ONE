@@ -67,6 +67,48 @@ class MusicTrack {
       );
   }
 
+
+/// Converts both flat Jamendo track responses and albums/tracks responses.
+/// The latter wraps its songs in an album-level "tracks" array.
+List<MusicTrack> musicTracksFromJamendoRows(
+  Iterable<Map<String, dynamic>> rows,
+) {
+  final result = <MusicTrack>[];
+
+  for (final row in rows) {
+    final nestedTracks = row['tracks'];
+    if (nestedTracks is List) {
+      for (final rawTrack in nestedTracks) {
+        if (rawTrack is! Map) continue;
+        final track = Map<String, dynamic>.from(rawTrack);
+
+        void inherit(String target, String source) {
+          final current = track[target]?.toString().trim() ?? '';
+          if (current.isEmpty) {
+            final fallback = row[source];
+            if (fallback != null && fallback.toString().trim().isNotEmpty) {
+              track[target] = fallback;
+            }
+          }
+        }
+
+        inherit('artist_id', 'artist_id');
+        inherit('artist_name', 'artist_name');
+        inherit('album_id', 'id');
+        inherit('album_name', 'name');
+        inherit('releasedate', 'releasedate');
+        inherit('image', 'image');
+
+        result.add(MusicTrack.fromJson(track));
+      }
+    } else {
+      result.add(MusicTrack.fromJson(row));
+    }
+  }
+
+  return result;
+}
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': title,
