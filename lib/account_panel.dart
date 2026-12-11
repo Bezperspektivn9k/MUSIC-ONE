@@ -27,7 +27,8 @@ class _AccountPanelState extends State<AccountPanel> {
     if (client != null) {
       _authSubscription = client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn && mounted) {
-          setState(() => _message = 'Вход выполнен. Аккаунт готов к синхронизации.');
+          AccountService.scheduleAutoSync(delay: Duration.zero);
+          setState(() => _message = 'Вход выполнен. Автоматическая синхронизация включена.');
         }
       });
     }
