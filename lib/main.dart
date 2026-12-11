@@ -2986,7 +2986,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _pendingResumePosition = Duration.zero;
       _schedulePlaybackSessionSave();
     } catch (error) {
-      _showMessage('Ошибка воспроизведения: $error');
+      if (mounted) {
+        setState(() {
+          _playerState = PlayerState.stopped;
+          _position = Duration.zero;
+          _positionNotifier.value = Duration.zero;
+          _duration = Duration.zero;
+        });
+        final details = error.toString();
+        _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
+            ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другой выпуск или станцию.'
+            : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+      }
     }
   }
 
