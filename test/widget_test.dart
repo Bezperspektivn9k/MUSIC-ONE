@@ -303,6 +303,31 @@ void main() {
     expect(activeLyricsLineIndex(lines, const Duration(seconds: 3)), 2);
   });
 
+  test('karaoke timing estimates the active character within a timed line', () {
+    final lines = parseSyncedLyrics(
+      '[00:00.000]ABCDE\\n[00:05.000]Next line',
+    );
+
+    expect(activeLyricsCharacterIndex(lines, Duration.zero), 0);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 1)), 1);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 3)), 3);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 5)), 0);
+    expect(activeLyricsCharacterIndex(lines, const Duration(milliseconds: 500)), 0);
+  });
+
+  test('karaoke timing uses track duration for the final line', () {
+    final lines = parseSyncedLyrics('[00:10.000]ABCDE');
+
+    expect(
+      activeLyricsCharacterIndex(
+        lines,
+        const Duration(seconds: 14),
+        trackDuration: const Duration(seconds: 20),
+      ),
+      3,
+    );
+  });
+
   test('personal recommendations prioritize fresh favorite artists and diversify', () {
     MusicTrack makeTrack(String id, String artist) => MusicTrack(
       id: id,
