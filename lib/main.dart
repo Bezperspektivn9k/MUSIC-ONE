@@ -1017,6 +1017,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _showMessage('Не удалось воспроизвести аудио. Проверь ссылку или подключение и попробуй другой источник.');
     });
     _completeSubscription = _player.onPlayerComplete.listen((_) async {
+      // A live radio stream must never advance the song queue or trigger
+      // "sleep after current track" when a server reports a false EOF.
+      if (_currentTrack?.id.startsWith('radio:') ?? false) return;
       if (_sleepAfterCurrentTrack) {
         _sleepAfterCurrentTrack = false;
         _sleepTimer?.cancel();
@@ -3000,7 +3003,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
-          : UrlSource(track.audio);
+          : UrlSource(track.audio, isLive: track.id.startsWith('radio:'));
       // Radio streams go straight to the shared engine without a filesystem
       // lookup; normal tracks still prefer a valid downloaded copy.
       await _player.play(source);
@@ -6961,6 +6964,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ValueListenableBuilder<Duration>(
             valueListenable: _positionNotifier,
             builder: (context, position, _) {
+              final isRadio = _currentTrack?.id.startsWith('radio:') ?? false;
+              if (isRadio) {
+                return Row(children: [
+                  SizedBox(width: compact ? 4 : 52),
+                  Icon(Icons.radio_rounded, size: 13, color: _accent),
+                  const SizedBox(width: 7),
+                  Text('ПРЯМОЙ ЭФИР',
+                    style: TextStyle(fontSize: 9, color: _accent, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                  const Spacer(),
+                  Text(_formatDuration(position),
+                    style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+                  const SizedBox(width: 5),
+                ]);
+              }
               final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
               final progress = (position.inMilliseconds / max).clamp(0.0, 1.0);
               return Row(children: [
@@ -7744,6 +7761,7 @@ class _SongScreenState extends State<SongScreen> {
   }
 
   Widget _playerControls() {
+    final isRadio = widget.getCurrentTrack().id.startsWith('radio:');
     final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
     final value = _position.inMilliseconds.clamp(0, max).toDouble();
     return Column(
@@ -7793,36 +7811,57 @@ class _SongScreenState extends State<SongScreen> {
           ],
         ],
         const SizedBox(height: 22),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: widget.accent,
-            thumbColor: widget.accent,
-            inactiveTrackColor: Colors.white12,
-            trackHeight: 7,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-            overlayColor: widget.accent.withValues(alpha: 0.16),
+        if (isRadio) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              minHeight: 5,
+              backgroundColor: Colors.white12,
+              color: widget.accent,
+            ),
           ),
-          child: Slider(
-            padding: EdgeInsets.zero,
-            min: 0,
-            max: max.toDouble(),
-            value: value,
-            onChanged: _duration.inMilliseconds > 0
-                ? (v) => widget.onSeek(Duration(milliseconds: v.round()))
-                : null,
+          Padding(
+            padding: const EdgeInsets.only(top: 9, left: 5, right: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('ПРЯМОЙ ЭФИР', style: TextStyle(color: widget.accent, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
+                Text(_time(widget.getPosition()), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(_time(_position), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
-              Text(_time(_duration), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
-            ],
+        ] else ...[
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: widget.accent,
+              thumbColor: widget.accent,
+              inactiveTrackColor: Colors.white12,
+              trackHeight: 7,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+              overlayColor: widget.accent.withValues(alpha: 0.16),
+            ),
+            child: Slider(
+              padding: EdgeInsets.zero,
+              min: 0,
+              max: max.toDouble(),
+              value: value,
+              onChanged: _duration.inMilliseconds > 0
+                  ? (v) => widget.onSeek(Duration(milliseconds: v.round()))
+                  : null,
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(_time(_position), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(_time(_duration), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
