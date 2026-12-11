@@ -1,10 +1,12 @@
 # MUSIC ONE
 
-## Current 2.27 development
+## Current 2.28 design stage
 
-- Completed the current music-system work across catalogue navigation, artist and album pages, full-screen playback, lyrics, and personalized recommendations while preserving the existing radio and library features.
-- Improved LRC parsing for files that assign multiple timestamps to the same lyric line; each timestamp now produces a correctly timed line for playback highlighting and auto-scroll.
-- Added a regression test for repeated timestamps and updated the package version to `2.27.0+30`.
+- Refreshed the dark graphite and moss palette with consistent surface, outline, card, chip, dialog, and bottom-sheet styling.
+- Updated desktop navigation with a clearer brand mark, more legible labels, and softer active states.
+- Refined the top bar, mobile navigation, album artwork corners, and floating mini-player for a more cohesive premium listening experience.
+- Preserved the current screens, navigation destinations, playback controls, radio, and existing actions.
+- Added `docs/DESIGN_SYSTEM.md` with palette, component, responsive-layout, and accessibility rules.
 
 ## Current 2.26 development
 
