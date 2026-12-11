@@ -515,6 +515,22 @@ class JamendoService {
     return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
+  Future<MusicArtist?> getArtist(String id) async {
+    if (id.trim().isEmpty) return null;
+    final rows = await _requestEndpoint('artists/', {'id': id, 'limit': '1', 'hasimage': 'true'});
+    if (rows.isEmpty) return null;
+    final artist = MusicArtist.fromJson(rows.first);
+    return artist.id.isEmpty ? null : artist;
+  }
+
+  Future<MusicAlbum?> getAlbum(String id) async {
+    if (id.trim().isEmpty) return null;
+    final rows = await _requestEndpoint('albums/', {'id': id, 'limit': '1'});
+    if (rows.isEmpty) return null;
+    final album = MusicAlbum.fromJson(rows.first);
+    return album.id.isEmpty ? null : album;
+  }
+
   Future<List<MusicTrack>> getArtistTracks(String id) async {
     final rows = await _requestEndpoint('artists/tracks/', {'artist_id': id, 'limit': '40', 'order': 'popularity_week', 'audioformat': 'mp32'});
     return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
@@ -2033,6 +2049,89 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (!mounted || requestId != _catalogRequestId) return;
       setState(() { _catalogLoading = false; _catalogError = error.toString(); });
     }
+  }
+
+  Future<void> _openArtistFromTrack(MusicTrack track) async {
+    try {
+      MusicArtist? artist;
+      if (track.artistId.trim().isNotEmpty) {
+        artist = await _service.getArtist(track.artistId);
+      }
+      if (artist == null && track.artist.trim().isNotEmpty) {
+        final matches = await _service.searchArtists(track.artist);
+        for (final candidate in matches) {
+          if (candidate.name.trim().toLowerCase() == track.artist.trim().toLowerCase()) {
+            artist = candidate;
+            break;
+          }
+        }
+      }
+      if (!mounted) return;
+      if (artist == null) {
+        _showMessage('Страница исполнителя пока недоступна в каталоге.');
+        return;
+      }
+      await _openCatalogTracks(
+        () => _service.getArtistTracks(artist!.id),
+        artist.name,
+        artist: artist,
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось открыть исполнителя: $error');
+    }
+  }
+
+  Future<void> _openAlbumFromTrack(MusicTrack track) async {
+    try {
+      MusicAlbum? album;
+      if (track.albumId.trim().isNotEmpty) {
+        album = await _service.getAlbum(track.albumId);
+      }
+      if (album == null && track.album.trim().isNotEmpty) {
+        final matches = await _service.searchAlbums(track.album);
+        for (final candidate in matches) {
+          if (candidate.name.trim().toLowerCase() == track.album.trim().toLowerCase() &&
+              (candidate.artist.trim().toLowerCase() == track.artist.trim().toLowerCase() || track.artist.trim().isEmpty)) {
+            album = candidate;
+            break;
+          }
+        }
+      }
+      if (!mounted) return;
+      if (album == null) {
+        _showMessage('Страница альбома пока недоступна в каталоге.');
+        return;
+      }
+      await _openCatalogTracks(
+        () => _service.getAlbumTracks(album!.id),
+        album.name,
+        album: album,
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось открыть альбом: $error');
+    }
+  }
+
+  Widget _trackMetadataLinks(MusicTrack track) {
+    final linkStyle = TextStyle(color: _accent, fontSize: 12, decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: 0.55));
+    return Wrap(
+      spacing: 7,
+      runSpacing: 2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        InkWell(
+          onTap: track.artist.trim().isEmpty ? null : () => _openArtistFromTrack(track),
+          child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
+        ),
+        if (track.album.trim().isNotEmpty) ...[
+          const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
+          InkWell(
+            onTap: () => _openAlbumFromTrack(track),
+            child: Text(track.album, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
+          ),
+        ],
+      ],
+    );
   }
 
   Future<void> _openCatalogTracks(
@@ -4969,7 +5068,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ),
               ),
               title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+              subtitle: _trackMetadataLinks(track),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_playlistSelectionMode &&
                     _activePlaylistName != null &&
