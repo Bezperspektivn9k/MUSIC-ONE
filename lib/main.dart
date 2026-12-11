@@ -5935,7 +5935,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                     ),
                                   ),
                                 ),
-                              ),,
+                              ),
                             ],
                           ),
                         ),
@@ -5956,26 +5956,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5)),
                               ],
                             ),
-                            child: Stack(alignment: Alignment.bottomRight, children: [
-                              CircleAvatar(
-                                radius: 58,
-                                backgroundColor: _accent.withValues(alpha: .14),
-                                backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
-                                    ? FileImage(File(_profileAvatarPath))
-                                    : null,
-                                child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
-                                    ? Icon(Icons.person_rounded, color: _accent, size: 48)
-                                    : null,
-                              ),
-                              Container(
-                                width: 29, height: 29,
-                                decoration: BoxDecoration(
-                                  color: _accent, shape: BoxShape.circle,
-                                  border: Border.all(color: const Color(0xFF171512), width: 2),
-                                ),
-                                child: const Icon(Icons.camera_alt_rounded, color: Colors.black, size: 15),
-                              ),
-                            ]),
+                            child: CircleAvatar(
+                              radius: 58,
+                              backgroundColor: _accent.withValues(alpha: .14),
+                              backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
+                                  ? FileImage(File(_profileAvatarPath))
+                                  : null,
+                              child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
+                                  ? Icon(Icons.person_rounded, color: _accent, size: 48)
+                                  : null,
+                            ),
                           ),
                         ),
                       ),
