@@ -6977,6 +6977,11 @@ class _SongScreenState extends State<SongScreen> {
     final lyrics = _lyrics;
     final timedLines = lyrics?.timedLines ?? const <LyricsLine>[];
     final activeIndex = activeLyricsLineIndex(timedLines, _position);
+    final activeCharacterIndex = activeLyricsCharacterIndex(
+      timedLines,
+      _position,
+      trackDuration: _duration,
+    );
     Widget message(String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Text(value, style: const TextStyle(color: Colors.white60, fontSize: 13)),
@@ -7019,21 +7024,37 @@ class _SongScreenState extends State<SongScreen> {
               itemCount: timedLines.length,
               itemBuilder: (context, index) {
                 final isActive = index == activeIndex;
+                final runes = timedLines[index].text.runes.toList();
+                final baseColor = index < activeIndex
+                    ? Colors.white38
+                    : Colors.white24;
                 return Center(
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 180),
-                    style: TextStyle(
-                      color: isActive ? widget.accent : Colors.white54,
-                      fontSize: isActive ? 17 : 14,
-                      fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-                      height: 1.25,
+                  child: Text.rich(
+                    TextSpan(
+                      style: TextStyle(
+                        color: isActive ? Colors.white54 : baseColor,
+                        fontSize: isActive ? 17 : 14,
+                        fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                        height: 1.25,
+                      ),
+                      children: List.generate(runes.length, (characterIndex) {
+                        final hasBeenSung = isActive &&
+                            characterIndex <= activeCharacterIndex;
+                        return TextSpan(
+                          text: String.fromCharCode(runes[characterIndex]),
+                          style: TextStyle(
+                            color: hasBeenSung
+                                ? widget.accent
+                                : isActive
+                                    ? Colors.white54
+                                    : baseColor,
+                          ),
+                        );
+                      }),
                     ),
-                    child: Text(
-                      timedLines[index].text,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 );
               },
