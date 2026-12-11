@@ -671,6 +671,9 @@ class MusicOneApp extends StatelessWidget {
         theme: ThemeData(
           useMaterial3: true,
           brightness: Brightness.dark,
+          // Use the native Windows UI font for cleaner desktop text rendering;
+          // keep the platform default font on Android and other platforms.
+          fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
           scaffoldBackgroundColor: const Color(0xFF0D0C0A),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
@@ -3566,20 +3569,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     ),
                     const SizedBox(height: 8),
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.15,
+                        )),
                     const SizedBox(height: 3),
                     InkWell(
                       onTap: () => _openArtistFromTrack(track),
                       child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: _accent, fontWeight: FontWeight.w700,
-                          decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: .45))),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _accent,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.05,
+                        )),
                     ),
                     const SizedBox(height: 2),
                     InkWell(
                       onTap: () => _openAlbumFromTrack(track),
                       child: Text(track.album.trim().isNotEmpty ? track.album : 'Открыть релиз',
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white60, fontSize: 12, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0.05,
+                        )),
                     ),
                   ]),
                 ),
