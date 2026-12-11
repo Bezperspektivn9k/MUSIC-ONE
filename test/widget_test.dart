@@ -1,8 +1,172 @@
-﻿import 'package:flutter/material.dart';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_one/main.dart';
 
 void main() {
+  test('MusicTrack keeps all playback metadata when serialized', () {
+    const track = MusicTrack(
+      id: 'track-42',
+      title: 'Night Drive',
+      artist: 'Example Artist',
+      album: 'After Hours',
+      image: 'https://example.com/cover.jpg',
+      audio: 'https://example.com/audio.mp3',
+      license: 'https://creativecommons.org/licenses/by/4.0/',
+      shareUrl: 'https://example.com/track',
+      duration: 245,
+    );
+
+    final restored = MusicTrack.fromJson(track.toJson());
+
+    expect(restored.id, track.id);
+    expect(restored.title, track.title);
+    expect(restored.artist, track.artist);
+    expect(restored.album, track.album);
+    expect(restored.image, track.image);
+    expect(restored.audio, track.audio);
+    expect(restored.license, track.license);
+    expect(restored.shareUrl, track.shareUrl);
+    expect(restored.duration, track.duration);
+  });
+
+  test('MusicTrack applies safe defaults to incomplete catalogue data', () {
+    final track = MusicTrack.fromJson({
+      'id': 77,
+      'duration': 'not-a-number',
+    });
+
+    expect(track.id, '77');
+    expect(track.title, 'Без названия');
+    expect(track.artist, 'Неизвестный исполнитель');
+    expect(track.album, isEmpty);
+    expect(track.audio, isEmpty);
+    expect(track.duration, 0);
+  });
+
+  test('MusicArtist handles missing optional image and name', () {
+    final artist = MusicArtist.fromJson({'id': 9});
+
+    expect(artist.id, '9');
+    expect(artist.name, 'Неизвестный исполнитель');
+    expect(artist.image, isEmpty);
+  });
+
+  test('MusicAlbum handles missing optional metadata', () {
+    final album = MusicAlbum.fromJson({'id': 12});
+
+    expect(album.id, '12');
+    expect(album.name, 'Без названия');
+    expect(album.artist, 'Неизвестный исполнитель');
+    expect(album.image, isEmpty);
+  });
+
+  test('MusicArtist parses Jamendo artist metadata', () {
+    final artist = MusicArtist.fromJson({
+      'id': 123,
+      'name': 'Example Artist',
+      'image': 'https://example.com/artist.jpg',
+    });
+
+    expect(artist.id, '123');
+    expect(artist.name, 'Example Artist');
+    expect(artist.image, 'https://example.com/artist.jpg');
+  });
+
+  test('MusicAlbum parses Jamendo album metadata', () {
+    final album = MusicAlbum.fromJson({
+      'id': 'album-7',
+      'name': 'Late Night',
+      'artist_name': 'Example Artist',
+      'image': 'https://example.com/album.jpg',
+    });
+
+    expect(album.id, 'album-7');
+    expect(album.name, 'Late Night');
+    expect(album.artist, 'Example Artist');
+    expect(album.image, 'https://example.com/album.jpg');
+  });
+
+
+  MusicTrack sampleTrack(String id) => MusicTrack(
+        id: id,
+        title: 'Track $id',
+        artist: 'Artist',
+        album: '',
+        image: '',
+        audio: 'https://example.com/$id.mp3',
+        license: '',
+        shareUrl: '',
+        duration: 180,
+      );
+
+  test('playback queue keeps selected track first and removes duplicates', () {
+    final first = sampleTrack('one');
+    final second = sampleTrack('two');
+    final third = sampleTrack('three');
+
+    final queue = buildPlaybackQueue(
+      source: [first, second, first, third],
+      selected: second,
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['two', 'one', 'three']);
+  });
+
+  test('shuffled playback queue keeps selected track first and every track once', () {
+    final tracks = [
+      sampleTrack('one'),
+      sampleTrack('two'),
+      sampleTrack('three'),
+      sampleTrack('four'),
+    ];
+    final queue = buildPlaybackQueue(
+      source: tracks,
+      selected: tracks[2],
+      shuffle: true,
+      random: Random(7),
+    );
+
+    expect(queue.first.id, 'three');
+    expect(queue.map((track) => track.id).toSet(),
+        {'one', 'two', 'three', 'four'});
+    expect(queue.length, 4);
+  });
+
+  test('playback queue adds selected track when it is outside the source', () {
+    final selected = sampleTrack('selected');
+    final queue = buildPlaybackQueue(
+      source: [sampleTrack('one')],
+      selected: selected,
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
+  test('playback queue excludes catalogue entries without playable audio', () {
+    final unavailable = MusicTrack(
+      id: 'unavailable',
+      title: 'Unavailable',
+      artist: 'Artist',
+      album: '',
+      image: '',
+      audio: '',
+      license: '',
+      shareUrl: '',
+      duration: 0,
+    );
+    final queue = buildPlaybackQueue(
+      source: [sampleTrack('one'), unavailable],
+      selected: sampleTrack('selected'),
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 

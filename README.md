@@ -2,7 +2,7 @@
 
 MUSIC ONE is a Flutter music discovery and streaming application for Windows and Android.
 
-## Current 2.1 development
+## Core catalogue and library
 
 - Online track discovery through the Jamendo API.
 - Search across tracks, artists, and albums.
@@ -12,6 +12,39 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Custom playlists: create and save playlists locally, add tracks from search/catalogue, play a whole playlist, and remove tracks.
 - Personal recommendations based on selected genres and favorite Jamendo artists; add artists directly from the Artists search results.
 - Desktop sidebar and compact bottom player, plus a mobile navigation layout.
+
+## Current 2.2 development
+
+- Playback session is saved locally: the current track, queue order, playback position, shuffle, and repeat mode are restored on the next launch.
+- Playback session is periodically saved while listening and flushed when the app enters the background.
+- The full-screen player includes a sleep timer (15, 30, 45, 60, or 90 minutes) and a queue-clear action that keeps the current track.
+- Tracks can be added to the end of the queue or inserted immediately after the current track. Shuffle mode creates a randomized play order without randomly repeating the same queued tracks.
+- Adding a track to a playlist can create the first playlist on the spot; the playlist picker also offers a create-new action, so users do not need to leave the current catalogue screen.
+- Playlists can be exported as portable MUSIC ONE JSON and imported on another installation; imported tracks are deduplicated and name collisions are handled automatically.
+- Existing playlists can be duplicated without losing their track order, and tracks can be moved up or down within a playlist.
+- The recently played list is available in the Library and can be played as a queue or cleared independently.
+- Track details expose the album, duration, Jamendo licence information, and a copyable source-page link.
+- Search requests ignore outdated responses so slower previous queries cannot overwrite newer results.
+- The home page now includes a dedicated search entry, a personalized-discovery onboarding prompt, and direct play/shuffle actions for recommendation, recent, personal mix, popular, and favorites shelves.
+- The featured track card toggles the current track instead of restarting it and shows live playback progress.
+- Home track cards and quick tiles toggle play/pause when the selected track is already active.
+- Home cover cards expose quick actions to play next, enqueue, favorite, or inspect track information.
+- Desktop navigation supports a collapsible icon-only sidebar; the setting is persisted and can be changed from the Interface settings.
+- Home shelf headings adapt to narrow window widths to avoid horizontal overflow.
+- The persistent mini-player switches to a compact previous/play/next layout on narrow screens and keeps the full desktop controls when space permits.
+- Full-screen player display preferences are remembered between launches.
+- The local profile has an editable display name, a personalized home greeting, and live counts for play launches, favorites, and custom playlists.
+- Catalogue search remembers the eight most recent successful queries across tracks, artists, and albums; saved queries can be reused with one tap or cleared.
+- Personal recommendation refreshes and popular-catalogue reloads ignore stale responses, preventing slower requests from replacing newer selections.
+- Personalized discovery now prioritizes tracks that are not already in listening history or favorites, while falling back to the full taste-based selection if no fresh tracks are available.
+- The personalized recommendation shelf has a manual refresh action.
+- Playback supports both repeat-current-track and repeat-entire-queue modes; the modes are mutually exclusive and saved in the playback session.
+- The full-screen player exposes separate controls for repeating the current track or the entire queue, alongside the mini-player and playback settings.
+- Favorite artist chips in Settings can be opened to browse that artist's available tracks directly.
+- Playlist deletion and listening-history clearing ask for confirmation to prevent accidental data loss; clearing history also explains that favorites and playlists are unaffected.
+- Added defensive model tests for incomplete Jamendo track, artist, and album metadata.
+- Profile shortcuts open listening history, favorites, and the user's playlist collection directly in the Library.
+- Favorites, history, and custom playlists can each be started in shuffled order from the Library.
 
 ## Music catalogue
 
@@ -45,4 +78,13 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-1` branch contains the current catalogue expansion work. Existing playback, favorites, history, and settings are being preserved while the catalogue is expanded.
+The `feature/music-one-2-2` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+
+- Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
+- Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
+- Repeating the current track does not create duplicate listening-history entries or inflate the play counter.
+- Previous-track navigation restarts the current track at the beginning instead of unexpectedly jumping to the end of the queue; wrapping to the last track is reserved for repeat-all mode.
+- Playback-session restoration normalizes repeat settings so repeat-one and repeat-all cannot both be active after loading a damaged or older session.
+- Queue construction tests also verify that catalogue entries without playable audio are excluded.
+
+- Playback queue construction is covered by tests for selected-track priority, duplicate removal, deterministic ordering, and tracks selected outside the source collection.
