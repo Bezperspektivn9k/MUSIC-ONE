@@ -745,6 +745,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _sidebarCollapsed = false;
   String _displayName = 'Слушатель';
   String _profileAvatarPath = '';
+  String _profileBannerPath = '';
+  String _profileBio = '';
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
   Timer? _sleepTimer;
@@ -895,6 +897,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
         _profileAvatarPath = prefs.getString('music_one_profile_avatar') ?? '';
+        _profileBannerPath = prefs.getString('music_one_profile_banner') ?? '';
+        _profileBio = prefs.getString('music_one_profile_bio') ?? '';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         final savedRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
         _playbackRate = const [0.75, 1.0, 1.25, 1.5, 2.0].contains(savedRate) ? savedRate : 1.0;
@@ -5050,7 +5054,80 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Widget _profilePage() => ListView(
+  Future<void> _chooseProfileBanner() async {
+    try {
+      final result = await FilePicker.pickFile(type: FileType.image);
+      if (result == null || !mounted) return;
+      final path = result.path;
+      if (path == null || path.trim().isEmpty) {
+        _showMessage('Не удалось открыть выбранное изображение.');
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('music_one_profile_banner', path);
+      if (!mounted) return;
+      setState(() => _profileBannerPath = path);
+      _showMessage('Обложка профиля обновлена.');
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось добавить обложку. Попробуй другое изображение.');
+    }
+  }
+
+  Future<void> _editProfileBio() async {
+    final controller = TextEditingController(text: _profileBio);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('О себе'),
+        content: StatefulBuilder(
+          builder: (context, refreshDialog) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 200,
+                maxLines: 4,
+                minLines: 3,
+                maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                decoration: const InputDecoration(
+                  hintText: 'Расскажи немного о себе…',
+                  alignLabelWithHint: true,
+                ),
+                onChanged: (_) => refreshDialog(() {}),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text('${controller.text.length}/200',
+                  style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('Очистить'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final bio = value.characters.take(200).toString();
+    setState(() => _profileBio = bio);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_profile_bio', bio);
+  }
+
+  Widget _profilePage() =>
         padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
         children: [
           const Text('Профиль', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
@@ -5067,6 +5144,70 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               border: Border.all(color: _accent.withValues(alpha: .20)),
             ),
             child: Column(children: [
+              Container(
+                width: double.infinity,
+                height: 132,
+                margin: const EdgeInsets.only(bottom: 17),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF25251F),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.white.withValues(alpha: .08)),
+                  image: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync()
+                      ? DecorationImage(
+                          image: FileImage(File(_profileBannerPath)),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Stack(
+                    children: [
+                      if (_profileBannerPath.isEmpty || !File(_profileBannerPath).existsSync())
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  _accent.withValues(alpha: .25),
+                                  const Color(0xFF25251F),
+                                  const Color(0xFF171A17),
+                                ],
+                              ),
+                            ),
+                            child: Center(
+                              child: Icon(Icons.landscape_rounded,
+                                size: 38, color: Colors.white.withValues(alpha: .22)),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        right: 10,
+                        bottom: 10,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: .58),
+                          borderRadius: BorderRadius.circular(20),
+                          child: InkWell(
+                            onTap: _chooseProfileBanner,
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.image_outlined, size: 15, color: Colors.white),
+                                const SizedBox(width: 6),
+                                Text(_profileBannerPath.isNotEmpty ? 'Изменить фон' : 'Добавить фон',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               GestureDetector(
                 onTap: _chooseProfileAvatar,
                 child: Stack(alignment: Alignment.bottomRight, children: [
@@ -5102,8 +5243,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   icon: Icon(Icons.edit_rounded, color: _accent, size: 17),
                 ),
               ]),
-              const Text('Твоя музыка. Твоя коллекция.',
-                style: TextStyle(color: Colors.white54, fontSize: 12, letterSpacing: .2)),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        _profileBio.isEmpty ? 'Твоя музыка. Твоя коллекция.' : _profileBio,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: _profileBio.isEmpty ? Colors.white54 : Colors.white70,
+                          fontSize: 12,
+                          height: 1.4,
+                          letterSpacing: .1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Изменить текст «О себе»',
+                      onPressed: _editProfileBio,
+                      icon: Icon(Icons.edit_rounded, color: _accent, size: 14),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 5),
               Text('ЛИЧНОЕ ПРОСТРАНСТВО', style: TextStyle(
                 color: _accent.withValues(alpha: .8), fontSize: 9,
