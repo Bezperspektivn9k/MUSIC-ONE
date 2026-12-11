@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 
-import 'package:audioplayers/audioplayers.dart';
+import 'audio_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
@@ -27,6 +27,7 @@ export 'music_track.dart' show MusicTrack, musicTracksFromJamendoRows;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  initializeAudioEngine();
   runApp(const MusicOneApp());
 }
 
