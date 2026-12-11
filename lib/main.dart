@@ -5967,7 +5967,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
