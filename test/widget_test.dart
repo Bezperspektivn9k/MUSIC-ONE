@@ -146,6 +146,27 @@ void main() {
     expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
   });
 
+  test('playback queue excludes catalogue entries without playable audio', () {
+    final unavailable = MusicTrack(
+      id: 'unavailable',
+      title: 'Unavailable',
+      artist: 'Artist',
+      album: '',
+      image: '',
+      audio: '',
+      license: '',
+      shareUrl: '',
+      duration: 0,
+    );
+    final queue = buildPlaybackQueue(
+      source: [sampleTrack('one'), unavailable],
+      selected: sampleTrack('selected'),
+      shuffle: false,
+    );
+
+    expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 
