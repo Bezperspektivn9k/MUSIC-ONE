@@ -5,6 +5,7 @@ class MusicTrack {
   final String artistId;
   final String album;
   final String albumId;
+  final List<String> genres;
   final String releaseDate;
   final String image;
   final String audio;
@@ -22,6 +23,7 @@ class MusicTrack {
     this.artistId = '',
     required this.album,
     this.albumId = '',
+    this.genres = const [],
     this.releaseDate = '',
     required this.image,
     required this.audio,
@@ -33,13 +35,21 @@ class MusicTrack {
     this.downloadPermissionKnown = false,
   });
 
-  factory MusicTrack.fromJson(Map<String, dynamic> json) => MusicTrack(
+  factory MusicTrack.fromJson(Map<String, dynamic> json) {
+    final musicInfo = json['musicinfo'];
+    final tags = musicInfo is Map ? musicInfo['tags'] : null;
+    final rawGenres = tags is Map ? tags['genres'] : null;
+    final genres = rawGenres is List
+        ? rawGenres.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList()
+        : <String>[];
+    return MusicTrack(
         id: json['id']?.toString() ?? '',
         title: json['name']?.toString() ?? 'Без названия',
         artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
         artistId: json['artist_id']?.toString() ?? '',
         album: json['album_name']?.toString() ?? '',
         albumId: json['album_id']?.toString() ?? '',
+        genres: genres,
         releaseDate: json['releasedate']?.toString() ?? json['release_date']?.toString() ?? '',
         image: json['image']?.toString() ?? '',
         audio: json['audio']?.toString() ?? '',
@@ -53,6 +63,7 @@ class MusicTrack {
         downloadPermissionKnown: json.containsKey('audiodownload_allowed') &&
             json['audiodownload_allowed'] != null,
       );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -61,6 +72,7 @@ class MusicTrack {
         'artist_id': artistId,
         'album_name': album,
         'album_id': albumId,
+        'musicinfo': {'tags': {'genres': genres}},
         'releasedate': releaseDate,
         'image': image,
         'audio': audio,
