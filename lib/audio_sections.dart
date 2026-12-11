@@ -197,7 +197,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   }
 
   static const _healthKey = 'music_one_radio_health_v1';
-  static const _healthMaxAge = Duration(hours: 24);
+  static const _healthMaxAge = Duration(days: 30);
 
   Future<void> _loadHealthCache() async {
     try {
