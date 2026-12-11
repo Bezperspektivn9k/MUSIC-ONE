@@ -3268,8 +3268,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       var finalName = baseName;
       var suffix = 2;
       while (_playlists.keys.any((item) => item.toLowerCase() == finalName.toLowerCase())) {
-        final ending = ' (' + suffix.toString() + ')';
-        finalName = baseName.substring(0, baseName.length.clamp(1, 40 - ending.length).toInt()) + ending;
+        final ending = ' ($suffix)';
+        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length).toInt())}$ending';
         suffix++;
       }
       if (!mounted) return;
@@ -3279,7 +3279,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _selectedTab = 2;
       });
       await _savePlaylists();
-      if (mounted) _showMessage('Импортировано: «' + finalName + '», ' + imported.length.toString() + ' интернет-треков.');
+      if (mounted) _showMessage('Импортировано: «$finalName», ${imported.length} интернет-треков.');
     } catch (error) {
       if (mounted) _showMessage('Не удалось импортировать M3U: $error');
     }
