@@ -3566,12 +3566,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     ),
                     const SizedBox(height: 8),
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
                     const SizedBox(height: 3),
                     InkWell(
                       onTap: () => _openArtistFromTrack(track),
                       child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: _accent, fontWeight: FontWeight.w700,
+                        style: TextStyle(fontSize: 13, color: _accent, fontWeight: FontWeight.w700,
                           decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: .45))),
                     ),
                     const SizedBox(height: 2),
@@ -3579,7 +3579,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       onTap: () => _openAlbumFromTrack(track),
                       child: Text(track.album.trim().isNotEmpty ? track.album : 'Открыть релиз',
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white60, fontSize: 11, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
+                        style: const TextStyle(color: Colors.white60, fontSize: 12, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
                     ),
                   ]),
                 ),
@@ -3737,10 +3737,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
                 onPlayAll: () => _playCollection(_newReleases),
                 onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 174 : 154))),
+                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 186 : 166))),
             ],
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
@@ -3788,11 +3788,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(_recentTracks),
                 onShuffle: () => _playCollection(_recentTracks, shuffle: true),
               ),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _recentTracks.take(12).length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 148 : 132),
+                itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 160 : 144),
               )),
             ],
             if (_dailyMix.isNotEmpty) ...[
@@ -3800,20 +3800,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Микс на сегодня', trailing: 'ОБНОВЛЯЕТСЯ КАЖДЫЙ ДЕНЬ',
                 onPlayAll: () => _playCollection(_dailyMix),
                 onShuffle: () => _playCollection(_dailyMix, shuffle: true)),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _dailyMix.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_dailyMix[index], width: wide ? 148 : 132))),
+                itemBuilder: (context, index) => trackCard(_dailyMix[index], width: wide ? 160 : 144))),
             ],
             if (_monthlyMix.isNotEmpty) ...[
               const SizedBox(height: 25),
               shelfTitle('Подборка месяца', trailing: 'ОБНОВЛЯЕТСЯ РАЗ В МЕСЯЦ',
                 onPlayAll: () => _playCollection(_monthlyMix),
                 onShuffle: () => _playCollection(_monthlyMix, shuffle: true)),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _monthlyMix.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 148 : 132))),
+                itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 160 : 144))),
             ],
             for (final entry in _genreDiscoveries.entries)
               if (entry.value.isNotEmpty) ...[
@@ -3822,10 +3822,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   trailing: 'НОВОЕ ДЛЯ ТЕБЯ',
                   onPlayAll: () => _playCollection(entry.value),
                   onShuffle: () => _playCollection(entry.value, shuffle: true)),
-                SizedBox(height: 260, child: ListView.separated(
+                SizedBox(height: 270, child: ListView.separated(
                   scrollDirection: Axis.horizontal, itemCount: entry.value.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 148 : 132))),
+                  itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 160 : 144))),
               ],
             if (_showPopularShelf && _popular.isNotEmpty) ...[
               const SizedBox(height: 27),
@@ -3836,11 +3836,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(tracks),
                 onShuffle: () => _playCollection(tracks, shuffle: true),
               ),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: tracks.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(tracks[index], width: wide ? 148 : 132),
+                itemBuilder: (context, index) => trackCard(tracks[index], width: wide ? 160 : 144),
               )),
             ],
             if (_showFavoritesShelf && _favorites.isNotEmpty) ...[
@@ -3852,11 +3852,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPlayAll: () => _playCollection(_favorites),
                 onShuffle: () => _playCollection(_favorites, shuffle: true),
               ),
-              SizedBox(height: 260, child: ListView.separated(
+              SizedBox(height: 270, child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _favorites.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_favorites[index], width: wide ? 148 : 132),
+                itemBuilder: (context, index) => trackCard(_favorites[index], width: wide ? 160 : 144),
               )),
             ],
           ],
