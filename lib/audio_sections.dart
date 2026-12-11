@@ -450,7 +450,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         }
         final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
         final episodes = _parsePodcastFeed(xml);
-        if (episodes.isEmpty) throw Exception('В RSS-ленте нет доступных аудиовыпусков.');
+        if (episodes.isEmpty) {
+          throw Exception('В RSS-ленте нет доступных аудиовыпусков.');
+        }
         if (mounted) {
           _memoryCache['episodes:$feed'] = episodes;
           setState(() => _items = episodes);
