@@ -84,6 +84,7 @@ class _AccountPanelState extends State<AccountPanel> {
   Future<void> _sync() async {
     setState(() { _busy = true; _message = null; });
     try {
+      await AccountService.updatePublicProfile(displayName: widget.displayName, bio: widget.bio);
       final restored = await AccountService.syncLocalData();
       _notify(restored
           ? 'Облачные данные загружены. Перезапусти приложение, чтобы обновить все экраны.'
