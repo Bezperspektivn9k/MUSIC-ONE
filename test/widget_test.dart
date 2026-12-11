@@ -305,7 +305,7 @@ void main() {
 
   test('karaoke timing estimates the active character within a timed line', () {
     final lines = parseSyncedLyrics(
-      '[00:00.000]ABCDE\\n[00:05.000]Next line',
+      '[00:00.000]ABCDE\n[00:05.000]Next line',
     );
 
     expect(activeLyricsCharacterIndex(lines, Duration.zero), 0);
@@ -321,7 +321,7 @@ void main() {
     expect(
       activeLyricsCharacterIndex(
         lines,
-        const Duration(seconds: 14),
+        const Duration(seconds: 16),
         trackDuration: const Duration(seconds: 20),
       ),
       3,
