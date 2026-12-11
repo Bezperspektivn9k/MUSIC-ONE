@@ -779,6 +779,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _volumePercent = 70;
   double _playbackRate = 1.0;
   Duration _position = Duration.zero;
+  final ValueNotifier<Duration> _positionNotifier = ValueNotifier(Duration.zero);
   DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
@@ -851,13 +852,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       // Keep the exact playback position, but avoid rebuilding the entire
       // home screen for every audio progress event.
       _position = value;
-      final now = DateTime.now();
-      if (mounted &&
-          now.difference(_lastPositionUiUpdate) >=
-              const Duration(milliseconds: 500)) {
-        _lastPositionUiUpdate = now;
-        setState(() {});
-      }
+      _positionNotifier.value = value;
       _schedulePlaybackSessionSave();
     });
     _durationSubscription = _player.onDurationChanged.listen((value) {
@@ -891,6 +886,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _sessionSaveTimer?.cancel();
     _stateSubscription?.cancel();
     _positionSubscription?.cancel();
+    _positionNotifier.dispose();
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
     _searchController.dispose();
@@ -1220,6 +1216,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             milliseconds: savedPosition.clamp(0, maxResumeMs).toInt(),
           );
           _position = _pendingResumePosition;
+      _positionNotifier.value = _pendingResumePosition;
           if (restoredTrack != null && restoredTrack.duration > 0) {
             _duration = Duration(seconds: restoredTrack.duration);
           }
@@ -2717,6 +2714,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     setState(() {
       _currentTrack = track;
       _position = Duration.zero;
+      _positionNotifier.value = Duration.zero;
       _duration = Duration.zero;
     });
     _updateArtworkTheme(track);
@@ -2731,7 +2729,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
-        if (mounted) setState(() => _position = resumeAt);
+        _position = resumeAt;
+      _positionNotifier.value = resumeAt;
       }
       // Keep the restored position until playback and seek have both
       // succeeded, so an early autosave cannot replace it with zero.
@@ -6191,8 +6190,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _miniPlayer() {
     final track = _currentTrack;
     if (track == null) return const SizedBox.shrink();
-    final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
-    final progress = (_position.inMilliseconds / max).clamp(0.0, 1.0);
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < 760;
       final trackInfo = InkWell(
@@ -6334,9 +6331,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             ],
           ]),
-          Row(children: [
+          ValueListenableBuilder<Duration>(
+            valueListenable: _positionNotifier,
+            builder: (context, position, _) {
+              final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
+              final progress = (position.inMilliseconds / max).clamp(0.0, 1.0);
+              return Row(children: [
             SizedBox(width: compact ? 4 : 52),
-            Text(_formatDuration(_position),
+            Text(_formatDuration(position),
               style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
             const SizedBox(width: 9),
             Expanded(child: SliderTheme(
@@ -6363,6 +6365,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
             const SizedBox(width: 5),
           ]),
+            },
+          ),
         ]),
       );
     });
