@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
 import 'lyrics_service.dart';
+import 'recommendation_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,60 +66,6 @@ class MusicTrack {
         'shareurl': shareUrl,
         'duration': duration,
       };
-}
-
-List<MusicTrack> rankPersonalRecommendations({
-  required Iterable<MusicTrack> source,
-  required Iterable<String> preferredArtistNames,
-  Iterable<String> excludedTrackIds = const [],
-  int limit = 24,
-  int maxPerArtist = 2,
-}) {
-  if (limit <= 0) return [];
-  final preferred = preferredArtistNames
-      .map((name) => name.trim().toLowerCase())
-      .where((name) => name.isNotEmpty)
-      .toSet();
-  final excluded = excludedTrackIds.toSet();
-  final unique = <String, MusicTrack>{};
-  for (final track in source) {
-    if (track.id.isNotEmpty && track.audio.isNotEmpty) {
-      unique.putIfAbsent(track.id, () => track);
-    }
-  }
-
-  int score(MusicTrack track) {
-    final artist = track.artist.trim().toLowerCase();
-    final artistMatch = artist.isNotEmpty && preferred.any((name) =>
-        artist == name || artist.contains(name) || name.contains(artist));
-    return (artistMatch ? 1 : 0) + (excluded.contains(track.id) ? 0 : 2);
-  }
-
-  final rankedEntries = unique.values.toList().asMap().entries.toList()
-    ..sort((a, b) {
-      final scoreOrder = score(b.value).compareTo(score(a.value));
-      return scoreOrder != 0 ? scoreOrder : a.key.compareTo(b.key);
-    });
-  final ranked = rankedEntries.map((entry) => entry.value).toList();
-  final result = <MusicTrack>[];
-  final deferred = <MusicTrack>[];
-  final artistCounts = <String, int>{};
-  for (final track in ranked) {
-    final artist = track.artist.trim().toLowerCase();
-    final count = artistCounts[artist] ?? 0;
-    if (count >= maxPerArtist) {
-      deferred.add(track);
-      continue;
-    }
-    result.add(track);
-    artistCounts[artist] = count + 1;
-    if (result.length == limit) return result;
-  }
-  for (final track in deferred) {
-    result.add(track);
-    if (result.length == limit) break;
-  }
-  return result;
 }
 
 List<MusicTrack> buildPlaybackQueue({
