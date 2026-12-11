@@ -6363,7 +6363,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             Text(_formatDuration(_duration),
               style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
             const SizedBox(width: 5),
-          ]),
+              ]);
             },
           ),
         ]),
