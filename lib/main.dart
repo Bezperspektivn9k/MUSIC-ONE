@@ -116,6 +116,7 @@ class MusicAlbum {
 }
 
 class JamendoService {
+  static final http.Client _client = http.Client();
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
   static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
@@ -207,7 +208,7 @@ class JamendoService {
     final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
       'client_id': jamendoClientId, 'format': 'json', 'imagesize': '300', ...parameters,
     });
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded['headers']?['status'] != 'success') {
@@ -227,7 +228,7 @@ class JamendoService {
       ...parameters,
     });
 
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
       throw Exception('Ошибка сервера: ${response.statusCode}');
     }
@@ -320,6 +321,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _queueIndex = -1;
   int _volumePercent = 70;
   Duration _position = Duration.zero;
+  DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
   Color _accent = defaultAccent;
@@ -373,10 +375,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     _positionSubscription = _player.onPositionChanged.listen((value) {
-      if (mounted) {
-        setState(() => _position = value);
-        _schedulePlaybackSessionSave();
+      // Keep the exact playback position, but avoid rebuilding the entire
+      // home screen for every audio progress event.
+      _position = value;
+      final now = DateTime.now();
+      if (mounted &&
+          now.difference(_lastPositionUiUpdate) >=
+              const Duration(milliseconds: 500)) {
+        _lastPositionUiUpdate = now;
+        setState(() {});
       }
+      _schedulePlaybackSessionSave();
     });
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
@@ -1571,6 +1580,165 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  void _openQueueSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151713),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * 0.76,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'ОЧЕРЕДЬ ВОСПРОИЗВЕДЕНИЯ',
+                          style: TextStyle(
+                            fontSize: 12,
+                            letterSpacing: 1.3,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_queue.length} треков',
+                        style: const TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: 'Очистить очередь, оставив текущий трек',
+                        onPressed: _queue.length > (_currentTrack == null ? 0 : 1)
+                            ? () {
+                                _clearQueue();
+                                setSheetState(() {});
+                              }
+                            : null,
+                        icon: const Icon(Icons.clear_all_rounded),
+                      ),
+                    ],
+                  ),
+                  const Divider(color: Colors.white12),
+                  Expanded(
+                    child: _queue.isEmpty
+                        ? const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.queue_music_rounded, size: 42, color: Colors.white30),
+                                SizedBox(height: 10),
+                                Text('Очередь пока пуста', style: TextStyle(color: Colors.white54)),
+                                SizedBox(height: 4),
+                                Text(
+                                  'Добавляй треки через меню композиции.',
+                                  style: TextStyle(color: Colors.white38, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ReorderableListView.builder(
+                            buildDefaultDragHandles: false,
+                            itemCount: _queue.length,
+                            onReorderItem: (oldIndex, newIndex) {
+                              _reorderQueue(oldIndex, newIndex);
+                              setSheetState(() {});
+                            },
+                            itemBuilder: (context, index) {
+                              final item = _queue[index];
+                              final active = item.id == _currentTrack?.id;
+                              return Material(
+                                key: ValueKey(item.id),
+                                color: active
+                                    ? _accent.withValues(alpha: 0.10)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                                  leading: ReorderableDragStartListener(
+                                    index: index,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 22,
+                                          child: active
+                                              ? Icon(Icons.equalizer_rounded, color: _accent, size: 18)
+                                              : Text(
+                                                  '${index + 1}',
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(color: Colors.white38, fontSize: 12),
+                                                ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        const Icon(Icons.drag_indicator_rounded, color: Colors.white30),
+                                      ],
+                                    ),
+                                  ),
+                                  title: Text(
+                                    item.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    active ? 'Сейчас играет • ${item.artist}' : item.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: active ? _accent : Colors.white54,
+                                    ),
+                                  ),
+                                  trailing: active
+                                      ? const Icon(Icons.volume_up_rounded, color: Colors.white54, size: 18)
+                                      : IconButton(
+                                          tooltip: 'Убрать из очереди',
+                                          onPressed: () {
+                                            _removeQueueTrack(item);
+                                            setSheetState(() {});
+                                          },
+                                          icon: const Icon(Icons.close_rounded, color: Colors.white54),
+                                        ),
+                                  onTap: () {
+                                    Navigator.of(sheetContext).pop();
+                                    _playQueueTrack(item);
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2947,6 +3115,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               visualDensity: VisualDensity.compact,
               onPressed: _playNext,
               icon: const Icon(Icons.skip_next_rounded, size: 21),
+            ),
+            IconButton(
+              tooltip: 'Очередь воспроизведения (${_queue.length})',
+              visualDensity: VisualDensity.compact,
+              onPressed: _openQueueSheet,
+              icon: const Icon(Icons.queue_music_rounded, size: 19),
             ),
             if (!compact) ...[
               IconButton(
