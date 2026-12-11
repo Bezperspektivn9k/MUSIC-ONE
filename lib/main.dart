@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +108,32 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+Map<String, dynamic> buildMusicOneBackup(Map<String, Object?> preferences) {
+  final data = <String, Object?>{};
+  for (final entry in preferences.entries) {
+    if ((entry.key.startsWith('music_one_') || entry.key == 'jamendo_favorites') && entry.key != 'music_one_playback_session') {
+      data[entry.key] = entry.value;
+    }
+  }
+  return {'format': 'music-one-backup', 'version': 1, 'createdAt': DateTime.now().toUtc().toIso8601String(), 'data': data};
+}
+
+Map<String, Object?> parseMusicOneBackup(String raw) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map || decoded['format'] != 'music-one-backup' || decoded['version'] != 1 || decoded['data'] is! Map) {
+    throw const FormatException('Неподдерживаемый формат резервной копии.');
+  }
+  final result = <String, Object?>{};
+  for (final entry in Map<String, dynamic>.from(decoded['data'] as Map).entries) {
+    if ((!entry.key.startsWith('music_one_') && entry.key != 'jamendo_favorites') || entry.key == 'music_one_playback_session') continue;
+    final value = entry.value;
+    if (value is String || value is bool || value is int || value is double || (value is List && value.every((item) => item is String))) {
+      result[entry.key] = value;
+    }
+  }
+  if (result.isEmpty) throw const FormatException('В резервной копии нет данных MUSIC ONE.');
+  return result;
+}
 List<MusicTrack> filterAndSortLibraryTracks({
   required Iterable<MusicTrack> tracks,
   required String query,
@@ -371,6 +400,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _selectedTab = 0;
   int _queueIndex = -1;
   int _volumePercent = 70;
+  double _playbackRate = 1.0;
   Duration _position = Duration.zero;
   DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
@@ -486,6 +516,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
+        final savedRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
+        _playbackRate = const [0.75, 1.0, 1.25, 1.5, 2.0].contains(savedRate) ? savedRate : 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
         _searchHistory = prefs.getStringList('music_one_search_history') ?? [];
@@ -1509,6 +1541,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _player.stop();
       await _player.setVolume(_volumePercent / 100);
       await _player.play(UrlSource(track.audio));
+      await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
         if (mounted) setState(() => _position = resumeAt);
@@ -1609,6 +1642,91 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     _schedulePlaybackSessionSave();
+  }
+
+  Future<void> _setPlaybackRate(double value) async {
+    const allowed = <double>[0.75, 1.0, 1.25, 1.5, 2.0];
+    final exact = allowed.contains(value) ? value : 1.0;
+    setState(() => _playbackRate = exact);
+    if (_playerState == PlayerState.playing || _playerState == PlayerState.paused) {
+      await _player.setPlaybackRate(exact);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('music_one_playback_rate', exact);
+  }
+
+  Future<void> _exportBackup() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final values = <String, Object?>{
+        for (final key in prefs.getKeys())
+          if (key.startsWith('music_one_') || key == 'jamendo_favorites') key: prefs.get(key),
+      };
+      final backup = buildMusicOneBackup(values);
+      final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Сохранить резервную копию MUSIC ONE',
+        fileName: 'music_one_backup.json',
+        bytes: bytes,
+      );
+      if (path != null && mounted) _showMessage('Резервная копия MUSIC ONE сохранена.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось создать копию: $error');
+    }
+  }
+
+  Future<void> _importBackup() async {
+    try {
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      if (picked.isEmpty) return;
+      final bytes = await picked.single.readAsBytes();
+      final restored = parseMusicOneBackup(utf8.decode(bytes));
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF1B1A16),
+          title: const Text('Восстановить резервную копию?'),
+          content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ' + restored.length.toString() + '.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Восстановить')),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in prefs.getKeys().where((key) => (key.startsWith('music_one_') || key == 'jamendo_favorites') && key != 'music_one_playback_session').toList()) {
+        await prefs.remove(key);
+      }
+      for (final entry in restored.entries) {
+        final value = entry.value;
+        if (value is String) {
+          await prefs.setString(entry.key, value);
+        } else if (value is bool) {
+          await prefs.setBool(entry.key, value);
+        } else if (value is int) {
+          await prefs.setInt(entry.key, value);
+        } else if (value is double) {
+          await prefs.setDouble(entry.key, value);
+        } else if (value is List && value.every((item) => item is String)) {
+          await prefs.setStringList(entry.key, value.cast<String>());
+        }
+      }
+      await _loadFavorites();
+      await _loadSettings();
+      if (_playerState == PlayerState.playing || _playerState == PlayerState.paused) {
+        await _player.setPlaybackRate(_playbackRate);
+      }
+      final restoredVolume = prefs.getInt('music_one_volume');
+      if (restoredVolume != null && mounted) {
+        setState(() => _volumePercent = restoredVolume.clamp(0, 100).toInt());
+        await _player.setVolume(_volumePercent / 100);
+      }
+      if (mounted) _showMessage('Резервная копия восстановлена.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось восстановить копию: $error');
+    }
   }
 
   Future<void> _setVolume(int value) async {
@@ -2984,6 +3102,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() { _repeatAll = v; if (v) _repeatOne = false; }); _schedulePlaybackSessionSave(); }),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) { setState(() { _repeatOne = v; if (v) _repeatAll = false; }); _schedulePlaybackSessionSave(); }),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.speed_rounded, color: _accent),
+              title: const Text('Скорость воспроизведения'),
+              subtitle: const Text('Сохраняется между запусками приложения'),
+              trailing: DropdownButton<double>(
+                value: _playbackRate,
+                underline: const SizedBox.shrink(),
+                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text(rate.toString() + '×'))).toList(),
+                onChanged: (rate) { if (rate != null) _setPlaybackRate(rate); },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 15),
+          _settingsGroup('РЕЗЕРВНАЯ КОПИЯ', [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('Сохрани избранное, историю, плейлисты и настройки в один файл. Резервную копию можно перенести на другое устройство.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.4)),
+            ),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _exportBackup, icon: const Icon(Icons.save_alt_rounded), label: const Text('Создать копию'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton.icon(onPressed: _importBackup, icon: const Icon(Icons.settings_backup_restore_rounded), label: const Text('Восстановить'))),
+            ]),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('СТАТИСТИКА И ДАННЫЕ', [
@@ -2994,7 +3136,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.5'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.8'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
@@ -4010,7 +4152,7 @@ class _SongScreenState extends State<SongScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final minutes in [15, 30, 45, 60, 90])
+            for (final minutes in [5, 10, 15, 20, 30, 45, 60, 90, 120, 180])
               ListTile(
                 title: Text('$minutes минут'),
                 onTap: () {

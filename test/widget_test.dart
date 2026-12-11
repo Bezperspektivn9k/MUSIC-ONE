@@ -1,8 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -291,6 +292,39 @@ void main() {
     expect(ranked.map((track) => track.id).toSet().length, 4);
   });
 
+  test('backup includes MUSIC ONE preferences but excludes playback session and foreign keys', () {
+    final backup = buildMusicOneBackup({
+      'jamendo_favorites': ['track-a', 'track-b'],
+      'music_one_volume': 65,
+      'music_one_playback_session': '{"positionMs":1200}',
+      'other_app_setting': true,
+    });
+
+    expect(backup['format'], 'music-one-backup');
+    final data = Map<String, dynamic>.from(backup['data'] as Map);
+    expect(data['jamendo_favorites'], ['track-a', 'track-b']);
+    expect(data['music_one_volume'], 65);
+    expect(data.containsKey('music_one_playback_session'), isFalse);
+    expect(data.containsKey('other_app_setting'), isFalse);
+  });
+
+  test('backup parser restores supported values and ignores unsafe keys', () {
+    final backup = buildMusicOneBackup({
+      'jamendo_favorites': ['track-a'],
+      'music_one_theme': 'Graphite',
+      'unrelated': 'ignored',
+    });
+    final restored = parseMusicOneBackup(jsonEncode(backup));
+
+    expect(restored['jamendo_favorites'], ['track-a']);
+    expect(restored['music_one_theme'], 'Graphite');
+    expect(restored.containsKey('unrelated'), isFalse);
+  });
+
+  test('backup parser rejects unknown format and empty backups', () {
+    expect(() => parseMusicOneBackup('{"format":"other","version":1,"data":{}}'), throwsFormatException);
+    expect(() => parseMusicOneBackup('{"format":"music-one-backup","version":1,"data":{}}'), throwsFormatException);
+  });
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 
