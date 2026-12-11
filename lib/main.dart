@@ -2933,19 +2933,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     IOSink? sink;
     try {
       final request = http.Request('GET', uri)
-        ..headers['User-Agent'] = 'MUSIC-ONE/1.0'
-        ..headers['Accept'] = 'audio/*,*/*;q=0.8';
-      final response = await client.send(request).timeout(const Duration(minutes: 2));
+        ..followRedirects = true
+        ..maxRedirects = 8
+        ..headers['User-Agent'] = 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)'
+        ..headers['Accept'] = 'audio/mpeg,audio/mp4,audio/aac,audio/*;q=0.9,*/*;q=0.5'
+        ..headers['Accept-Encoding'] = 'identity'
+        ..headers['Connection'] = 'keep-alive';
+      final response = await client.send(request).timeout(const Duration(seconds: 90));
       if (response.statusCode != 200 && response.statusCode != 206) {
         throw HttpException('Аудиосервер вернул код ${response.statusCode}.');
       }
       final contentType = response.headers['content-type']?.toLowerCase() ?? '';
-      if (contentType.contains('text/html') || contentType.contains('application/json')) {
+      if (contentType.contains('text/html') || contentType.contains('application/json') ||
+          contentType.contains('text/plain')) {
         throw const FormatException('Вместо аудио сервер вернул веб-страницу.');
+      }
+      final expectedLength = response.contentLength;
+      if (expectedLength != null && expectedLength > 700 * 1024 * 1024) {
+        throw Exception('Аудиофайл слишком большой для загрузки.');
       }
       sink = file.openWrite();
       var received = 0;
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 50))) {
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
         received += chunk.length;
         if (received > 700 * 1024 * 1024) {
           throw Exception('Аудиофайл слишком большой для загрузки.');
@@ -3041,15 +3050,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
       final isSpokenWord = track.id.startsWith('podcast:') || track.id.startsWith('librivox:');
-      final spokenFile = !useOfflineFile && isSpokenWord
-          ? await _downloadSpokenAudio(track.audio)
-          : null;
+      File? spokenFile;
+      Object? downloadError;
+      if (!useOfflineFile && isSpokenWord) {
+        try {
+          spokenFile = await _downloadSpokenAudio(track.audio);
+        } catch (error) {
+          downloadError = error;
+        }
+      }
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
           : spokenFile != null
               ? DeviceFileSource(spokenFile.path)
               : UrlSource(track.audio);
-      await _player.play(source);
+      try {
+        await _player.play(source);
+      } catch (streamError) {
+        if (spokenFile == null && isSpokenWord && downloadError != null) {
+          throw Exception('Не удалось загрузить выпуск ($downloadError) и открыть прямой поток ($streamError).');
+        }
+        rethrow;
+      }
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
