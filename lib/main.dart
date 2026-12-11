@@ -703,7 +703,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   void _setShuffle(bool value) {
-    setState(() => _shuffle = value);
+    setState(() {
+      if (value && !_shuffle && _queue.length > 1) {
+        // Turn the queue into the actual shuffled play order, keeping the
+        // currently playing track fixed at the front.
+        if (_queueIndex >= 0 && _queueIndex < _queue.length) {
+          final current = _queue.removeAt(_queueIndex);
+          _queue.shuffle(_random);
+          _queue.insert(0, current);
+          _queueIndex = 0;
+        } else {
+          _queue.shuffle(_random);
+        }
+      }
+      _shuffle = value;
+    });
     _schedulePlaybackSessionSave();
   }
 
@@ -931,12 +945,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _addToPlaylist(MusicTrack track) async {
-    if (_playlists.isEmpty) { _showMessage('Сначала создай плейлист в медиатеке.'); return; }
+    if (_playlists.isEmpty) {
+      await _createPlaylist();
+      final name = _activePlaylistName;
+      if (name == null || !mounted) return;
+      setState(() => _playlists[name]!.add(track));
+      await _savePlaylists();
+      if (mounted) _showMessage('Плейлист «$name» создан, трек добавлен.');
+      return;
+    }
     await showModalBottomSheet<void>(
       context: context, backgroundColor: const Color(0xFF1B1A16),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
         const Padding(padding: EdgeInsets.fromLTRB(8, 4, 8, 12), child: Text('ДОБАВИТЬ В ПЛЕЙЛИСТ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+        ListTile(
+          leading: Icon(Icons.add_circle_outline_rounded, color: _accent),
+          title: const Text('Создать новый плейлист'),
+          onTap: () async {
+            Navigator.pop(sheetContext);
+            await _createPlaylist();
+            final name = _activePlaylistName;
+            if (name == null || !mounted) return;
+            setState(() => _playlists[name]!.add(track));
+            await _savePlaylists();
+            if (mounted) _showMessage('Плейлист «$name» создан, трек добавлен.');
+          },
+        ),
         ..._playlists.entries.map((entry) => ListTile(
           leading: Icon(Icons.queue_music_rounded, color: _accent), title: Text(entry.key),
           subtitle: Text('${entry.value.length} треков'),
@@ -1326,17 +1361,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _playNext() async {
     if (_queue.isEmpty) return;
-    int next;
-    if (_shuffle && _queue.length > 1) {
-      do {
-        next = _random.nextInt(_queue.length);
-      } while (next == _queueIndex);
-    } else {
-      next = _queueIndex + 1;
-      if (next >= _queue.length) {
-        if (!_repeatAll) return;
-        next = 0;
-      }
+    var next = _queueIndex + 1;
+    if (next >= _queue.length) {
+      if (!_repeatAll) return;
+      next = 0;
     }
     _queueIndex = next;
     await _playTrack(_queue[next], resetQueue: false);
