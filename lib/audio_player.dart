@@ -2,100 +2,104 @@ import 'dart:async';
 
 import 'package:media_kit/media_kit.dart' as media_kit;
 
-/// Initializes the shared native audio backend before the Flutter app starts.
+/// Initializes the native backend once, before the first player is created.
+bool _audioEngineInitialized = false;
 void initializeAudioEngine() {
+  if (_audioEngineInitialized) return;
   media_kit.MediaKit.ensureInitialized();
+  _audioEngineInitialized = true;
 }
 
-enum PlayerState {
-  stopped,
-  playing,
-  paused,
-  completed,
-}
+enum PlayerState { stopped, playing, paused, completed }
 
 sealed class AudioSource {
   const AudioSource();
-
   String get uri;
 }
 
 class DeviceFileSource extends AudioSource {
   final String path;
-
   const DeviceFileSource(this.path);
-
   @override
   String get uri => path;
 }
 
 class UrlSource extends AudioSource {
   final String url;
-
   const UrlSource(this.url);
-
   @override
   String get uri => url;
 }
 
-/// Keeps MUSIC ONE's existing playback API while using media_kit underneath.
-/// This lets the UI and queue logic remain independent from the native engine.
+/// Keeps MUSIC ONE's playback API independent from the native backend.
+/// The native player is created only when playback is requested, so widget
+/// tests and UI-only launches do not require loading libmpv.
 class AudioPlayer {
-  late final media_kit.Player _engine;
+  media_kit.Player? _engine;
   final StreamController<PlayerState> _stateController =
       StreamController<PlayerState>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
   final StreamController<void> _completeController =
       StreamController<void>.broadcast();
   final StreamController<String> _errorController =
       StreamController<String>.broadcast();
-
-  late final StreamSubscription<bool> _playingSubscription;
-  late final StreamSubscription<bool> _completedSubscription;
-  late final StreamSubscription<String> _errorSubscription;
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   bool _hasSource = false;
   bool _isPlaying = false;
   bool _isCompleted = false;
   bool _disposed = false;
+  double _volume = 100;
+  double _rate = 1;
 
-  AudioPlayer() {
-    // Also initialize when the player is created by widget tests or another
-    // entry point that does not call main(). This must happen before Player().
+  media_kit.Player _ensureEngine() {
+    if (_disposed) throw StateError('AudioPlayer has been disposed.');
+    final existing = _engine;
+    if (existing != null) return existing;
+
     initializeAudioEngine();
-    _engine = media_kit.Player();
-    _playingSubscription = _engine.stream.playing.listen((playing) {
-      _isPlaying = playing;
-      _emitState();
-    });
-    _completedSubscription = _engine.stream.completed.listen((completed) {
-      _isCompleted = completed;
-      if (completed) {
-        _isPlaying = false;
+    final engine = media_kit.Player();
+    _engine = engine;
+    _subscriptions
+      ..add(engine.stream.playing.listen((playing) {
+        _isPlaying = playing;
         _emitState();
-        if (!_completeController.isClosed) {
-          _completeController.add(null);
+      }))
+      ..add(engine.stream.completed.listen((completed) {
+        _isCompleted = completed;
+        if (completed) {
+          _isPlaying = false;
+          _emitState();
+          if (!_completeController.isClosed) _completeController.add(null);
+        } else {
+          _emitState();
         }
-      } else {
+      }))
+      ..add(engine.stream.error.listen((message) {
+        _hasSource = false;
+        _isPlaying = false;
+        _isCompleted = false;
         _emitState();
-      }
-    });
-    _errorSubscription = _engine.stream.error.listen((message) {
-      _hasSource = false;
-      _isPlaying = false;
-      _isCompleted = false;
-      _emitState();
-      if (!_errorController.isClosed) _errorController.add(message);
-    });
+        if (!_errorController.isClosed) _errorController.add(message);
+      }))
+      ..add(engine.stream.position.listen((value) {
+        if (!_positionController.isClosed) _positionController.add(value);
+      }))
+      ..add(engine.stream.duration.listen((value) {
+        if (!_durationController.isClosed) _durationController.add(value);
+      }));
+    unawaited(engine.setVolume(_volume));
+    unawaited(engine.setRate(_rate));
+    return engine;
   }
 
   Stream<PlayerState> get onPlayerStateChanged => _stateController.stream;
-
-  Stream<Duration> get onPositionChanged => _engine.stream.position;
-
-  Stream<Duration> get onDurationChanged => _engine.stream.duration;
-
+  Stream<Duration> get onPositionChanged => _positionController.stream;
+  Stream<Duration> get onDurationChanged => _durationController.stream;
   Stream<void> get onPlayerComplete => _completeController.stream;
-
   Stream<String> get onPlayerError => _errorController.stream;
 
   PlayerState get state {
@@ -110,14 +114,20 @@ class AudioPlayer {
     }
   }
 
-  Future<void> setVolume(double volume) {
-    final normalized = volume.clamp(0.0, 1.0).toDouble();
-    return _engine.setVolume(normalized * 100);
+  Future<void> setVolume(double volume) async {
+    _volume = volume.clamp(0.0, 1.0).toDouble() * 100;
+    final engine = _engine;
+    if (engine != null) await engine.setVolume(_volume);
   }
 
-  Future<void> setPlaybackRate(double rate) => _engine.setRate(rate);
+  Future<void> setPlaybackRate(double rate) async {
+    _rate = rate.clamp(0.5, 3.0).toDouble();
+    final engine = _engine;
+    if (engine != null) await engine.setRate(_rate);
+  }
 
   Future<void> play(AudioSource source) async {
+    final engine = _ensureEngine();
     _hasSource = true;
     _isCompleted = false;
     _isPlaying = false;
@@ -131,31 +141,51 @@ class AudioPlayer {
             },
           )
         : media_kit.Media(source.uri);
-    await _engine.open(media, play: true);
+    await engine.open(media, play: true);
   }
 
-  Future<void> pause() => _engine.pause();
+  Future<void> pause() async {
+    final engine = _engine;
+    if (engine != null) await engine.pause();
+  }
 
-  Future<void> resume() => _engine.play();
+  Future<void> resume() async {
+    final engine = _engine;
+    if (engine != null) await engine.play();
+  }
 
-  Future<void> seek(Duration position) => _engine.seek(position);
+  Future<void> seek(Duration position) async {
+    final engine = _engine;
+    if (engine == null) return;
+    try {
+      await engine.seek(position);
+    } catch (error) {
+      // Live radio streams are commonly non-seekable. Ignore that specific
+      // limitation instead of surfacing it as a playback failure.
+      if (!error.toString().toLowerCase().contains('cannot seek')) rethrow;
+    }
+  }
 
   Future<void> stop() async {
     _hasSource = false;
     _isCompleted = false;
     _isPlaying = false;
-    await _engine.stop();
+    final engine = _engine;
+    if (engine != null) await engine.stop();
     _emitState();
   }
 
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    await _playingSubscription.cancel();
-    await _completedSubscription.cancel();
-    await _errorSubscription.cancel();
-    await _engine.dispose();
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    final engine = _engine;
+    if (engine != null) await engine.dispose();
     await _stateController.close();
+    await _positionController.close();
+    await _durationController.close();
     await _completeController.close();
     await _errorController.close();
   }
