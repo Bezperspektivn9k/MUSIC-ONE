@@ -1,5 +1,49 @@
 import 'dart:convert';
 
+/// Returns expired, malformed, and oldest cache keys that exceed the limit.
+/// Kept pure so cache retention can be tested without network access.
+List<String> lyricsCacheKeysToRemove(
+  Map<String, String> cache, {
+  DateTime? now,
+  int maxEntries = 200,
+}) {
+  final current = now ?? DateTime.now();
+  final expired = <String>[];
+  final valid = <MapEntry<String, DateTime>>[];
+
+  for (final entry in cache.entries) {
+    try {
+      final record = jsonDecode(entry.value);
+      if (record is! Map) {
+        expired.add(entry.key);
+        continue;
+      }
+      final savedAt = DateTime.tryParse(record['savedAt']?.toString() ?? '');
+      if (savedAt == null) {
+        expired.add(entry.key);
+        continue;
+      }
+      final maxAge = record['notFound'] == true
+          ? const Duration(days: 1)
+          : const Duration(days: 30);
+      if (current.difference(savedAt) >= maxAge) {
+        expired.add(entry.key);
+      } else {
+        valid.add(MapEntry(entry.key, savedAt));
+      }
+    } catch (_) {
+      expired.add(entry.key);
+    }
+  }
+
+  valid.sort((a, b) => a.value.compareTo(b.value));
+  final overflow = valid.length - maxEntries.clamp(0, 10000);
+  if (overflow > 0) {
+    expired.addAll(valid.take(overflow).map((entry) => entry.key));
+  }
+  return expired;
+}
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -131,6 +175,18 @@ class LyricsService {
   static final http.Client _client = http.Client();
   static const _userAgent = 'MUSIC ONE/2.3 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
 
+  Future<void> _pruneCache(SharedPreferences prefs) async {
+    final cache = <String, String>{};
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(_cachePrefix)) continue;
+      final value = prefs.getString(key);
+      if (value != null) cache[key] = value;
+    }
+    for (final key in lyricsCacheKeysToRemove(cache)) {
+      await prefs.remove(key);
+    }
+  }
+
   Future<TrackLyrics?> getLyrics({
     required String title,
     required String artist,
@@ -205,6 +261,7 @@ class LyricsService {
     };
     try {
       await prefs?.setString('$_cachePrefix$cacheKey', jsonEncode(cacheRecord));
+      if (prefs != null) await _pruneCache(prefs);
     } catch (_) {
       // Do not fail a successful lyrics lookup because cache persistence failed.
     }
