@@ -1,5 +1,13 @@
 # MUSIC ONE
 
+## Current 2.25 development
+
+- Artist and album search results now open contextual catalogue detail headers with artwork and identifying metadata.
+- Artist detail pages expose the existing follow/favorite-artist action and reflect its saved state.
+- Detail headers sit above the current artist/album track list, so the existing play, shuffle, queue and Favorites batch actions work with the complete loaded collection.
+- Starting a new text search clears the previous detail context.
+
+
 ## Current 2.24 development
 
 - Catalogue search results now support batch playback, shuffled playback, adding all playable results to the queue, and adding the whole visible result set to Favorites.
