@@ -3435,6 +3435,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             ),
             const SizedBox(height: 21),
+            if (_newReleases.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
+                onPlayAll: () => _playCollection(_newReleases),
+                onShuffle: () => _playCollection(_newReleases, shuffle: true)),
+              SizedBox(height: 218, child: ListView.separated(
+                scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
+                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 148 : 132))),
+            ],
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
               Material(
@@ -3473,49 +3483,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ),
               ),
             ],
-            if (_preferredGenres.isNotEmpty || _preferredArtists.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              shelfTitle(
-                'Похоже на то, что ты слушаешь',
-                onPlayAll: _personalRecommendations.isEmpty
-                    ? null
-                    : () => _playCollection(_personalRecommendations),
-                onShuffle: _personalRecommendations.isEmpty
-                    ? null
-                    : () => _playCollection(_personalRecommendations, shuffle: true),
-                onRefresh: _recommendationsLoading ? null : _loadPersonalRecommendations,
-                trailing: [
-                  ..._preferredGenres.map(_genreLabel),
-                  ..._preferredArtists.map((artist) => artist.name),
-                ].join(' · '),
-              ),
-              if (_recommendationsLoading)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator(color: _accent)),
-                )
-              else if (_personalRecommendations.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    'Пока не удалось подобрать треки. Попробуй обновить каталог или выбрать другие жанры в настройках.',
-                    style: TextStyle(color: Color(0xFF9A958B), fontSize: 12),
-                  ),
-                )
-              else
-                SizedBox(
-                  height: 218,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _personalRecommendations.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 13),
-                    itemBuilder: (context, index) => trackCard(
-                      _personalRecommendations[index],
-                      width: wide ? 148 : 132,
-                    ),
-                  ),
-                ),
-            ],
             if (_recentTracks.isNotEmpty) ...[
               const SizedBox(height: 23),
               shelfTitle(
@@ -3530,16 +3497,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 148 : 132),
               )),
-            ],
-            if (_newReleases.isNotEmpty) ...[
-              const SizedBox(height: 25),
-              shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
-                onPlayAll: () => _playCollection(_newReleases),
-                onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 218, child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 148 : 132))),
             ],
             if (_dailyMix.isNotEmpty) ...[
               const SizedBox(height: 25),
@@ -3574,8 +3531,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 148 : 132))),
               ],
             if (_showPopularShelf && _popular.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              const SizedBox(height: 27),              shelfTitle(
+              const SizedBox(height: 27),
+              shelfTitle(
                 'Популярное сейчас',
                 trailing: 'JAMENDO',
                 onTap: () => setState(() => _selectedTab = 1),
