@@ -640,6 +640,7 @@ class JamendoService {
       // tracks from artists with larger catalogues.
       'limit': '200',
       'order': 'popularity_week',
+      'track_type': 'single albumtrack',
       'audioformat': 'mp32',
     });
     return musicTracksFromJamendoRows(rows)
