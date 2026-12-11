@@ -80,6 +80,13 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.19 development
+
+- Added M3U and M3U8 playlist import from files. Extended M3U metadata restores track title, artist, and duration when present.
+- Added M3U file export alongside the existing clipboard export.
+- Imported playlists accept only HTTP/HTTPS audio streams, skip local paths and unsupported schemes, and ignore duplicate stream URLs.
+- Added parser tests for metadata, UTF-8 BOM, duplicate URLs, unsupported entries, and filename fallback.
+
 ## Current 2.18 development
 
 - Playlist multi-select now supports starting playback from only the selected, playable tracks; the selected subset becomes the playback queue and respects shuffle mode.
@@ -171,7 +178,7 @@ Install Flutter, then from the project directory:
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d windows
+flutter run -d windows --no-dds
 ```
 
 For Android, connect an Android device or start an emulator and run:
@@ -189,7 +196,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-15` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-19` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.

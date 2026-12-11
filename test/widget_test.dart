@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -680,6 +680,41 @@ void main() {
     );
 
     expect(result.map((track) => track.id), ['current']);
+  });
+
+  test('M3U parser reads extended metadata and HTTP audio URLs', () {
+    final tracks = parseM3uPlaylist(
+      '\uFEFF#EXTM3U\n#EXTINF:245,Signal - Night Drive\nhttps://cdn.example.com/night.mp3\n',
+    );
+    expect(tracks, hasLength(1));
+    expect(tracks.single.title, 'Night Drive');
+    expect(tracks.single.artist, 'Signal');
+    expect(tracks.single.duration, 245);
+    expect(tracks.single.audio, 'https://cdn.example.com/night.mp3');
+    expect(tracks.single.id, 'm3u:https://cdn.example.com/night.mp3');
+  });
+
+  test('M3U parser ignores local paths, unsupported schemes and duplicate URLs', () {
+    final tracks = parseM3uPlaylist(
+      '#EXTM3U\n'
+      '#EXTINF:90,Artist - First\nhttps://cdn.example.com/a.mp3\n'
+      'C:\\Music\\local.mp3\n'
+      'file:///music/local.mp3\n'
+      'ftp://cdn.example.com/ignored.mp3\n'
+      '#EXTINF:90,Artist - Duplicate\nhttps://CDN.example.com/a.mp3\n',
+    );
+    expect(tracks, hasLength(1));
+    expect(tracks.single.title, 'First');
+  });
+
+  test('M3U parser falls back to a URL filename when EXTINF is absent', () {
+    final tracks = parseM3uPlaylist(
+      '#EXTM3U\n# comment\nhttps://cdn.example.com/Quiet%20Road.mp3\n',
+    );
+    expect(tracks, hasLength(1));
+    expect(tracks.single.title, 'Quiet Road.mp3');
+    expect(tracks.single.artist, 'Неизвестный исполнитель');
+    expect(tracks.single.duration, 0);
   });
 
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {

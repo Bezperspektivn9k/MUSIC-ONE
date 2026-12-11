@@ -134,6 +134,80 @@ String buildM3uPlaylist(Iterable<MusicTrack> tracks) {
   return lines.join('\n');
 }
 
+/// Parses extended M3U into playable online tracks. Local paths are ignored.
+List<MusicTrack> parseM3uPlaylist(String raw) {
+  final tracks = <MusicTrack>[];
+  final seenUrls = <String>{};
+  String? pendingTitle;
+  var pendingDuration = 0;
+
+  for (final sourceLine in raw.replaceFirst('\uFEFF', '').split(RegExp(r'\r?\n'))) {
+    final line = sourceLine.trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('#EXTINF:')) {
+      final comma = line.indexOf(',');
+      if (comma < 0) {
+        pendingTitle = null;
+        pendingDuration = 0;
+        continue;
+      }
+      pendingDuration = int.tryParse(line.substring(8, comma).trim()) ?? 0;
+      pendingTitle = line.substring(comma + 1).trim();
+      continue;
+    }
+    if (line.startsWith('#')) continue;
+
+    final uri = Uri.tryParse(line);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty) {
+      pendingTitle = null;
+      pendingDuration = 0;
+      continue;
+    }
+    final audio = uri.toString();
+    if (!seenUrls.add(audio.toLowerCase())) {
+      pendingTitle = null;
+      pendingDuration = 0;
+      continue;
+    }
+
+    var title = pendingTitle ?? '';
+    var artist = '';
+    final separator = title.indexOf(' - ');
+    if (separator > 0) {
+      artist = title.substring(0, separator).trim();
+      title = title.substring(separator + 3).trim();
+    }
+    if (title.isEmpty) {
+      final segment = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
+      if (segment.isEmpty) {
+        title = 'Без названия';
+      } else {
+        try {
+          title = Uri.decodeComponent(segment);
+        } on FormatException {
+          title = segment;
+        }
+      }
+    }
+    tracks.add(MusicTrack(
+      id: 'm3u:$audio',
+      title: title,
+      artist: artist.isEmpty ? 'Неизвестный исполнитель' : artist,
+      album: '',
+      image: '',
+      audio: audio,
+      license: '',
+      shareUrl: '',
+      duration: pendingDuration > 0 ? pendingDuration : 0,
+    ));
+    pendingTitle = null;
+    pendingDuration = 0;
+  }
+  return tracks;
+}
+
 Set<String> togglePlaylistTrackSelection({
   required Iterable<String> selectedIds,
   required Iterable<MusicTrack> visibleTracks,
@@ -3152,6 +3226,65 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _exportPlaylistM3uFile(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final content = buildM3uPlaylist(tracks);
+    if (content == '#EXTM3U') {
+      _showMessage('В плейлисте нет треков с доступной ссылкой на аудио.');
+      return;
+    }
+    try {
+      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Сохранить M3U-плейлист',
+        fileName: '$safeName.m3u',
+        bytes: Uint8List.fromList(utf8.encode(content)),
+      );
+      if (path != null && mounted) _showMessage('M3U-файл «$name» сохранён.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось сохранить M3U-файл: $error');
+    }
+  }
+
+  Future<void> _importM3uPlaylist() async {
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['m3u', 'm3u8'],
+      );
+      if (picked.isEmpty) return;
+      final file = picked.single;
+      final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+      final imported = parseM3uPlaylist(raw);
+      if (imported.isEmpty) {
+        _showMessage('В M3U-файле не найдено доступных интернет-ссылок на аудио.');
+        return;
+      }
+
+      var baseName = file.name.replaceFirst(RegExp(r'\.m3u8?$', caseSensitive: false), '').trim();
+      if (baseName.isEmpty) baseName = 'Импортированный плейлист';
+      if (baseName.length > 32) baseName = baseName.substring(0, 32).trimRight();
+      var finalName = baseName;
+      var suffix = 2;
+      while (_playlists.keys.any((item) => item.toLowerCase() == finalName.toLowerCase())) {
+        final ending = ' ($suffix)';
+        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length).toInt())}$ending';
+        suffix++;
+      }
+      if (!mounted) return;
+      setState(() {
+        _playlists[finalName] = imported;
+        _activePlaylistName = finalName;
+        _selectedTab = 2;
+      });
+      await _savePlaylists();
+      if (mounted) _showMessage('Импортировано: «$finalName», ${imported.length} интернет-треков.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось импортировать M3U: $error');
+    }
+  }
+
   Future<void> _removeUnavailablePlaylistTracks(String name) async {
     final tracks = _playlists[name];
     if (tracks == null) return;
@@ -3370,6 +3503,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
           if (activeName == null) ...[
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
+            IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
             IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
           ]
           else IconButton(
@@ -3505,6 +3639,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onSelected: (action) {
                   if (action == 'json') _exportPlaylist(activeName);
                   if (action == 'm3u') _exportPlaylistM3u(activeName);
+                  if (action == 'm3uFile') _exportPlaylistM3uFile(activeName);
                   if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
                   if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
                 },
@@ -3513,6 +3648,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Копировать MUSIC ONE JSON'))),
                   PopupMenuItem(value: 'm3u', child: ListTile(
                     dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Копировать M3U'))),
+                  PopupMenuItem(value: 'm3uFile', child: ListTile(
+                    dense: true, leading: Icon(Icons.save_alt_rounded), title: Text('Сохранить M3U-файл'))),
                   PopupMenuDivider(),
                   PopupMenuItem(value: 'dedupe', child: ListTile(
                     dense: true, leading: Icon(Icons.auto_fix_high_rounded), title: Text('Удалить повторы'))),
@@ -3878,7 +4015,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.12'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.19'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
