@@ -79,7 +79,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         }).timeout(const Duration(seconds: 9));
         if (response.statusCode != 200) {
           throw HttpException(
-              'Radio Browser вернул код \${response.statusCode}.');
+              'Radio Browser вернул код ${response.statusCode}.');
         }
         return (jsonDecode(response.body) as List)
             .whereType<Map>()
@@ -96,14 +96,14 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         lastError = error;
       }
     }
-    throw Exception('Не удалось связаться с каталогом радио: \${lastError}');
+    throw Exception('Не удалось связаться с каталогом радио: ${lastError}');
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
     if (!mounted) return;
     final requestId = ++_loadRequest;
     final query = _searchController.text.trim();
-    final cacheKey = 'radio:\${query.toLowerCase()}';
+    final cacheKey = 'radio:${query.toLowerCase()}';
     final cached = _memoryCache[cacheKey];
     setState(() {
       _loading = cached == null || forceRefresh;
@@ -139,7 +139,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     setState(() => _playingRequest = true);
     try {
       await widget.onPlay!(MusicTrack(
-        id: 'radio:\${_value(item, ['stationuuid'], stream)}',
+        id: 'radio:${_value(item, ['stationuuid'], stream)}',
         title: _value(item, ['name'], 'Радиостанция'),
         artist: _value(item, ['country'], 'Интернет-радио'),
         album: 'Радио',
@@ -291,8 +291,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         ..._items.map((item) {
           final name = _value(item, ['name'], 'Радиостанция');
           final subtitle =
-              '\${_value(item, ['country'], 'Страна не указана')} · '
-              '\${_value(item, ['codec'], 'Аудио')}';
+              '${_value(item, ['country'], 'Страна не указана')} · '
+              '${_value(item, ['codec'], 'Аудио')}';
           final image = _value(item, ['favicon']);
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
