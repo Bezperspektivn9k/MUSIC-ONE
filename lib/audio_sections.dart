@@ -119,10 +119,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           break;
         case AudioSectionKind.radio:
           final uri = Uri.https('de1.api.radio-browser.info', '/json/stations/search', {
-            'limit': '40',
+            'limit': '100',
             'order': 'clickcount',
             'reverse': 'true',
             'hidebroken': 'true',
+            'lastcheckok': '1',
+            'hls': 'false',
             if (query.isNotEmpty) 'name': query,
           });
           final response = await http.get(uri, headers: {
@@ -132,7 +134,11 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           items = (jsonDecode(response.body) as List)
               .whereType<Map>()
               .map((item) => Map<String, dynamic>.from(item))
-              .where((item) => _value(item, ['name']).isNotEmpty && _value(item, ['url_resolved', 'url']).isNotEmpty)
+              .where((item) => _value(item, ['name']).isNotEmpty &&
+                  _value(item, ['url_resolved', 'url']).isNotEmpty &&
+                  _value(item, ['lastcheckok'], '1') == '1' &&
+                  _value(item, ['hls'], '0') != '1' &&
+                  const {'MP3', 'AAC', 'OGG', 'OPUS', 'WMA'}.contains('MP3'))
               .toList();
           break;
       }
@@ -158,6 +164,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   }
 
   String _xmlText(String value) => value
+      .replaceAll(RegExp(r'<!\[CDATA\['), '')
+      .replaceAll(']]>', '')
       .replaceAll('&amp;', '&').replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>').replaceAll('&quot;', '"')
       .replaceAll('&#39;', "'").replaceAll('&apos;', "'")
@@ -181,7 +189,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       '$attribute\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]',
       caseSensitive: false,
     ).firstMatch(tagMatch.group(1) ?? '');
-    return attr?.group(1) ?? '';
+    return attr == null ? '' : _xmlText(attr.group(1) ?? '');
   }
 
   int _seconds(String value) {
@@ -291,10 +299,50 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       return;
     }
     if (widget.kind == AudioSectionKind.audiobooks) {
-      final raw = item['sections'];
-      final chapters = raw is List ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : <Map<String, dynamic>>[];
+      var raw = item['sections'];
+      var chapters = raw is List ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : <Map<String, dynamic>>[];
+      // LibriVox exposes a dedicated tracks endpoint. Use it if embedded
+      // sections are missing from the audiobook search response.
+      if (chapters.isEmpty && _value(item, ['id']).isNotEmpty) {
+        try {
+          final tracksUri = Uri.https('librivox.org', '/api/feed/audiotracks', {
+            'project_id': _value(item, ['id']),
+            'format': 'json',
+          });
+          final response = await http.get(tracksUri).timeout(const Duration(seconds: 20));
+          if (response.statusCode == 200) {
+            final decoded = jsonDecode(response.body);
+            raw = decoded is Map ? decoded['sections'] : null;
+            chapters = raw is List
+                ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList()
+                : <Map<String, dynamic>>[];
+          }
+        } catch (_) {}
+      }
+      // Last fallback: parse the official LibriVox RSS feed, whose enclosure
+      // URLs point to the actual chapter audio files.
       if (chapters.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У этой книги нет доступного списка глав.')));
+        final rss = Uri.tryParse(_value(item, ['url_rss']));
+        if (rss != null && rss.hasScheme) {
+          try {
+            final response = await http.get(rss).timeout(const Duration(seconds: 20));
+            if (response.statusCode == 200) {
+              final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
+              for (final match in RegExp(r'<item\\b[^>]*>([\\s\\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
+                final block = match.group(1) ?? '';
+                final title = _rssTag(block, 'title');
+                final audio = _rssAttribute(block, 'enclosure', 'url');
+                if (title.isNotEmpty && audio.isNotEmpty) {
+                  chapters.add({'title': title, 'listen_url': audio, 'playtime': '0'});
+                }
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      chapters = chapters.where((chapter) => _value(chapter, ['listen_url', 'audio']).isNotEmpty).toList();
+      if (chapters.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось получить аудиофайлы этой книги. Попробуй другую книгу.')));
         return;
       }
       setState(() {
