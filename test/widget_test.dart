@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, removeDuplicateMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -352,6 +352,26 @@ void main() {
       tracks: tracks, query: '', sortMode: 'custom', playableOnly: true,
     ).map((track) => track.id), ['short', 'medium', 'long']);
     expect(tracks.map((track) => track.id), ['short', 'medium', 'long', 'unknown']);
+  });
+
+  test('unplayable cleanup removes only tracks without an audio URL', () {
+    final tracks = [
+      sampleTrack('available'),
+      const MusicTrack(
+        id: 'missing',
+        title: 'Missing audio',
+        artist: 'Artist',
+        album: '',
+        image: '',
+        audio: '  ',
+        license: '',
+        shareUrl: '',
+        duration: 90,
+      ),
+    ];
+    expect(removeUnplayableMusicTracks(tracks).map((track) => track.id),
+        ['available']);
+    expect(tracks.length, 2);
   });
 
   test('duplicate cleanup keeps the first occurrence and preserves order', () {
