@@ -2120,6 +2120,116 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  static const List<String> _allMoodGenres = [
+    'pop', 'rock', 'alternative', 'indie', 'indie pop', 'indie rock',
+    'electronic', 'house', 'deep house', 'techno', 'trance', 'ambient',
+    'downtempo', 'drum and bass', 'dubstep', 'disco', 'funk', 'soul',
+    'r&b', 'hip hop', 'rap', 'trap', 'lo-fi', 'jazz', 'blues',
+    'classical', 'soundtrack', 'opera', 'metal', 'heavy metal',
+    'punk', 'hardcore', 'folk', 'country', 'singer-songwriter',
+    'reggae', 'ska', 'latin', 'salsa', 'reggaeton', 'afrobeats',
+    'world', 'k-pop', 'j-pop', 'gospel', 'new age', 'acoustic',
+    'chill', 'easy listening', 'dance', 'progressive rock',
+  ];
+
+  Future<void> _showMoodGenrePicker() async {
+    final selected = Set<String>.from(_preferredGenres);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          backgroundColor: const Color(0xFF1B1A16),
+          title: const Text('Выбери свои жанры'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Отметь до пяти направлений — они будут влиять на рекомендации и музыкальные подборки.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      for (final genre in _allMoodGenres)
+                        FilterChip(
+                          label: Text(_genreLabel(genre)),
+                          selected: selected.contains(genre),
+                          selectedColor: _accent.withValues(alpha: .22),
+                          checkmarkColor: _accent,
+                          side: BorderSide(color: selected.contains(genre) ? _accent : Colors.white12),
+                          onSelected: (value) {
+                            if (value && selected.length >= 5) {
+                              _showMessage('Можно выбрать не больше пяти жанров.');
+                              return;
+                            }
+                            refresh(() {
+                              if (value) {
+                                selected.add(genre);
+                              } else {
+                                selected.remove(genre);
+                              }
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Выбрано: ${selected.length}/5',
+                    style: TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => refresh(() => selected.clear()),
+              child: const Text('Сбросить'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                setState(() {
+                  _preferredGenres
+                    ..clear()
+                    ..addAll(selected);
+                });
+                Navigator.pop(dialogContext);
+                await _savePreferredGenres();
+              },
+              child: const Text('Сохранить'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _playAlbum(MusicAlbum album) async {
+    if (album.id.trim().isEmpty) {
+      _showMessage('У этого релиза нет идентификатора в каталоге.');
+      return;
+    }
+    _showMessage('Загружаю треки альбома «${album.name}»…');
+    try {
+      final tracks = await _service.getAlbumTracks(album.id);
+      if (!mounted) return;
+      if (tracks.isEmpty) {
+        _showMessage('В этом альбоме пока нет доступных для воспроизведения треков.');
+        return;
+      }
+      await _playCollection(tracks);
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось загрузить альбом: $error');
+    }
+  }
+
   Future<void> _openGenre(String query) async {
     setState(() {
       _selectedTab = 1;
@@ -3153,7 +3263,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ? 'Добрый день'
                 : 'Добрый вечер';
 
-        Widget trackCard(MusicTrack track, {double width = 150}) => SizedBox(
+        Widget trackCard(MusicTrack track, {double width = 170}) => SizedBox(
               width: width,
               child: InkWell(
                 onTap: () => _playOrToggleTrack(track),
@@ -3233,12 +3343,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     ),
                     const SizedBox(height: 8),
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
                     const SizedBox(height: 3),
                     InkWell(
                       onTap: () => _openArtistFromTrack(track),
                       child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: _accent,
+                        style: TextStyle(fontSize: 12, color: _accent, fontWeight: FontWeight.w700,
                           decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: .45))),
                     ),
                     const SizedBox(height: 2),
@@ -3246,7 +3356,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       onTap: () => _openAlbumFromTrack(track),
                       child: Text(track.album.trim().isNotEmpty ? track.album : 'Открыть релиз',
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white38, fontSize: 9)),
+                        style: const TextStyle(color: Colors.white60, fontSize: 11, decoration: TextDecoration.underline, decorationColor: Colors.white30)),
                     ),
                   ]),
                 ),
@@ -3267,7 +3377,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -0.65),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.65),
                 )),
                 const SizedBox(width: 7),
                 if (trailing != null)
@@ -3347,8 +3457,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const Expanded(child: Text('СЛУШАЙ ПО НАСТРОЕНИЮ',
                 style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
                   fontWeight: FontWeight.w800, letterSpacing: 1.6))),
-              Text('ВЫБЕРИ СВОЁ', style: TextStyle(color: _accent.withValues(alpha: .8),
-                fontSize: 9, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+              TextButton.icon(
+                onPressed: _showMoodGenrePicker,
+                icon: Icon(Icons.tune_rounded, color: _accent, size: 14),
+                label: Text('ВЫБЕРИ СВОЁ', style: TextStyle(color: _accent,
+                  fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7)),
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              ),
             ]),
             const SizedBox(height: 11),
             SizedBox(
@@ -3407,10 +3523,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
                 onPlayAll: () => _playCollection(_newReleases),
                 onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 218, child: ListView.separated(
+              SizedBox(height: 246, child: ListView.separated(
                 scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 148 : 132))),
+                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 174 : 154))),
             ],
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
@@ -4119,7 +4235,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     : _coverPlaceholder())),
                 title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Воспроизвести альбом по порядку',
+                      onPressed: () => _playAlbum(album),
+                      icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 29),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: _accent),
+                  ],
+                ),
                 onTap: () => _openCatalogTracks(
                   () => _service.getAlbumTracks(album.id),
                   album.name,
@@ -4779,6 +4905,45 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       'indie': 'Инди',
       'folk': 'Фолк',
       'reggae': 'Регги',
+      'alternative': 'Альтернатива',
+      'indie pop': 'Инди-поп',
+      'indie rock': 'Инди-рок',
+      'house': 'Хаус',
+      'deep house': 'Дип-хаус',
+      'techno': 'Техно',
+      'trance': 'Транс',
+      'downtempo': 'Даунтемпо',
+      'drum and bass': 'Драм-н-бейс',
+      'dubstep': 'Дабстеп',
+      'disco': 'Диско',
+      'funk': 'Фанк',
+      'soul': 'Соул',
+      'r&b': 'R&B',
+      'rap': 'Рэп',
+      'trap': 'Трэп',
+      'lo-fi': 'Лоу-фай',
+      'blues': 'Блюз',
+      'soundtrack': 'Саундтреки',
+      'opera': 'Опера',
+      'heavy metal': 'Хэви-метал',
+      'punk': 'Панк',
+      'hardcore': 'Хардкор',
+      'country': 'Кантри',
+      'singer-songwriter': 'Авторская песня',
+      'ska': 'Ска',
+      'latin': 'Латина',
+      'salsa': 'Сальса',
+      'reggaeton': 'Реггетон',
+      'afrobeats': 'Афробит',
+      'world': 'Этническая музыка',
+      'k-pop': 'K-pop',
+      'j-pop': 'J-pop',
+      'gospel': 'Госпел',
+      'new age': 'Нью-эйдж',
+      'acoustic': 'Акустика',
+      'easy listening': 'Лёгкая музыка',
+      'dance': 'Танцевальная',
+      'progressive rock': 'Прогрессивный рок',
     };
     return labels[value] ?? value;
   }
@@ -4833,10 +4998,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final genre in <String>[
-                  'pop', 'rock', 'electronic', 'hip hop', 'jazz', 'chill',
-                  'ambient', 'classical', 'metal', 'indie', 'folk', 'reggae',
-                ])
+                for (final genre in _allMoodGenres)
                   FilterChip(
                     label: Text(_genreLabel(genre)),
                     selected: _preferredGenres.contains(genre),
