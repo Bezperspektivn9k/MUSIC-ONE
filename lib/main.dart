@@ -703,6 +703,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _dailyMix = [];
   List<MusicTrack> _monthlyMix = [];
   List<MusicTrack> _newReleases = [];
+  Map<String, List<MusicTrack>> _genreDiscoveries = {};
   List<String> _preferredGenres = [];
   List<MusicArtist> _preferredArtists = [];
   MusicArtist? _catalogDetailArtist;
@@ -926,6 +927,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _loadPersonalRecommendations();
       await _refreshHomeMixes();
       await _loadNewReleases();
+      await _loadGenreDiscoveries();
     } catch (_) {}
   }
 
@@ -933,6 +935,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('music_one_preferred_genres', _preferredGenres);
     await _loadPersonalRecommendations();
+    await _loadGenreDiscoveries();
+  }
+
+  Future<void> _loadGenreDiscoveries() async {
+    final genres = _preferredGenres.take(5).toList();
+    if (genres.isEmpty) { if (mounted) setState(() => _genreDiscoveries = {}); return; }
+    final listened = _listeningHistory.map((event) => event.track.id).toSet();
+    final results = <String, List<MusicTrack>>{};
+    for (final genre in genres) {
+      try {
+        final tracks = await _service.search(genre);
+        results[genre] = tracks.where((track) => !listened.contains(track.id)).take(12).toList();
+      } catch (_) { results[genre] = []; }
+    }
+    if (mounted) setState(() => _genreDiscoveries = results);
   }
 
   Future<void> _loadNewReleases() async {
@@ -1056,8 +1073,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (_preferredGenres.contains(genre)) {
         _preferredGenres.remove(genre);
       } else {
-        if (_preferredGenres.length >= 4) {
-          _showMessage('Выбери не больше четырёх любимых жанров.');
+        if (_preferredGenres.length >= 5) {
+          _showMessage('Выбери не больше пяти любимых жанров.');
           return;
         }
         _preferredGenres.add(genre);
@@ -3321,31 +3338,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ]),
             );
 
-        Widget quickTile(MusicTrack track, int index) => Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: index == 0 ? 6 : 0, left: index == 1 ? 6 : 0),
-                child: Material(
-                  color: const Color(0xFF211F1B),
-                  borderRadius: BorderRadius.circular(5),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => _playOrToggleTrack(track),
-                    child: SizedBox(height: 58, child: Row(children: [
-                      SizedBox(width: 58, height: 58,
-                        child: track.image.isNotEmpty
-                            ? Image.network(track.image, fit: BoxFit.cover,
-                                errorBuilder: (context, error, stack) => _coverPlaceholder())
-                            : _coverPlaceholder()),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-                      const SizedBox(width: 8),
-                    ])),
-                  ),
-                ),
-              ),
-            );
-
         return ListView(
           padding: EdgeInsets.fromLTRB(wide ? 38 : 18, 28, wide ? 38 : 18, 42),
           children: [
@@ -3569,6 +3561,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 148 : 132))),
             ],
+            for (final entry in _genreDiscoveries.entries)
+              if (entry.value.isNotEmpty) ...[
+                const SizedBox(height: 25),
+                shelfTitle('Больше из жанра «${_genreLabel(entry.key)}»',
+                  trailing: 'НОВОЕ ДЛЯ ТЕБЯ',
+                  onPlayAll: () => _playCollection(entry.value),
+                  onShuffle: () => _playCollection(entry.value, shuffle: true)),
+                SizedBox(height: 218, child: ListView.separated(
+                  scrollDirection: Axis.horizontal, itemCount: entry.value.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 13),
+                  itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 148 : 132))),
+              ],
             if (_showPopularShelf && _popular.isNotEmpty) ...[
               const SizedBox(height: 16),
               const SizedBox(height: 27),              shelfTitle(
