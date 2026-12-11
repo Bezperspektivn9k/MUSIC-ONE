@@ -4757,29 +4757,65 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
       children: [
-        Row(children: [
-          Expanded(child: Text(
-            activeName == '__downloads__' ? 'Офлайн-загрузки' :
-            activeName == '__favorites__' ? 'Избранное' :
-            activeName == '__recent__' ? 'Недавно прослушано' :
-            activeName == '__blacklist__' ? 'Чёрный список' :
-            activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
-            style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
-          if (activeName == null) ...[
-            IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
-            IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
-            IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
-          ]
-          else IconButton(
-            tooltip: 'Все плейлисты',
-            onPressed: () => setState(() {
-              _activePlaylistName = null;
-              _playlistSelectionMode = false;
-              _selectedPlaylistTrackIds.clear();
-            }),
-            icon: const Icon(Icons.arrow_back_rounded),
+        Container(
+          padding: const EdgeInsets.fromLTRB(17, 15, 12, 15),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [const Color(0xFF20251D), const Color(0xFF151713).withValues(alpha: .92)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _accent.withValues(alpha: .16)),
+            boxShadow: [
+              BoxShadow(color: _accent.withValues(alpha: .045), blurRadius: 22, spreadRadius: 1),
+            ],
           ),
-        ]),
+          child: Row(children: [
+            Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                color: _accent.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                activeName == '__favorites__' ? Icons.favorite_rounded :
+                activeName == '__downloads__' ? Icons.download_done_rounded :
+                activeName == '__recent__' ? Icons.history_rounded :
+                activeName == '__blacklist__' ? Icons.block_rounded :
+                Icons.library_music_rounded,
+                color: _accent,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 13),
+            Expanded(child: Text(
+              activeName == '__downloads__' ? 'Офлайн-загрузки' :
+              activeName == '__favorites__' ? 'Избранное' :
+              activeName == '__recent__' ? 'Недавно прослушано' :
+              activeName == '__blacklist__' ? 'Чёрный список' :
+              activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 25, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.55),
+            )),
+            if (activeName == null) ...[
+              IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
+              IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
+              IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
+            ]
+            else IconButton(
+              tooltip: 'Все плейлисты',
+              onPressed: () => setState(() {
+                _activePlaylistName = null;
+                _playlistSelectionMode = false;
+                _selectedPlaylistTrackIds.clear();
+              }),
+              icon: const Icon(Icons.arrow_back_rounded),
+            ),
+          ]),
+        ),
         const SizedBox(height: 7),
         Text(
           activeName == null
@@ -6175,7 +6211,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   color: _isFavorite(track) ? _accent : const Color(0xFF938E85),
                 ),
               ),
-              const Spacer(),
               IconButton(
                 tooltip: 'Действия с треком',
                 onPressed: () => _showTrackActions(track),
@@ -6187,6 +6222,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: Icon(Icons.shuffle_rounded, size: 17,
                   color: _shuffle ? _accent : const Color(0xFF938E85)),
               ),
+              IconButton(
+                tooltip: 'Очередь воспроизведения · ${_queue.length} треков',
+                visualDensity: VisualDensity.compact,
+                onPressed: _openQueueSheet,
+                icon: const Icon(Icons.queue_music_rounded, size: 22),
+              ),
+              const Spacer(),
             ],
             IconButton(
               tooltip: 'Предыдущий трек',
@@ -6216,15 +6258,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
             if (!compact) ...[
               IconButton(
-                tooltip: 'Повтор очереди',
-                onPressed: () {
-                  setState(() { _repeatAll = !_repeatAll; if (_repeatAll) _repeatOne = false; });
-                  _schedulePlaybackSessionSave();
-                },
-                icon: Icon(Icons.repeat_rounded, size: 17,
-                  color: _repeatAll ? _accent : const Color(0xFF938E85)),
-              ),
-              IconButton(
                 tooltip: 'Повтор текущего трека',
                 onPressed: () {
                   setState(() { _repeatOne = !_repeatOne; if (_repeatOne) _repeatAll = false; });
@@ -6233,16 +6266,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: Icon(Icons.repeat_one_rounded, size: 17,
                   color: _repeatOne ? _accent : const Color(0xFF938E85)),
               ),
-              const Spacer(),
               IconButton(
-                tooltip: 'Очередь воспроизведения (${_queue.length})',
-                visualDensity: VisualDensity.compact,
-                onPressed: _openQueueSheet,
-                icon: const Icon(Icons.queue_music_rounded, size: 22),
+                tooltip: 'Повтор очереди',
+                onPressed: () {
+                  setState(() { _repeatAll = !_repeatAll; if (_repeatAll) _repeatOne = false; });
+                  _schedulePlaybackSessionSave();
+                },
+                icon: Icon(Icons.repeat_rounded, size: 17,
+                  color: _repeatAll ? _accent : const Color(0xFF938E85)),
               ),
+              const Spacer(),
               const Icon(Icons.volume_down_rounded, size: 20, color: Color(0xFF938E85)),
               SizedBox(
-                width: 145,
+                width: 290,
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 4,
@@ -7119,18 +7155,6 @@ class _SongScreenState extends State<SongScreen> {
             _transportButton(Icons.skip_next_rounded, onPressed: widget.onNext, size: 36, tooltip: 'Следующий трек'),
             const SizedBox(width: 8),
             _transportButton(
-              Icons.repeat_rounded,
-              onPressed: () {
-                setState(() {
-                  _repeatAll = !_repeatAll;
-                  if (_repeatAll) _repeat = false;
-                });
-                widget.onRepeatAllChanged(_repeatAll);
-              },
-              color: _repeatAll ? widget.accent : Colors.white54,
-              tooltip: 'Повтор всей очереди',
-            ),
-            _transportButton(
               Icons.repeat_one_rounded,
               onPressed: () {
                 setState(() {
@@ -7141,6 +7165,18 @@ class _SongScreenState extends State<SongScreen> {
               },
               color: _repeat ? widget.accent : Colors.white54,
               tooltip: 'Повтор трека',
+            ),
+            _transportButton(
+              Icons.repeat_rounded,
+              onPressed: () {
+                setState(() {
+                  _repeatAll = !_repeatAll;
+                  if (_repeatAll) _repeat = false;
+                });
+                widget.onRepeatAllChanged(_repeatAll);
+              },
+              color: _repeatAll ? widget.accent : Colors.white54,
+              tooltip: 'Повтор всей очереди',
             ),
           ],
         ),
@@ -7354,9 +7390,14 @@ class _SongScreenState extends State<SongScreen> {
                                         Row(
                                           children: [
                                             const Expanded(
-                                              child: Text('ДАЛЕЕ В ОЧЕРЕДИ', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.queue_music_rounded, color: Color(0xFFD7FF3F), size: 19),
+                                                  SizedBox(width: 9),
+                                                  Text('Далее в очереди', style: TextStyle(fontSize: 15, letterSpacing: .2, fontWeight: FontWeight.w800)),
+                                                ],
+                                              ),
                                             ),
-                                            Text('${widget.queue.length} треков', style: const TextStyle(color: Colors.white38, fontSize: 11)),
                                             const SizedBox(width: 8),
                                             IconButton(
                                               tooltip: 'Очистить очередь',
