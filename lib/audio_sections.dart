@@ -249,7 +249,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         lastError = error;
       }
     }
-    throw Exception('Не удалось связаться с каталогом радио: ${lastError}');
+    throw Exception('Не удалось связаться с каталогом радио: $lastError');
   }
 
   Future<void> _load({bool refresh = false}) async {
