@@ -2939,7 +2939,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ..headers['Accept'] = 'audio/mpeg,audio/mp4,audio/aac,audio/*;q=0.9,*/*;q=0.5'
         ..headers['Accept-Encoding'] = 'identity'
         ..headers['Connection'] = 'keep-alive';
-      final response = await client.send(request).timeout(const Duration(seconds: 90));
+      final response = await client.send(request).timeout(const Duration(seconds: 60));
       if (response.statusCode != 200 && response.statusCode != 206) {
         throw HttpException('Аудиосервер вернул код ${response.statusCode}.');
       }
