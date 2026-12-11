@@ -57,19 +57,6 @@ class AccountService {
       value is double ||
       (value is List && value.every((item) => item is String));
 
-  static bool _sameStringList(Object? first, Object? second) {
-    if (first is! List || second is! List ||
-        !first.every((item) => item is String) ||
-        !second.every((item) => item is String) ||
-        first.length != second.length) {
-      return false;
-    }
-    for (var i = 0; i < first.length; i++) {
-      if (first[i] != second[i]) return false;
-    }
-    return true;
-  }
-
   static bool _sameValue(Object? first, Object? second) {
     if (first is List && second is List) {
       if (first.length != second.length) return false;
