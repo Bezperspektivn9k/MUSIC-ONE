@@ -5199,35 +5199,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
           ],
         ] else ...[
-          if (smartMixes.isNotEmpty) ...[
-            const Text('УМНЫЕ ПОДБОРКИ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
-            const SizedBox(height: 9),
-            ...smartMixes.map((mix) => Card(
-              color: const Color(0xFF171512),
-              child: ListTile(
-                leading: Container(
-                  width: 42, height: 42,
-                  decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-                  child: Icon(switch (mix.id) {
-                    'fresh_favorites' => Icons.favorite_border_rounded,
-                    'quick_listen' => Icons.bolt_rounded,
-                    'deep_listen' => Icons.headphones_rounded,
-                    'artist_radio' => Icons.radio_rounded,
-                    _ => Icons.auto_awesome_rounded,
-                  }, color: _accent),
-                ),
-                title: Text(mix.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('${mix.description} · ${mix.tracks.length} треков', maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => setState(() {
-                  _activePlaylistName = '__smart_${mix.id}__';
-                  _playlistSelectionMode = false;
-                  _selectedPlaylistTrackIds.clear();
-                }),
-              ),
-            )),
-            const SizedBox(height: 10),
-          ],
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
