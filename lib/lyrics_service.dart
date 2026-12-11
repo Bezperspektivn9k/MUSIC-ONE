@@ -87,6 +87,38 @@ int activeLyricsLineIndex(List<LyricsLine> lines, Duration position) {
   return active;
 }
 
+/// Estimates the currently sung character inside the active line.
+///
+/// LRCLIB normally provides line timestamps rather than word/character timing,
+/// so this distributes the line's available time across its Unicode runes.
+/// A short fallback window is used for the final line when track duration is
+/// unavailable. The result is an estimate, not source-provided phoneme timing.
+int activeLyricsCharacterIndex(
+  List<LyricsLine> lines,
+  Duration position, {
+  Duration trackDuration = Duration.zero,
+}) {
+  final lineIndex = activeLyricsLineIndex(lines, position);
+  if (lineIndex < 0) return -1;
+
+  final line = lines[lineIndex];
+  final runeCount = line.text.runes.length;
+  if (runeCount == 0) return -1;
+
+  final start = line.timestamp;
+  final end = lineIndex + 1 < lines.length
+      ? lines[lineIndex + 1].timestamp
+      : trackDuration > start
+          ? trackDuration
+          : start + Duration(seconds: runeCount < 32 ? 4 : (runeCount / 8).ceil());
+  final spanMicros = (end - start).inMicroseconds;
+  if (spanMicros <= 0) return 0;
+
+  final elapsedMicros = (position - start).inMicroseconds;
+  final progress = (elapsedMicros / spanMicros).clamp(0.0, 0.999999);
+  return (progress * runeCount).floor().clamp(0, runeCount - 1);
+}
+
 class LyricsService {
   static const _baseUrl = 'https://lrclib.net/api';
   static const _cachePrefix = 'music_one_lyrics_cache_';
