@@ -3596,14 +3596,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _openArtistFromSongScreen(MusicTrack track) async {
-    Navigator.of(context).maybePop();
-    await Future<void>.delayed(Duration.zero);
+    await Navigator.of(context).maybePop();
     if (mounted) await _openArtistFromTrack(track);
   }
 
   Future<void> _openAlbumFromSongScreen(MusicTrack track) async {
-    Navigator.of(context).maybePop();
-    await Future<void>.delayed(Duration.zero);
+    await Navigator.of(context).maybePop();
     if (mounted) await _openAlbumFromTrack(track);
   }
 
