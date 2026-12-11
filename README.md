@@ -80,6 +80,13 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.17 development
+
+- Added search across custom playlist names, track titles, artists, and albums in the Library playlist manager.
+- Added playlist sorting by saved order, name ascending/descending, track count, and total known listening duration. Sorting works on a copy and never changes saved playlist order.
+- Added visible/total playlist counts, a clear-search action, and a helpful no-results state.
+- Added regression tests for playlist search, sorting, empty results, and source-order preservation.
+
 ## Current 2.16 development
 
 - Removed the playback-launch counter from the Profile page; favorites and custom playlist counts remain as the useful collection summary.
