@@ -476,7 +476,9 @@ class JamendoService {
   static final http.Client _client = http.Client();
   static final Map<String, _JamendoResponseCacheEntry> _responseCache = {};
   static final Map<String, Future<List<Map<String, dynamic>>>> _inFlightRequests = {};
-  static const int _maxCachedResponses = 160;
+  // Keep the in-memory catalogue cache bounded: album responses can contain
+  // hundreds of nested track objects each.
+  static const int _maxCachedResponses = 48;
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
   static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
@@ -845,6 +847,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   List<MusicAlbum> _artistAlbumResults = [];
+  int _trackListVisibleLimit = 40;
   int _artistProfileTab = 0;
   String _artistTrackFilter = 'all';
   List<MusicArtist> _similarArtistResults = [];
@@ -2610,6 +2613,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _catalogDetailArtist = artist;
       _catalogDetailAlbum = album;
       _searchResults = List<MusicTrack>.of(initialTracks);
+      _trackListVisibleLimit = 40;
       _searchError = null;
       _catalogError = null;
       _catalogLoading = true;
@@ -6409,7 +6413,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     if (tracks.isEmpty) return _messageState('Композиции не найдены', 'Попробуй позже.');
 
-    final rows = tracks.map((track) {
+    // Album endpoints can return up to 200 tracks. Building every row and
+    // starting every cover image request at once can freeze the Windows UI.
+    // Render a small first page and let the user reveal more when needed.
+    final visibleTracks = tracks.take(_trackListVisibleLimit).toList();
+    final rows = visibleTracks.map((track) {
         final current = _currentTrack?.id == track.id;
         final favorite = _isFavorite(track);
         return Container(
@@ -6524,6 +6532,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _catalogBatchActions(tracks),
           ],
           ...rows,
+          if (tracks.length > visibleTracks.length)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    _trackListVisibleLimit = (_trackListVisibleLimit + 40)
+                        .clamp(0, tracks.length);
+                  }),
+                  icon: const Icon(Icons.expand_more_rounded),
+                  label: Text('Показать ещё (${tracks.length - visibleTracks.length})'),
+                ),
+              ),
+            ),
         ],
       );
     }
