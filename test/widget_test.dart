@@ -169,6 +169,47 @@ void main() {
     expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
   });
 
+  test('library search matches title, artist, and album without changing source order', () {
+    final tracks = [
+      MusicTrack(id: 'b', title: 'Zulu', artist: 'North Star', album: 'Blue Hour', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'a', title: 'Afterglow', artist: 'Night Signal', album: 'City Lights', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'c', title: 'Quiet Road', artist: 'Another Artist', album: 'Night Drive', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 180),
+    ];
+
+    final filtered = filterAndSortLibraryTracks(
+      tracks: tracks,
+      query: 'night',
+      sortMode: 'custom',
+    );
+
+    expect(filtered.map((track) => track.id).toList(), ['a', 'c']);
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
+  });
+
+  test('library sorting supports title, artist, and longest duration', () {
+    final tracks = [
+      MusicTrack(id: 'b', title: 'Zulu', artist: 'North Star', album: '', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'a', title: 'Afterglow', artist: 'Night Signal', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'c', title: 'Quiet Road', artist: 'Another Artist', album: '', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 180),
+    ];
+
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'title')
+          .map((track) => track.id).toList(),
+      ['a', 'c', 'b'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'artist')
+          .map((track) => track.id).toList(),
+      ['c', 'b', 'a'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'duration')
+          .map((track) => track.id).toList(),
+      ['a', 'c', 'b'],
+    );
+  });
+
   test('synced lyrics parser sorts timestamps and handles fractional seconds', () {
     final lines = parseSyncedLyrics(
       '[00:02.5]Second line\n[00:01.25]First line\n[00:03.000]Third line',
