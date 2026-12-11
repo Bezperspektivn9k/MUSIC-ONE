@@ -416,8 +416,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             Uri.https(host, '/json/stations/search', {
               'limit': '$pageSize',
               'offset': '$offset',
-              'order': section == 'world' ? 'name' : 'clickcount',
-              'reverse': section == 'world' ? 'false' : 'true',
+              'order': 'clickcount',
+              'reverse': 'true',
               'hidebroken': 'true',
               'lastcheckok': '1',
               if (query.isNotEmpty) 'name': query,
@@ -610,7 +610,17 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           if (health == null) return 1; // ещё не проверенные — следом
           return 2; // недоступные — внизу
         }
-        return rank(a).compareTo(rank(b));
+
+        final healthOrder = rank(a).compareTo(rank(b));
+        if (healthOrder != 0) return healthOrder;
+
+        int popularity(Map<String, dynamic> station) {
+          final value = station['clickcount'];
+          if (value is num) return value.toInt();
+          return int.tryParse(value?.toString() ?? '') ?? 0;
+        }
+
+        return popularity(b).compareTo(popularity(a));
       });
     return ListView(
       padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 26, wide ? 34 : 18, 38),
