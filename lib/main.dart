@@ -420,7 +420,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _stateSubscription = _player.onPlayerStateChanged.listen((state) {
       if (mounted) {
         setState(() => _playerState = state);
-        if (state == PlayerState.paused || state == PlayerState.stopped) {
+        if (state == PlayerState.paused) {
+          // A pause is an intentional stopping point: persist it immediately.
+          _sessionSaveTimer?.cancel();
+          _sessionSaveTimer = null;
+          _savePlaybackSession();
+        } else if (state == PlayerState.stopped) {
           _schedulePlaybackSessionSave();
         }
       }
@@ -698,7 +703,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   void _schedulePlaybackSessionSave() {
     if (!_sessionRestored || _sessionSaveTimer?.isActive == true) return;
-    _sessionSaveTimer = Timer(const Duration(seconds: 5), () {
+    // Persist often enough that an unexpected app close loses at most a
+    // small amount of progress, without writing on every audio position tick.
+    _sessionSaveTimer = Timer(const Duration(seconds: 1), () {
       _sessionSaveTimer = null;
       _savePlaybackSession();
     });
@@ -1491,7 +1498,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final resumeAt = track.id == _currentTrack?.id
         ? _pendingResumePosition
         : Duration.zero;
-    _pendingResumePosition = Duration.zero;
     setState(() {
       _currentTrack = track;
       _position = Duration.zero;
@@ -1507,6 +1513,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         await _player.seek(resumeAt);
         if (mounted) setState(() => _position = resumeAt);
       }
+      // Keep the restored position until playback and seek have both
+      // succeeded, so an early autosave cannot replace it with zero.
+      _pendingResumePosition = Duration.zero;
       _schedulePlaybackSessionSave();
     } catch (error) {
       _showMessage('Ошибка воспроизведения: $error');
