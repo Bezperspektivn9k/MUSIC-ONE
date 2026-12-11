@@ -64,6 +64,13 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - The clear action removes upcoming tracks while preserving the currently playing track; an empty-queue state explains how to add tracks.
 - Queue edits continue to use the existing playback-session persistence, so the updated order is saved and restored on the next launch.
 
+## Current 2.5 development
+
+- Added instant search inside favorites, listening history, and individual playlists; matches track title, artist, and album.
+- Added collection sorting by original order, title, artist, or longest duration. Sorting works on a copy and never changes the saved playlist order.
+- Play-all and shuffle actions use the currently filtered and sorted results, so a focused search can be played as its own collection.
+- Added unit coverage for collection filtering, sorting, and preserving the original order.
+
 ## Music catalogue
 
 The initial catalogue provider is [Jamendo](https://www.jamendo.com/), which focuses on independent music. This is not a mirror of Spotify or YouTube Music and does not provide their commercial catalogues. Track availability and permitted use depend on the individual track's licence and the provider's terms.
@@ -96,7 +103,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-4` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-5` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
