@@ -102,14 +102,17 @@ ListeningSummary buildListeningSummary(
   }
 
   final today = now ?? DateTime.now();
-  final todayDate = DateTime(today.year, today.month, today.day);
+  final todayDate = DateTime.utc(today.year, today.month, today.day);
   final sevenDays = List<DailyListeningCount>.generate(7, (index) {
     final date = todayDate.subtract(Duration(days: 6 - index));
     return DailyListeningCount(date, daily[_dayKey(date)] ?? 0);
   });
   final playsLastSevenDays = sevenDays.fold<int>(0, (sum, item) => sum + item.plays);
 
-  final activeDates = daily.keys.map((key) => DateTime.parse(key)).toList()
+  final activeDates = daily.keys.map((key) {
+    final parts = key.split('-').map(int.parse).toList();
+    return DateTime.utc(parts[0], parts[1], parts[2]);
+  }).toList()
     ..sort();
   final activeKeys = daily.keys.toSet();
   var currentStreak = 0;
