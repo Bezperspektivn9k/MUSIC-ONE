@@ -792,13 +792,91 @@ class MusicOneApp extends StatelessWidget {
           // Use the native Windows UI font for cleaner desktop text rendering;
           // keep the platform default font on Android and other platforms.
           fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF0D0F0D),
+          scaffoldBackgroundColor: const Color(0xFF0B0D0B),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
             brightness: Brightness.dark,
-            surface: const Color(0xFF171512),
+            surface: const Color(0xFF141814),
+          ).copyWith(
+            surfaceContainerLowest: const Color(0xFF0B0D0B),
+            surfaceContainerLow: const Color(0xFF111511),
+            surfaceContainer: const Color(0xFF171D17),
+            surfaceContainerHigh: const Color(0xFF1D241D),
+            outline: const Color(0xFF303830),
           ),
-          dividerColor: Colors.white.withValues(alpha: .07),
+          dividerColor: Colors.white.withValues(alpha: .065),
+          cardTheme: CardThemeData(
+            color: const Color(0xFF151B15),
+            elevation: 0,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: Colors.white.withValues(alpha: .055)),
+            ),
+          ),
+          listTileTheme: const ListTileThemeData(
+            iconColor: Color(0xFF9BA397),
+            textColor: Color(0xFFE9EEE7),
+            minVerticalPadding: 8,
+          ),
+          chipTheme: ChipThemeData(
+            backgroundColor: const Color(0xFF1A211A),
+            selectedColor: defaultAccent.withValues(alpha: .16),
+            side: BorderSide(color: Colors.white.withValues(alpha: .07)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          dialogTheme: DialogThemeData(
+            backgroundColor: const Color(0xFF171D17),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          ),
+          bottomSheetTheme: const BottomSheetThemeData(
+            backgroundColor: Color(0xFF151B15),
+            surfaceTintColor: Colors.transparent,
+            showDragHandle: true,
+            dragHandleColor: Color(0xFF596357),
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: defaultAccent,
+              foregroundColor: const Color(0xFF10140E),
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFE7ECE5),
+              side: BorderSide(color: Colors.white.withValues(alpha: .12)),
+              minimumSize: const Size(0, 42),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              foregroundColor: defaultAccent,
+              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+            ),
+          ),
+          progressIndicatorTheme: const ProgressIndicatorThemeData(
+            color: defaultAccent,
+            linearTrackColor: Color(0xFF293229),
+            circularTrackColor: Color(0xFF293229),
+          ),
+          popupMenuTheme: PopupMenuThemeData(
+            color: const Color(0xFF1A211A),
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+              side: BorderSide(color: Colors.white.withValues(alpha: .08)),
+            ),
+          ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
             fillColor: const Color(0xFF171A17),
@@ -818,7 +896,10 @@ class MusicOneApp extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           navigationBarTheme: NavigationBarThemeData(
-            height: 68,
+            height: 72,
+            backgroundColor: const Color(0xFF101510),
+            surfaceTintColor: Colors.transparent,
+            indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
             labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
               fontSize: 10,
               fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
@@ -3819,11 +3900,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ', 'СТАНЦИИ СО ВСЕГО МИРА']
                 .elementAt(_selectedTab.clamp(0, 5).toInt());
     return Container(
-      height: 70,
-      padding: const EdgeInsets.symmetric(horizontal: 26),
+      height: 76,
+      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 760 ? 17 : 30),
       decoration: BoxDecoration(
-        color: const Color(0xFF0D0F0D).withValues(alpha: .96),
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: .055))),
+        color: const Color(0xFF0B0D0B).withValues(alpha: .97),
+        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: .065))),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 18, offset: const Offset(0, 5))],
       ),
       child: Row(children: [
         if (_catalogDetailArtist != null || _catalogDetailAlbum != null)
@@ -3837,7 +3919,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.25)),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -.45)),
             const SizedBox(height: 3),
             Text(subtitle, maxLines: 1, style: TextStyle(color: _accent.withValues(alpha: .78),
               fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.55)),
@@ -3946,7 +4028,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               width: width,
               child: InkWell(
                 onTap: () => _openAlbumFromTrack(track),
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(16),
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3957,7 +4039,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         aspectRatio: 1,
                         child: Stack(fit: StackFit.expand, children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(15),
                           child: track.image.isNotEmpty
                               ? Image.network(track.image, fit: BoxFit.cover,
                     cacheWidth: 320,
@@ -4007,7 +4089,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         ]),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 11),
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 15,
@@ -6851,10 +6933,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onTap: _openSongScreen,
         child: Row(children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: BorderRadius.circular(11),
             child: SizedBox(
-              width: 54,
-              height: 54,
+              width: 56,
+              height: 56,
               child: track.image.isNotEmpty
                   ? Image.network(track.image, fit: BoxFit.cover,
                     cacheWidth: 144,
@@ -6878,12 +6960,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
       return Container(
+        margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF111410),
-          border: Border(top: BorderSide(color: _accent.withValues(alpha: .13), width: .9)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, -7))],
+          color: const Color(0xFF151B15),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _accent.withValues(alpha: .13), width: .9),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
         ),
-        padding: EdgeInsets.fromLTRB(compact ? 9 : 18, 11, compact ? 9 : 18, 8),
+        padding: EdgeInsets.fromLTRB(compact ? 8 : 18, 10, compact ? 8 : 18, 7),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             if (compact)
@@ -7077,20 +7161,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 7 : 9, vertical: 2),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(14),
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             dense: true,
             minLeadingWidth: 22,
             contentPadding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 14 : 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             selected: selected,
-            selectedTileColor: const Color(0xFF211F1B),
-            leading: Icon(icon, size: 18, color: selected ? _accent : const Color(0xFF969188)),
+            selectedTileColor: _accent.withValues(alpha: .105),
+            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF969188)),
             title: _sidebarCollapsed ? null : Text(label, style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: selected ? Colors.white : const Color(0xFFAAA49A),
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
             )),
             onTap: () {
               if (index == 1 &&
@@ -7118,8 +7202,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _desktopSidebar() => Container(
         width: _sidebarCollapsed ? 66 : _sidebarWidth,
         decoration: const BoxDecoration(
-          color: Color(0xFF0B0A09),
-          border: Border(right: BorderSide(color: Color(0xFF24211D), width: .7)),
+          color: Color(0xFF090C09),
+          border: Border(right: BorderSide(color: Color(0xFF222A22), width: .8)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 16),
@@ -7129,8 +7213,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               mainAxisAlignment: _sidebarCollapsed ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 if (!_sidebarCollapsed) ...[
-                  Icon(Icons.graphic_eq_rounded, color: _accent, size: 21),
-                  const SizedBox(width: 9),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: _accent.withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: _accent.withValues(alpha: .18)),
+                    ),
+                    child: Icon(Icons.graphic_eq_rounded, color: _accent, size: 20),
+                  ),
+                  const SizedBox(width: 10),
                   const Expanded(child: Text('MUSIC ONE', style: TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
                   IconButton(
@@ -7155,7 +7248,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ],
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 25),
+          if (!_sidebarCollapsed)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text('МЕНЮ', style: TextStyle(
+                color: Color(0xFF687267), fontSize: 9,
+                letterSpacing: 1.6, fontWeight: FontWeight.w800,
+              )),
+            ),
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
@@ -7190,7 +7291,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
             _miniPlayer(),
             NavigationBar(
-              backgroundColor: const Color(0xFF10130F),
+              backgroundColor: const Color(0xFF101510),
+              surfaceTintColor: Colors.transparent,
               indicatorColor: _accent.withValues(alpha: .16),
               selectedIndex: _selectedTab > 4 ? 4 : _selectedTab,
               onDestinationSelected: (index) {
