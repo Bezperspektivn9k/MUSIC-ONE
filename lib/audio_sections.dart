@@ -291,7 +291,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     return false;
   }
 
-  Future<void> _checkAllStations() async {
+  Future<void> _checkAllStations({bool force = false}) async {
     if (_checkingStations || _stations.isEmpty) return;
     final stations = List<Map<String, dynamic>>.from(_stations);
     final now = DateTime.now();
@@ -301,7 +301,8 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     for (final station in stations) {
       final id = _id(station);
       final checkedAt = _stationCheckedAt[id];
-      final isFresh = checkedAt != null &&
+      final isFresh = !force &&
+          checkedAt != null &&
           now.difference(checkedAt) <= _healthMaxAge &&
           _stationHealth.containsKey(id);
       if (!isFresh) {
@@ -739,6 +740,13 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 ? const Icon(Icons.stop_circle_outlined, size: 16)
                 : const Icon(Icons.wifi_tethering_rounded, size: 16),
             label: Text(_checkingStations ? 'Отменить' : 'Проверить'),
+          ),
+          IconButton(
+            tooltip: 'Перепроверить все станции, игнорируя кэш',
+            onPressed: _loading || _checkingStations || _stations.isEmpty
+                ? null
+                : () => _checkAllStations(force: true),
+            icon: const Icon(Icons.refresh_rounded, size: 18),
           ),
           IconButton(tooltip: 'Обновить каталог', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
