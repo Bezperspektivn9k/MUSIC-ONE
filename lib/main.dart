@@ -1679,10 +1679,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _importBackup() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json'], withData: true);
-      if (picked == null || picked.files.isEmpty) return;
-      final bytes = picked.files.single.bytes;
-      if (bytes == null) throw const FormatException('Не удалось прочитать файл.');
+      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      if (picked.isEmpty) return;
+      final bytes = await picked.single.readAsBytes();
       final restored = parseMusicOneBackup(utf8.decode(bytes));
       if (!mounted) return;
       final confirmed = await showDialog<bool>(
