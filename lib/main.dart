@@ -850,7 +850,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   List<MusicAlbum> _artistAlbumResults = [];
-  int _trackListVisibleLimit = 12;
+  int _trackListVisibleLimit = 8;
+  int _artistAlbumsVisibleLimit = 6;
+  int _similarArtistsVisibleLimit = 4;
   int _artistProfileTab = 0;
   String _artistTrackFilter = 'all';
   List<MusicArtist> _similarArtistResults = [];
@@ -2616,7 +2618,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _catalogDetailArtist = artist;
       _catalogDetailAlbum = album;
       _searchResults = List<MusicTrack>.of(initialTracks);
-      _trackListVisibleLimit = 12;
+      _trackListVisibleLimit = 8;
+      _artistAlbumsVisibleLimit = 6;
+      _similarArtistsVisibleLimit = 4;
       _searchError = null;
       _catalogError = null;
       _catalogLoading = true;
@@ -4195,7 +4199,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final date = DateTime.tryParse(album.releaseDate);
       return date != null && DateTime.now().difference(date).inDays >= 0 &&
         DateTime.now().difference(date).inDays <= 7;
-    }).toList();
+    }).take(2).toList();
+    final visibleAlbums = _artistAlbumResults.take(_artistAlbumsVisibleLimit).toList();
+    final visibleSimilarArtists = _similarArtistResults.take(_similarArtistsVisibleLimit).toList();
     final isWide = MediaQuery.sizeOf(context).width >= 1000;
     Widget releasePanel() => Container(
       width: isWide ? 290 : double.infinity,
@@ -4262,8 +4268,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _messageState('Не удалось загрузить альбомы', _artistAlbumsError!)
       else if (_artistAlbumResults.isEmpty)
         _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
-      else
-        ..._artistAlbumResults.map((album) => Card(color: const Color(0xFF171512), child: ListTile(
+      else ...[
+        ...visibleAlbums.map((album) => Card(color: const Color(0xFF171512), child: ListTile(
           leading: GestureDetector(
             onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
             child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
@@ -4285,6 +4291,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
         ))),
+        if (_artistAlbumResults.length > visibleAlbums.length)
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () => setState(() => _artistAlbumsVisibleLimit = (_artistAlbumsVisibleLimit + 6).clamp(0, _artistAlbumResults.length).toInt()),
+            icon: const Icon(Icons.expand_more_rounded),
+            label: Text('Показать ещё альбомы (${_artistAlbumResults.length - visibleAlbums.length})'),
+          )),
+      ],
     ]);
     Widget clipsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('КЛИПЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
@@ -4382,8 +4395,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const Center(child: CircularProgressIndicator())
         else if (_similarArtistResults.isEmpty)
           _messageState('Похожие исполнители не найдены', 'Каталог пока не вернул совпадения по жанровым тегам.')
-        else
-          Wrap(spacing: 12, runSpacing: 12, children: _similarArtistResults.map((similar) => SizedBox(width: 150,
+        else ...[
+          Wrap(spacing: 12, runSpacing: 12, children: visibleSimilarArtists.map((similar) => SizedBox(width: 150,
             child: InkWell(
               onTap: () => _openCatalogTracks(() => _service.getArtistTracks(similar.id, artistName: similar.name), similar.name, artist: similar),
               borderRadius: BorderRadius.circular(14),
@@ -4398,6 +4411,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
               ]),
             ))).toList()),
+          if (_similarArtistResults.length > visibleSimilarArtists.length)
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () => setState(() => _similarArtistsVisibleLimit = (_similarArtistsVisibleLimit + 4).clamp(0, _similarArtistResults.length).toInt()),
+              icon: const Icon(Icons.expand_more_rounded),
+              label: Text('Показать ещё (${_similarArtistResults.length - visibleSimilarArtists.length})'),
+            )),
+        ],
       ],
     );
   }
