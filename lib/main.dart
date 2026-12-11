@@ -3027,10 +3027,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         });
         final details = error.toString();
         debugPrint('MUSIC ONE playback error [${track.id}]: $details');
-        _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
-            ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другую станцию или трек.'
-            : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+        if (!track.id.startsWith('radio:')) {
+          _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
+              ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другую станцию или трек.'
+              : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+        }
       }
+      // Let the radio section try the station's original URL if its resolved
+      // redirect is stale or blocked by the stream host.
+      if (track.id.startsWith('radio:')) rethrow;
     }
   }
 
