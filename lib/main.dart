@@ -3374,7 +3374,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onRepeatAllChanged: _setRepeatAll,
         onOpenArtist: _openArtistFromTrack,
         onOpenAlbum: _openAlbumFromTrack,
-        isFavorite: _isFavorite(track),
+        isFavorite: _isFavorite,
         onToggleFavorite: _toggleFavorite,
         onMoreActions: _showTrackActions,
       ),
@@ -6432,9 +6432,9 @@ class SongScreen extends StatefulWidget {
   final ValueChanged<bool> onRepeatAllChanged;
   final ValueChanged<MusicTrack> onOpenArtist;
   final ValueChanged<MusicTrack> onOpenAlbum;
-  final bool isFavorite;
-  final ValueChanged<MusicTrack> onToggleFavorite;
-  final ValueChanged<MusicTrack> onMoreActions;
+  final bool Function(MusicTrack) isFavorite;
+  final Future<void> Function(MusicTrack) onToggleFavorite;
+  final Future<void> Function(MusicTrack) onMoreActions;
 
   const SongScreen({
     super.key,
@@ -6914,10 +6914,13 @@ class _SongScreenState extends State<SongScreen> {
               color: Colors.black.withValues(alpha: .58),
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: widget.isFavorite ? 'Убрать из медиатеки' : 'Нравится — добавить в медиатеку',
-                onPressed: () => widget.onToggleFavorite(widget.getCurrentTrack()),
-                icon: Icon(widget.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: widget.isFavorite ? const Color(0xFFFF759D) : Colors.white, size: 25),
+                tooltip: widget.isFavorite(widget.getCurrentTrack()) ? 'Убрать из медиатеки' : 'Нравится — добавить в медиатеку',
+                onPressed: () async {
+                  await widget.onToggleFavorite(widget.getCurrentTrack());
+                  if (mounted) setState(() {});
+                },
+                icon: Icon(widget.isFavorite(widget.getCurrentTrack()) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: widget.isFavorite(widget.getCurrentTrack()) ? const Color(0xFFFF759D) : Colors.white, size: 25),
               ),
             ),
           ),
@@ -6966,7 +6969,10 @@ class _SongScreenState extends State<SongScreen> {
         )),
             IconButton(
               tooltip: 'Действия с треком',
-              onPressed: () => widget.onMoreActions(widget.getCurrentTrack()),
+              onPressed: () async {
+                await widget.onMoreActions(widget.getCurrentTrack());
+                if (mounted) setState(() {});
+              },
               icon: const Icon(Icons.more_horiz_rounded, size: 27),
               color: Colors.white70,
             ),
