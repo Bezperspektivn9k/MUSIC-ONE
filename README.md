@@ -244,3 +244,12 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Download permission metadata distinguishes an explicit denial from missing permission information, so MUSIC ONE never incorrectly claims that the rightsholder denied a download when Jamendo omitted the field.
 - Duplicate download taps are guarded while a track is being saved, and the menu shows the in-progress state.
 - Updated package version to 2.22.1+25.
+
+
+## MUSIC ONE 2.23 — catalogue controls
+
+- Added local catalogue filters for playable tracks and tracks explicitly permitted for offline download.
+- Added result sorting by provider relevance, title, artist, shortest duration, and longest duration.
+- Filters are applied to the current result set and do not trigger additional network requests or change saved library order.
+- Added focused unit tests for filter correctness, explicit download permission, sorting, and default provider ordering.
+- Updated package version to 2.23.0+26.
