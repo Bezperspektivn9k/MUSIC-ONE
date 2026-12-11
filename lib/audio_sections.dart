@@ -359,21 +359,33 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   }
 
   Future<void> _playStation(Map<String, dynamic> station) async {
-    final stream = _value(station, ['url_resolved', 'url']);
-    if (stream.isEmpty || widget.onPlay == null || _playing) return;
+    final streams = <String>{
+      _value(station, ['url_resolved']),
+      _value(station, ['url']),
+    }.where((url) => url.startsWith('http')).toList();
+    if (streams.isEmpty || widget.onPlay == null || _playing) return;
     setState(() => _playing = true);
+    Object? lastError;
     try {
-      await widget.onPlay!(MusicTrack(
-        id: 'radio:${_id(station)}',
-        title: _value(station, ['name'], 'Радиостанция'),
-        artist: _value(station, ['country'], 'Интернет-радио'),
-        album: 'Радио',
-        image: _value(station, ['favicon']),
-        audio: stream,
-        license: '',
-        shareUrl: _value(station, ['homepage']),
-        duration: 0,
-      ));
+      for (final stream in streams) {
+        try {
+          await widget.onPlay!(MusicTrack(
+            id: 'radio:${_id(station)}',
+            title: _value(station, ['name'], 'Радиостанция'),
+            artist: _value(station, ['country'], 'Интернет-радио'),
+            album: 'Радио',
+            image: _value(station, ['favicon']),
+            audio: stream,
+            license: '',
+            shareUrl: _value(station, ['homepage']),
+            duration: 0,
+          ));
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError ?? Exception('У станции нет доступного адреса потока.');
     } catch (error) {
       if (mounted) {
         final message = error.toString();
