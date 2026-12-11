@@ -6,16 +6,12 @@ import 'package:http/http.dart' as http;
 
 import 'music_track.dart';
 
-enum AudioSectionKind { radio }
-
 class AudioSectionPage extends StatefulWidget {
-  final AudioSectionKind kind;
   final Color accent;
   final Future<void> Function(MusicTrack track)? onPlay;
 
   const AudioSectionPage({
     super.key,
-    required this.kind,
     required this.accent,
     this.onPlay,
   });
