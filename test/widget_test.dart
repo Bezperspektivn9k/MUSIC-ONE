@@ -378,7 +378,22 @@ void main() {
   });
 
   test('M3U export returns a valid empty header when no track is playable', () {
-    expect(buildM3uPlaylist([sampleTrack('no-audio')]), '#EXTM3U');
+    expect(
+      buildM3uPlaylist([
+        const MusicTrack(
+          id: 'no-audio',
+          title: 'No audio',
+          artist: 'Artist',
+          album: '',
+          image: '',
+          audio: '',
+          license: '',
+          shareUrl: '',
+          duration: 0,
+        ),
+      ]),
+      '#EXTM3U',
+    );
   });
 
   test('sleep timer accepts custom durations from 1 to 720 minutes', () {
