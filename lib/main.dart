@@ -1399,33 +1399,81 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _confirmClearRecent() async {
-    if (_recentTracks.isEmpty && _playCount == 0 && _listeningHistory.isEmpty) return;
+  Future<bool> _confirmClearList(String title, String description) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF1B1A16),
-        title: const Text('Очистить историю?'),
-        content: const Text('Будут удалены список недавно прослушанных треков, журнал запусков и счётчик воспроизведения. Избранное и плейлисты останутся без изменений.'),
+        title: Text(title),
+        content: Text(description),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB94B4B)),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Очистить'),
+            child: const Text('Удалить всё'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    setState(() {
-      _recentTracks.clear();
-      _listeningHistory.clear();
-      _playCount = 0;
-    });
+    return confirmed == true && mounted;
+  }
+
+  Future<void> _confirmClearRecent() async {
+    if (_recentTracks.isEmpty && _playCount == 0 && _listeningHistory.isEmpty) return;
+    if (!await _confirmClearList('Очистить историю?', 'Будут удалены недавно прослушанные треки, журнал запусков и счётчик воспроизведения.')) return;
+    setState(() { _recentTracks.clear(); _listeningHistory.clear(); _playCount = 0; });
     await _saveRecent();
     await _saveListeningHistory();
     if (mounted) _showMessage('История прослушивания очищена.');
+  }
+
+  Future<void> _confirmClearCurrentLibraryList(String name) async {
+    final tracks = switch (name) {
+      '__favorites__' => _favorites,
+      '__recent__' => _recentTracks,
+      '__downloads__' => _offlineTracks.map((item) => item.track).toList(),
+      '__blacklist__' => _blacklistedTracks,
+      _ => _playlists[name] ?? <MusicTrack>[],
+    };
+    if (tracks.isEmpty) return;
+    final label = switch (name) {
+      '__favorites__' => 'избранное',
+      '__recent__' => 'историю',
+      '__downloads__' => 'офлайн-загрузки',
+      '__blacklist__' => 'чёрный список',
+      _ => 'плейлист «$name»',
+    };
+    if (!await _confirmClearList('Удалить весь список?', 'Будут удалены все элементы из раздела «$label». Это действие нельзя отменить.')) return;
+    if (!mounted) return;
+    switch (name) {
+      case '__favorites__':
+        setState(_favorites.clear);
+        await _saveFavorites();
+        break;
+      case '__recent__':
+        setState(() { _recentTracks.clear(); _listeningHistory.clear(); _playCount = 0; });
+        await _saveRecent();
+        await _saveListeningHistory();
+        break;
+      case '__downloads__':
+        for (final item in List<OfflineTrack>.from(_offlineTracks)) {
+          try { await _offlineService.delete(item.path); } catch (_) {}
+        }
+        if (!mounted) return;
+        setState(_offlineTracks.clear);
+        await _saveOfflineTracks();
+        break;
+      case '__blacklist__':
+        setState(_blacklistedTracks.clear);
+        await _saveBlacklist();
+        break;
+      default:
+        setState(() => _playlists[name]?.clear());
+        await _savePlaylists();
+        break;
+    }
+    if (mounted) _showMessage('Список очищен.');
   }
 
   Future<void> _exportPlaylist(String name) async {
@@ -3634,28 +3682,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     (label: 'Альтернатива', query: 'alternative', icon: Icons.alt_route_rounded, color: Color(0xFF7D6650)),
                     (label: 'R&B', query: 'r&b', icon: Icons.favorite_rounded, color: Color(0xFF98647B)),
                     (label: 'Рэп', query: 'rap', icon: Icons.record_voice_over_rounded, color: Color(0xFF79669A)),
-                    (label: 'Регги', query: 'reggae', icon: Icons.wb_sunny_rounded, color: Color(0xFF71844F)),
-                    (label: 'Фанк', query: 'funk', icon: Icons.speaker_rounded, color: Color(0xFF9A7848)),
-                    (label: 'Соул', query: 'soul', icon: Icons.favorite_border_rounded, color: Color(0xFF956B61)),
-                    (label: 'Блюз', query: 'blues', icon: Icons.nightlight_round, color: Color(0xFF526F91)),
-                    (label: 'Диско', query: 'disco', icon: Icons.disc_full_rounded, color: Color(0xFF98724F)),
-                    (label: 'Хаус', query: 'house', icon: Icons.home_rounded, color: Color(0xFF527D83)),
-                    (label: 'Техно', query: 'techno', icon: Icons.memory_rounded, color: Color(0xFF596C9A)),
-                    (label: 'Транс', query: 'trance', icon: Icons.blur_on_rounded, color: Color(0xFF8067A0)),
-                    (label: 'Драм-н-бейс', query: 'drum and bass', icon: Icons.speed_rounded, color: Color(0xFF8A654D)),
-                    (label: 'Дабстеп', query: 'dubstep', icon: Icons.graphic_eq_rounded, color: Color(0xFF5C777D)),
-                    (label: 'Лоу-фай', query: 'lo-fi', icon: Icons.headphones_rounded, color: Color(0xFF7B7860)),
-                    (label: 'Фолк', query: 'folk', icon: Icons.park_rounded, color: Color(0xFF6F805A)),
-                    (label: 'Кантри', query: 'country', icon: Icons.landscape_rounded, color: Color(0xFF92734F)),
-                    (label: 'Латина', query: 'latin', icon: Icons.local_fire_department_rounded, color: Color(0xFF9A624B)),
-                    (label: 'Реггетон', query: 'reggaeton', icon: Icons.whatshot_rounded, color: Color(0xFF9B5D57)),
-                    (label: 'Афробит', query: 'afrobeats', icon: Icons.public_rounded, color: Color(0xFF78814F)),
-                    (label: 'K-pop', query: 'k-pop', icon: Icons.star_rounded, color: Color(0xFF966D91)),
-                    (label: 'J-pop', query: 'j-pop', icon: Icons.auto_awesome_rounded, color: Color(0xFF8B719C)),
-                    (label: 'Саундтреки', query: 'soundtrack', icon: Icons.movie_rounded, color: Color(0xFF69758C)),
-                    (label: 'Акустика', query: 'acoustic', icon: Icons.music_note_rounded, color: Color(0xFF7F8464)),
-                    (label: 'Панк', query: 'punk', icon: Icons.bolt_rounded, color: Color(0xFF925A55)),
-                    (label: 'Ска', query: 'ska', icon: Icons.waves_rounded, color: Color(0xFF648477)),
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: 9),
@@ -4803,17 +4829,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
-        if (activeName == null)
-          Card(
-            color: const Color(0xFF171512),
-            child: ListTile(
-              leading: const Icon(Icons.block_rounded, color: Color(0xFFFF8585)),
-              title: const Text('Чёрный список', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${_blacklistedTracks.length} треков, которые не будут воспроизводиться'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => setState(() => _activePlaylistName = '__blacklist__'),
-            ),
-          ),
         if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__' || activeName?.startsWith('__smart_') == true) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
@@ -4828,11 +4843,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   : () => _playCollection(visibleActiveTracks, shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
             ),
-            if (activeName == '__recent__')
+            if (activeName == '__recent__' || activeName == '__favorites__' ||
+                activeName == '__downloads__' || activeName == '__blacklist__')
               IconButton(
-                tooltip: 'Очистить историю',
-                onPressed: _recentTracks.isEmpty ? null : _confirmClearRecent,
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54),
+                tooltip: 'Удалить весь список',
+                onPressed: visibleActiveTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName!),
+                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
               ),
           ]),
           const SizedBox(height: 12),
@@ -4947,6 +4963,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: const Icon(Icons.more_horiz_rounded, color: Colors.white54),
               ),
               IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
+              IconButton(tooltip: 'Удалить весь список треков', onPressed: visibleActiveTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName), icon: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent)),
               IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
             ],
           ]),
@@ -5012,6 +5029,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_favorites.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => setState(() => _activePlaylistName = '__favorites__'))),
+          const SizedBox(height: 10),
+          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+            leading: const Icon(Icons.block_rounded, color: Color(0xFFFF8585), size: 27),
+            title: const Text('Чёрный список', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${_blacklistedTracks.length} треков, которые не будут воспроизводиться'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _activePlaylistName = '__blacklist__'))),
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(child: Text('ТВОИ ПЛЕЙЛИСТЫ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60))),
@@ -6192,6 +6216,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPressed: () => _showTrackActions(track),
                 icon: const Icon(Icons.more_horiz_rounded, size: 23),
               ),
+              const Spacer(),
+            ],
+            if (!compact) ...[
               IconButton(
                 tooltip: 'Перемешать',
                 onPressed: () => _setShuffle(!_shuffle),
@@ -6204,7 +6231,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPressed: _openQueueSheet,
                 icon: const Icon(Icons.queue_music_rounded, size: 22),
               ),
-              const Spacer(),
             ],
             IconButton(
               tooltip: 'Предыдущий трек',
