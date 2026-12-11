@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'lyrics_service.dart';
 import 'recommendation_service.dart';
@@ -2175,13 +2176,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           onTap: track.artist.trim().isEmpty ? null : () => _openArtistFromTrack(track),
           child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
         ),
-        if (track.album.trim().isNotEmpty) ...[
-          const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
-          InkWell(
-            onTap: () => _openAlbumFromTrack(track),
-            child: Text(track.album, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
-          ),
-        ],
+        const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
+        InkWell(
+          onTap: () => _openAlbumFromTrack(track),
+          child: Text(track.album.trim().isNotEmpty ? track.album : 'Релиз',
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
+        ),
       ],
     );
   }
@@ -3024,6 +3024,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onShuffleChanged: _setShuffle,
         onRepeatChanged: _setRepeatOne,
         onRepeatAllChanged: _setRepeatAll,
+        onOpenArtist: _openArtistFromTrack,
+        onOpenAlbum: _openAlbumFromTrack,
       ),
     ));
   }
@@ -3630,10 +3632,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _artistExternalLink(String label, String url) => OutlinedButton.icon(
     onPressed: () async {
-      await Clipboard.setData(ClipboardData(text: url));
-      if (mounted) _showMessage('Ссылка скопирована: $label');
+      final uri = Uri.tryParse(url.trim());
+      if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
+        await Clipboard.setData(ClipboardData(text: url));
+        if (mounted) _showMessage('Ссылка скопирована: $label');
+        return;
+      }
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) _showMessage('Не удалось открыть ссылку. Она скопирована.');
+      if (!opened) await Clipboard.setData(ClipboardData(text: url));
     },
-    icon: const Icon(Icons.link_rounded, size: 15),
+    icon: const Icon(Icons.open_in_new_rounded, size: 15),
     label: Text(label),
   );
 
@@ -5857,6 +5866,8 @@ class SongScreen extends StatefulWidget {
   final ValueChanged<bool> onShuffleChanged;
   final ValueChanged<bool> onRepeatChanged;
   final ValueChanged<bool> onRepeatAllChanged;
+  final ValueChanged<MusicTrack> onOpenArtist;
+  final ValueChanged<MusicTrack> onOpenAlbum;
 
   const SongScreen({
     super.key,
@@ -5888,6 +5899,8 @@ class SongScreen extends StatefulWidget {
     required this.onShuffleChanged,
     required this.onRepeatChanged,
     required this.onRepeatAllChanged,
+    required this.onOpenArtist,
+    required this.onOpenAlbum,
   });
 
   @override
@@ -6362,12 +6375,16 @@ class _SongScreenState extends State<SongScreen> {
         ),
         if (_showArtist) ...[
           const SizedBox(height: 9),
-          Text(
-            widget.getCurrentTrack().artist,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: widget.accent, fontSize: 15, fontWeight: FontWeight.w600),
+          InkWell(
+            onTap: () => widget.onOpenArtist(widget.getCurrentTrack()),
+            child: Text(
+              widget.getCurrentTrack().artist,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: widget.accent, fontSize: 15, fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline, decorationColor: widget.accent.withValues(alpha: .5)),
+            ),
           ),
         ],
         const SizedBox(height: 28),
