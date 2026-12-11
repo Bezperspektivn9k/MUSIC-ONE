@@ -1043,6 +1043,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
     _offlineService.dispose();
+    unawaited(_deleteTemporaryAudio());
     _player.dispose();
     super.dispose();
   }
