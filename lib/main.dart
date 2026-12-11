@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'lyrics_service.dart';
 import 'recommendation_service.dart';
+import 'library_experience.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -3478,11 +3479,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       sortMode: _playlistSortMode,
     );
     final activeName = _activePlaylistName;
-    final activeTracks = activeName == '__favorites__'
-        ? _favorites
-        : activeName == '__recent__'
-            ? _recentTracks
-            : (activeName == null ? null : _playlists[activeName]);
+    final smartMixes = buildSmartMixes(
+      favorites: _favorites,
+      recent: _recentTracks,
+      playlists: _playlists.values.expand((tracks) => tracks),
+      recommendations: _personalRecommendations,
+    );
+    final activeSmartMix = activeName != null && activeName.startsWith('__smart_')
+        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').firstOrNull
+        : null;
+    final activeTracks = activeSmartMix?.tracks ??
+        (activeName == '__favorites__' ? _favorites : activeName == '__recent__'
+            ? _recentTracks : (activeName == null ? null : _playlists[activeName]));
     final visibleActiveTracks = activeTracks == null
         ? <MusicTrack>[]
         : filterAndSortLibraryTracks(
@@ -3499,7 +3507,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           Expanded(child: Text(
             activeName == '__favorites__' ? 'Избранное' :
             activeName == '__recent__' ? 'Недавно прослушано' :
-            (activeName ?? 'Моя медиатека'),
+            activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
             style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800))),
           if (activeName == null) ...[
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
@@ -3520,13 +3528,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         Text(
           activeName == null
               ? 'Твоя музыка и собственные подборки.'
-              : activeName == '__favorites__' || activeName == '__recent__'
-                  ? '${activeTracks?.length ?? 0} треков'
-                  : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
+              : activeSmartMix != null ? activeSmartMix.description :
+          activeName == '__favorites__' || activeName == '__recent__'
+              ? '${activeTracks?.length ?? 0} треков'
+              : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
-        if (activeName == '__favorites__' || activeName == '__recent__') ...[
+        if (activeName == '__favorites__' || activeName == '__recent__' || activeSmartMix != null) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
               onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
@@ -3550,8 +3559,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 12),
           if (activeTracks == null || activeTracks.isEmpty)
             _messageState(
-              activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто',
-              activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.',
+              activeSmartMix?.title ?? (activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто'),
+              activeSmartMix?.description ?? (activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.'),
             )
           else ...[
             _libraryControls(activeTracks),
@@ -3681,6 +3690,35 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
           ],
         ] else ...[
+          if (smartMixes.isNotEmpty) ...[
+            const Text('УМНЫЕ ПОДБОРКИ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
+            const SizedBox(height: 9),
+            ...smartMixes.map((mix) => Card(
+              color: const Color(0xFF171512),
+              child: ListTile(
+                leading: Container(
+                  width: 42, height: 42,
+                  decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+                  child: Icon(switch (mix.id) {
+                    'fresh_favorites' => Icons.favorite_border_rounded,
+                    'quick_listen' => Icons.bolt_rounded,
+                    'deep_listen' => Icons.headphones_rounded,
+                    'artist_radio' => Icons.radio_rounded,
+                    _ => Icons.auto_awesome_rounded,
+                  }, color: _accent),
+                ),
+                title: Text(mix.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('${mix.description} · ${mix.tracks.length} треков', maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => setState(() {
+                  _activePlaylistName = '__smart_${mix.id}__';
+                  _playlistSelectionMode = false;
+                  _selectedPlaylistTrackIds.clear();
+                }),
+              ),
+            )),
+            const SizedBox(height: 10),
+          ],
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
@@ -4015,7 +4053,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.19'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.20'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
@@ -4083,6 +4121,47 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         style: const TextStyle(color: Colors.white54, fontSize: 10)),
     ]),
   );
+
+  Widget _libraryInsightsCard() {
+    final insights = buildLibraryInsights(
+      favorites: _favorites,
+      recent: _recentTracks,
+      playlists: _playlists.values.expand((tracks) => tracks),
+    );
+    return _settingsGroup('ТВОЯ МУЗЫКАЛЬНАЯ КОЛЛЕКЦИЯ', [
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _profileStat('${insights.uniqueTracks}', 'Уникальных треков', Icons.library_music_rounded),
+        _profileStat('${insights.uniqueArtists}', 'Исполнителей', Icons.mic_rounded),
+        _profileStat('${insights.uniqueAlbums}', 'Альбомов', Icons.album_rounded),
+        _profileStat(insights.totalDurationLabel, 'Известная длительность', Icons.schedule_rounded),
+      ]),
+      if (insights.longestTrack != null)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.timer_rounded, color: _accent),
+          title: const Text('Самая длинная композиция'),
+          subtitle: Text('${insights.longestTrack!.title} · ${insights.longestTrack!.artist}', maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: Text('${insights.longestTrack!.duration ~/ 60} мин'),
+        ),
+      if (insights.topArtists.isNotEmpty) ...[
+        const SizedBox(height: 5),
+        const Text('ЧАЩЕ ВСЕГО В КОЛЛЕКЦИИ', style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 7),
+        ...insights.topArtists.map((artist) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Expanded(child: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Text('${artist.trackCount} тр.', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+          ]),
+        )),
+      ],
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('Статистика рассчитывается по уникальным трекам из избранного, истории и плейлистов. Время — сумма известных длительностей композиций, а не фактическое время прослушивания.',
+          style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
+      ),
+    ]);
+  }
 
   Widget _profilePage() => ListView(
         padding: const EdgeInsets.all(22),
@@ -4167,6 +4246,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               }),
             ),
           ),
+          const SizedBox(height: 14),
+          const SizedBox(height: 18),
+          _libraryInsightsCard(),
           const SizedBox(height: 14),
           const Text('ИСТОЧНИК МУЗЫКИ', style: TextStyle(
             color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
