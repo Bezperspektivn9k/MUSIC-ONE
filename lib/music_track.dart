@@ -41,7 +41,9 @@ class MusicTrack {
     final rawGenres = tags is Map ? tags['genres'] : null;
     final genres = rawGenres is List
         ? rawGenres.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList()
-        : <String>[];
+        : rawGenres is String
+            ? rawGenres.split(',').map((value) => value.trim()).where((value) => value.isNotEmpty).toList()
+            : <String>[];
     return MusicTrack(
         id: json['id']?.toString() ?? '',
         title: json['name']?.toString() ?? 'Без названия',
