@@ -466,8 +466,17 @@ class MusicAlbum {
   );
 }
 
+class _JamendoResponseCacheEntry {
+  final List<Map<String, dynamic>> rows;
+  final DateTime expiresAt;
+  const _JamendoResponseCacheEntry({required this.rows, required this.expiresAt});
+}
+
 class JamendoService {
   static final http.Client _client = http.Client();
+  static final Map<String, _JamendoResponseCacheEntry> _responseCache = {};
+  static final Map<String, Future<List<Map<String, dynamic>>>> _inFlightRequests = {};
+  static const int _maxCachedResponses = 160;
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
   static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
@@ -585,19 +594,29 @@ class JamendoService {
   }
 
   Future<List<MusicArtist>> getSimilarArtists(List<String> tags, String currentArtistId) async {
+    final batches = await Future.wait(
+      tags.take(3).map((tag) async {
+        try {
+          return await _requestEndpoint('artists/musicinfo/', {
+            'tag': tag, 'limit': '12', 'order': 'popularity_week',
+          });
+        } catch (_) {
+          return <Map<String, dynamic>>[];
+        }
+      }),
+    );
     final results = <MusicArtist>[];
     final seen = <String>{currentArtistId};
-    for (final tag in tags.take(3)) {
-      try {
-        final rows = await _requestEndpoint('artists/musicinfo/', {'tag': tag, 'limit': '12', 'order': 'popularity_week'});
-        for (final row in rows) {
-          final artist = MusicArtist.fromJson(row);
-          if (artist.id.isNotEmpty && seen.add(artist.id)) results.add(artist);
+    for (final rows in batches) {
+      for (final row in rows) {
+        final artist = MusicArtist.fromJson(row);
+        if (artist.id.isNotEmpty && seen.add(artist.id)) {
+          results.add(artist);
+          if (results.length >= 12) return results;
         }
-      } catch (_) {}
-      if (results.length >= 12) break;
+      }
     }
-    return results.take(12).toList();
+    return results;
   }
 
   Future<List<MusicAlbum>> getArtistAlbums(String id) async {
@@ -618,18 +637,61 @@ class JamendoService {
     return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
   }
 
-  Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) async {
+  Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) {
     final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
-      'client_id': jamendoClientId, 'format': 'json', 'audiodlformat': 'mp32', 'imagesize': '300', ...parameters,
+      'client_id': jamendoClientId,
+      'format': 'json',
+      'audiodlformat': 'mp32',
+      'imagesize': '300',
+      ...parameters,
     });
-    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded['headers']?['status'] != 'success') {
-      throw Exception(decoded['headers']?['error_message'] ?? 'Ошибка Jamendo API');
+    return _requestRows(uri);
+  }
+
+  Future<List<Map<String, dynamic>>> _requestRows(Uri uri) async {
+    final key = uri.toString();
+    final cached = _responseCache[key];
+    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+      return cached.rows;
     }
-    final rows = decoded['results'] as List<dynamic>? ?? [];
-    return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    if (cached != null) _responseCache.remove(key);
+
+    final pending = _inFlightRequests[key];
+    if (pending != null) return pending;
+
+    final request = () async {
+      final response = await _client.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw Exception('Ошибка сервера: ${response.statusCode}');
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded['headers']?['status'] != 'success') {
+        throw Exception(decoded['headers']?['error_message'] ?? 'Ошибка Jamendo API');
+      }
+      final rows = decoded['results'] as List<dynamic>? ?? [];
+      return rows.map((item) => Map<String, dynamic>.from(item as Map)).toList(growable: false);
+    }();
+
+    _inFlightRequests[key] = request;
+    try {
+      final rows = await request;
+      final ttl = uri.queryParameters.containsKey('search') ||
+              uri.queryParameters.containsKey('namesearch')
+          ? const Duration(minutes: 2)
+          : const Duration(minutes: 10);
+      _responseCache[key] = _JamendoResponseCacheEntry(
+        rows: rows,
+        expiresAt: DateTime.now().add(ttl),
+      );
+      while (_responseCache.length > _maxCachedResponses) {
+        _responseCache.remove(_responseCache.keys.first);
+      }
+      return rows;
+    } finally {
+      if (identical(_inFlightRequests[key], request)) {
+        _inFlightRequests.remove(key);
+      }
+    }
   }
 
   Future<List<MusicTrack>> _request(Map<String, String> parameters) async {
@@ -643,20 +705,9 @@ class JamendoService {
       'type': 'single albumtrack',
       ...parameters,
     });
-
-    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw Exception('Ошибка сервера: ${response.statusCode}');
-    }
-
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded['headers']?['status'] != 'success') {
-      throw Exception(decoded['headers']?['error_message'] ?? 'Ошибка Jamendo API');
-    }
-
-    final results = decoded['results'] as List<dynamic>? ?? [];
+    final results = await _requestRows(uri);
     return results
-        .map((item) => MusicTrack.fromJson(Map<String, dynamic>.from(item)))
+        .map(MusicTrack.fromJson)
         .where((track) => track.id.isNotEmpty && track.audio.isNotEmpty)
         .toList();
   }
@@ -2357,69 +2408,76 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _openArtistFromTrack(MusicTrack track) async {
+    // The selected track already contains its artist ID, name and artwork.
+    if (track.artistId.trim().isNotEmpty && track.artist.trim().isNotEmpty) {
+      final artist = MusicArtist(id: track.artistId, name: track.artist, image: track.image);
+      unawaited(_openCatalogTracks(
+        () => _service.getArtistTracks(artist.id),
+        artist.name,
+        artist: artist,
+      ));
+      // Optional profile URLs are refreshed in the background only.
+      unawaited(() async {
+        try {
+          final details = await _service.getArtist(artist.id);
+          if (!mounted || details == null || _catalogDetailArtist?.id != artist.id) return;
+          setState(() => _catalogDetailArtist = details);
+        } catch (_) {}
+      }());
+      return;
+    }
+
     try {
-      MusicArtist? artist;
-      if (track.artistId.trim().isNotEmpty) {
-        artist = await _service.getArtist(track.artistId);
+      if (track.artist.trim().isEmpty) {
+        _showMessage('Страница исполнителя пока недоступна в каталоге.');
+        return;
       }
-      if (artist == null && track.artist.trim().isNotEmpty) {
-        final matches = await _service.searchArtists(track.artist);
-        for (final candidate in matches) {
-          if (candidate.name.trim().toLowerCase() == track.artist.trim().toLowerCase()) {
-            artist = candidate;
-            break;
-          }
+      final matches = await _service.searchArtists(track.artist);
+      if (!mounted) return;
+      MusicArtist? artist;
+      for (final candidate in matches) {
+        if (candidate.name.trim().toLowerCase() == track.artist.trim().toLowerCase()) {
+          artist = candidate;
+          break;
         }
       }
-      if (!mounted) return;
       if (artist == null) {
         _showMessage('Страница исполнителя пока недоступна в каталоге.');
         return;
       }
-      await _openCatalogTracks(
+      unawaited(_openCatalogTracks(
         () => _service.getArtistTracks(artist!.id),
         artist.name,
         artist: artist,
-      );
+      ));
     } catch (error) {
       if (mounted) _showMessage('Не удалось открыть исполнителя: $error');
     }
   }
-
   Future<void> _openAlbumFromTrack(MusicTrack track) async {
-    try {
-      MusicAlbum? album;
-      if (track.albumId.trim().isNotEmpty) {
-        album = await _service.getAlbum(track.albumId);
-      }
-      if (album == null && track.album.trim().isNotEmpty) {
-        final matches = await _service.searchAlbums(track.album);
-        for (final candidate in matches) {
-          if (candidate.name.trim().toLowerCase() == track.album.trim().toLowerCase() &&
-              (candidate.artist.trim().toLowerCase() == track.artist.trim().toLowerCase() || track.artist.trim().isEmpty)) {
-            album = candidate;
-            break;
-          }
-        }
-      }
-      if (!mounted) return;
-      if (album == null) {
-        final releaseName = track.album.trim().isNotEmpty ? track.album.trim() : track.title;
-        final single = MusicAlbum(id: '', name: releaseName, artist: track.artist,
-          image: track.image, artistId: track.artistId, releaseDate: track.releaseDate);
-        await _openCatalogTracks(() async => [track], releaseName, album: single);
-        return;
-      }
-      await _openCatalogTracks(
-        () => _service.getAlbumTracks(album!.id),
-        album.name,
-        album: album,
-      );
-    } catch (error) {
-      if (mounted) _showMessage('Не удалось открыть альбом: $error');
-    }
-  }
+    final releaseName = track.album.trim().isNotEmpty ? track.album.trim() : track.title;
+    final album = MusicAlbum(
+      id: track.albumId,
+      name: releaseName,
+      artist: track.artist,
+      image: track.image,
+      artistId: track.artistId,
+      releaseDate: track.releaseDate,
+    );
 
+    // Reuse the album ID and artwork already supplied by the track result.
+    if (track.albumId.trim().isNotEmpty) {
+      unawaited(_openCatalogTracks(
+        () => _service.getAlbumTracks(track.albumId),
+        releaseName,
+        album: album,
+      ));
+      return;
+    }
+
+    // Standalone tracks without an album ID still open without a name lookup.
+    unawaited(_openCatalogTracks(() async => [track], releaseName, album: album));
+  }
   Widget _trackMetadataLinks(MusicTrack track) {
     final linkStyle = TextStyle(color: _accent, fontSize: 12, decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: 0.55));
     return Wrap(
@@ -2454,69 +2512,91 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
-    if (artist != null) {
-      _catalogReturnQuery = _searchController.text;
-      setState(() {
-        _artistAlbumsLoading = true;
-        _similarArtistsLoading = true;
-        _similarArtistResults = [];
-        _artistAlbumsError = null;
-        _artistAlbumResults = [];
-      });
-    }
+    if (artist != null) _catalogReturnQuery = _searchController.text;
+
+    // Render the destination immediately; do not wait for network requests.
     setState(() {
-      _catalogLoading = true;
+      _selectedTab = 1;
+      _catalogMode = 0;
+      _searchController.text = label;
+      _catalogDetailArtist = artist;
+      _catalogDetailAlbum = album;
+      _searchResults = [];
+      _searchError = null;
       _catalogError = null;
+      _catalogLoading = true;
       _searching = false;
+      _artistProfileTab = 0;
+      _artistTrackFilter = 'all';
+      _artistAlbumsLoading = artist != null;
+      _similarArtistsLoading = artist != null;
+      _artistAlbumResults = [];
+      _similarArtistResults = [];
+      _artistAlbumsError = null;
     });
-    try {
-      final rows = await load();
-      List<MusicAlbum> artistAlbums = [];
-      List<MusicArtist> similarArtists = [];
-      String? artistAlbumsError;
-      if (artist != null) {
+
+    final tasks = <Future<void>>[];
+
+    tasks.add(() async {
+      try {
+        final rows = await load();
+        if (!mounted || requestId != _catalogRequestId) return;
+        setState(() {
+          _searchResults = rows;
+          _searchError = null;
+          _catalogError = null;
+          _catalogLoading = false;
+        });
+        if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
+      } catch (error) {
+        if (!mounted || requestId != _catalogRequestId) return;
+        setState(() {
+          _catalogLoading = false;
+          _catalogError = error.toString();
+        });
+        _showMessage('Не удалось загрузить треки: $error');
+      }
+    }());
+
+    if (artist != null && artist.id.trim().isNotEmpty) {
+      tasks.add(() async {
         try {
-          artistAlbums = await _service.getArtistAlbums(artist.id);
+          final albums = await _service.getArtistAlbums(artist.id);
+          if (!mounted || requestId != _catalogRequestId) return;
+          setState(() {
+            _artistAlbumResults = albums;
+            _artistAlbumsError = null;
+            _artistAlbumsLoading = false;
+          });
         } catch (error) {
-          artistAlbumsError = error.toString();
+          if (!mounted || requestId != _catalogRequestId) return;
+          setState(() {
+            _artistAlbumsError = error.toString();
+            _artistAlbumsLoading = false;
+          });
         }
+      }());
+
+      tasks.add(() async {
         try {
           final info = await _service.getArtistMusicInfo(artist.id);
-          similarArtists = await _service.getSimilarArtists(info.tags, artist.id);
-        } catch (_) {}
-      }
-      if (!mounted || requestId != _catalogRequestId) return;
-      setState(() {
-        _artistAlbumResults = artistAlbums;
-        _similarArtistResults = similarArtists;
-        _similarArtistsLoading = false;
-        _artistProfileTab = 0;
-        _artistTrackFilter = 'all';
-        _artistAlbumsError = artistAlbumsError;
-        _artistAlbumsLoading = false;
-        _searchResults = rows;
-        _searchError = null;
-        _catalogError = null;
-        _catalogMode = 0;
-        _catalogDetailArtist = artist;
-        _catalogDetailAlbum = album;
-        _catalogLoading = false;
-        _selectedTab = 1;
-        _searchController.text = label;
-      });
-      if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
-    } catch (error) {
-      if (!mounted || requestId != _catalogRequestId) return;
-      setState(() {
-        _catalogLoading = false;
-        _artistAlbumsLoading = false;
-        _similarArtistsLoading = false;
-        _catalogError = error.toString();
-      });
-      _showMessage('Не удалось загрузить треки: $error');
+          final similar = info.tags.isEmpty
+              ? <MusicArtist>[]
+              : await _service.getSimilarArtists(info.tags, artist.id);
+          if (!mounted || requestId != _catalogRequestId) return;
+          setState(() {
+            _similarArtistResults = similar;
+            _similarArtistsLoading = false;
+          });
+        } catch (_) {
+          if (!mounted || requestId != _catalogRequestId) return;
+          setState(() => _similarArtistsLoading = false);
+        }
+      }());
     }
-  }
 
+    await Future.wait(tasks);
+  }
   void _closeArtistPage() {
     _catalogSearchDebounce?.cancel();
     setState(() {
