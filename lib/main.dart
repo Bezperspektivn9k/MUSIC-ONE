@@ -526,7 +526,7 @@ class JamendoService {
 
   Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) async {
     final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
-      'client_id': jamendoClientId, 'format': 'json', 'imagesize': '300', ...parameters,
+      'client_id': jamendoClientId, 'format': 'json', 'audiodlformat': 'mp32', 'imagesize': '300', ...parameters,
     });
     final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
@@ -543,6 +543,7 @@ class JamendoService {
       'client_id': jamendoClientId,
       'format': 'json',
       'audioformat': 'mp32',
+      'audiodlformat': 'mp32',
       'imagesize': '300',
       'type': 'single albumtrack',
       ...parameters,
