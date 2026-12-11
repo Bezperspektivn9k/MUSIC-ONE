@@ -108,6 +108,12 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+int? parseSleepTimerMinutes(String value) {
+  final minutes = int.tryParse(value.trim());
+  if (minutes == null || minutes < 1 || minutes > 720) return null;
+  return minutes;
+}
+
 Map<String, dynamic> buildMusicOneBackup(Map<String, Object?> preferences) {
   final data = <String, Object?>{};
   for (final entry in preferences.entries) {
@@ -4192,8 +4198,8 @@ class _SongScreenState extends State<SongScreen> {
             helperText: 'От 1 до 720 минут',
           ),
           onSubmitted: (value) {
-            final parsed = int.tryParse(value.trim());
-            if (parsed != null && parsed >= 1 && parsed <= 720) {
+            final parsed = parseSleepTimerMinutes(value);
+            if (parsed != null) {
               Navigator.pop(dialogContext, parsed);
             }
           },
@@ -4205,8 +4211,8 @@ class _SongScreenState extends State<SongScreen> {
           ),
           FilledButton(
             onPressed: () {
-              final parsed = int.tryParse(controller.text.trim());
-              if (parsed != null && parsed >= 1 && parsed <= 720) {
+              final parsed = parseSleepTimerMinutes(controller.text);
+              if (parsed != null) {
                 Navigator.pop(dialogContext, parsed);
               }
             },
