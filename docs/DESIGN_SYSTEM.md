@@ -2,44 +2,47 @@
 
 ## Direction
 
-A premium, calm listening interface inspired by ShadeTube's clear hierarchy and generous spacing. The visual language uses graphite surfaces, muted moss undertones, crisp typography, rounded artwork, and a restrained lime accent.
+A premium listening interface inspired by ShadeTube's clear hierarchy, confident typography, and generous spacing. The visual language combines deep graphite and midnight-blue surfaces, subtle gradients, crisp artwork, soft outlines, and the user's customizable accent color.
 
 ## Core palette
 
 | Token | Value | Use |
 |---|---|---|
-| Canvas | `#0B0D0B` | Main app background |
-| Sidebar | `#090C09` | Desktop navigation |
-| Surface low | `#111511` | Secondary surfaces |
-| Surface | `#171D17` | Cards and content panels |
-| Surface high | `#1D241D` | Elevated controls |
-| Accent | `#D7FF3F` | Primary actions and active states |
-| Text primary | `#E9EEE7` | Main content |
-| Text secondary | `#9BA397` | Supporting content |
-| Outline | `#303830` | Quiet borders |
+| Canvas | `#080B10` | Main app background |
+| Sidebar | `#090F17` | Desktop navigation |
+| Surface low | `#0E141C` | Secondary surfaces |
+| Surface | `#151D27` | Cards and content panels |
+| Surface high | `#1D2733` | Elevated controls |
+| Accent | User preference (default `#D7FF3F`) | Primary actions and active states |
+| Text primary | `#F0F3F8` | Main content |
+| Text secondary | `#9AA8B8` | Supporting content |
+| Outline | `#2B3745` | Quiet borders |
 
 ## Component rules
 
-- Prefer 14–18 px corner radii for interactive surfaces and artwork; reserve larger radii for featured content.
-- Use thin, low-contrast outlines instead of heavy borders.
-- Keep lime for primary actions, active navigation, playback state, and small highlights.
-- Use consistent 42 px minimum button height and comfortable horizontal padding.
-- Dialogs and bottom sheets share the elevated graphite surface and rounded shape.
-- The mini-player should read as a floating playback surface without obscuring the content.
+- Use 15–20 px corner radii for interactive surfaces and artwork; reserve larger radii for featured content.
+- Prefer layered graphite/blue surfaces and subtle gradients over flat blocks.
+- Use thin, low-contrast outlines and restrained shadows; avoid heavy borders.
+- Keep the accent color for primary actions, active navigation, playback state, and small highlights.
+- Keep buttons at least 44 px high with comfortable horizontal padding.
+- Dialogs, menus, and bottom sheets share the elevated surface palette and rounded geometry.
+- The mini-player should feel like a floating playback surface and remain compact on narrow screens.
+- Preserve legible typography and avoid unnecessary all-caps labels.
 
 ## Responsive behavior
 
 - Desktop uses the collapsible left navigation and full mini-player controls.
-- Narrow layouts use the bottom navigation and compact player controls.
-- Preserve all existing navigation destinations and playback actions across breakpoints.
+- Narrow layouts use bottom navigation and compact player controls.
+- Preserve all navigation destinations and playback actions across breakpoints.
 - Keep content scrollable and avoid fixed-width layouts that overflow on mobile.
 
 ## Accessibility
 
-- Keep text contrast clear against all surfaces.
+- Maintain readable contrast on all surfaces.
 - Preserve tooltips for icon-only controls.
 - Do not communicate selected or playing state through color alone; retain selected icons, labels, and control semantics.
+- Respect the user's appearance scale and accent-color preferences.
 
 ## Compatibility
 
-The design refresh changes presentation only. It must not alter audio sources, radio availability checks, playback queues, saved library data, offline downloads, lyrics, recommendations, or account behavior.
+The visual refresh changes presentation only. It must not alter audio sources, radio availability checks, playback queues, saved library data, offline downloads, lyrics, recommendations, or account behavior.
