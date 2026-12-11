@@ -3355,7 +3355,9 @@ class _SongScreenState extends State<SongScreen> {
         durationSeconds: track.duration,
       );
       if (!mounted || requestId != _lyricsRequestId ||
-          widget.getCurrentTrack().id != track.id) return;
+          widget.getCurrentTrack().id != track.id) {
+        return;
+      }
       setState(() {
         _lyrics = result;
         _lyricsLoading = false;
