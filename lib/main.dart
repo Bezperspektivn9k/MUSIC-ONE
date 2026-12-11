@@ -3486,7 +3486,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       recommendations: _personalRecommendations,
     );
     final activeSmartMix = activeName != null && activeName.startsWith('__smart_')
-        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').firstOrNull
+        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').toList().firstOrNull
         : null;
     final activeTracks = activeSmartMix?.tracks ??
         (activeName == '__favorites__' ? _favorites : activeName == '__recent__'
@@ -3535,7 +3535,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
-        if (activeName == '__favorites__' || activeName == '__recent__' || activeSmartMix != null) ...[
+        if (activeName == '__favorites__' || activeName == '__recent__' || activeName?.startsWith('__smart_') == true) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
               onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
