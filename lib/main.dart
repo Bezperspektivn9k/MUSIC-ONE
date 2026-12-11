@@ -4710,6 +4710,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     },
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.white38),
                   ),
+                if (_activePlaylistName == '__downloads__')
+                  IconButton(
+                    tooltip: 'Удалить из офлайн-загрузок',
+                    onPressed: () => _removeOfflineTrack(track),
+                    icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF7777)),
+                  ),
                 if (_activePlaylistName != null &&
                     _activePlaylistName != '__favorites__' &&
                     _activePlaylistName != '__recent__' &&
