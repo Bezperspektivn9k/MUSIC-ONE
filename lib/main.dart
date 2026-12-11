@@ -400,6 +400,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _selectedTab = 0;
   int _queueIndex = -1;
   int _volumePercent = 70;
+  double _playbackRate = 1.0;
   Duration _position = Duration.zero;
   DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
@@ -515,6 +516,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
+        _playbackRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
         _playCount = prefs.getInt('music_one_play_count') ?? 0;
         _preferredGenres = prefs.getStringList('music_one_preferred_genres') ?? [];
         _searchHistory = prefs.getStringList('music_one_search_history') ?? [];
@@ -540,6 +542,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           catch (_) { return null; }
         }).whereType<MusicTrack>().toList();
       });
+      await _player.setPlaybackRate(_playbackRate);
       await _loadPersonalRecommendations();
     } catch (_) {}
   }
