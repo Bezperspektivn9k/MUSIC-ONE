@@ -2165,7 +2165,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Отметь до пяти направлений — они будут влиять на рекомендации и музыкальные подборки.',
+                  const Text('Выбирай любое количество направлений — они будут влиять на рекомендации и музыкальные подборки.',
                     style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
                   const SizedBox(height: 14),
                   Wrap(
@@ -2180,10 +2180,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                           checkmarkColor: _accent,
                           side: BorderSide(color: selected.contains(genre) ? _accent : Colors.white12),
                           onSelected: (value) {
-                            if (value && selected.length >= 5) {
-                              _showMessage('Можно выбрать не больше пяти жанров.');
-                              return;
-                            }
                             refresh(() {
                               if (value) {
                                 selected.add(genre);
@@ -2196,7 +2192,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text('Выбрано: ${selected.length}/5',
+                  Text('Выбрано жанров: ${selected.length}',
                     style: TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w700)),
                 ],
               ),
@@ -3649,6 +3645,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded, color: Color(0xFF4F827D)),
                     (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded, color: Color(0xFF637C65)),
                     (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded, color: Color(0xFF777777)),
+                    (label: 'Метал', query: 'metal', icon: Icons.flash_on_rounded, color: Color(0xFF795B65)),
+                    (label: 'Инди', query: 'indie', icon: Icons.explore_rounded, color: Color(0xFF657D91)),
+                    (label: 'Альтернатива', query: 'alternative', icon: Icons.alt_route_rounded, color: Color(0xFF7D6650)),
+                    (label: 'R&B', query: 'r&b', icon: Icons.favorite_rounded, color: Color(0xFF98647B)),
+                    (label: 'Рэп', query: 'rap', icon: Icons.record_voice_over_rounded, color: Color(0xFF79669A)),
+                    (label: 'Регги', query: 'reggae', icon: Icons.wb_sunny_rounded, color: Color(0xFF71844F)),
+                    (label: 'Фанк', query: 'funk', icon: Icons.speaker_rounded, color: Color(0xFF9A7848)),
+                    (label: 'Соул', query: 'soul', icon: Icons.favorite_border_rounded, color: Color(0xFF956B61)),
+                    (label: 'Блюз', query: 'blues', icon: Icons.nightlight_round, color: Color(0xFF526F91)),
+                    (label: 'Диско', query: 'disco', icon: Icons.disc_full_rounded, color: Color(0xFF98724F)),
+                    (label: 'Хаус', query: 'house', icon: Icons.home_rounded, color: Color(0xFF527D83)),
+                    (label: 'Техно', query: 'techno', icon: Icons.memory_rounded, color: Color(0xFF596C9A)),
+                    (label: 'Транс', query: 'trance', icon: Icons.blur_on_rounded, color: Color(0xFF8067A0)),
+                    (label: 'Драм-н-бейс', query: 'drum and bass', icon: Icons.speed_rounded, color: Color(0xFF8A654D)),
+                    (label: 'Дабстеп', query: 'dubstep', icon: Icons.graphic_eq_rounded, color: Color(0xFF5C777D)),
+                    (label: 'Лоу-фай', query: 'lo-fi', icon: Icons.headphones_rounded, color: Color(0xFF7B7860)),
+                    (label: 'Фолк', query: 'folk', icon: Icons.park_rounded, color: Color(0xFF6F805A)),
+                    (label: 'Кантри', query: 'country', icon: Icons.landscape_rounded, color: Color(0xFF92734F)),
+                    (label: 'Латина', query: 'latin', icon: Icons.local_fire_department_rounded, color: Color(0xFF9A624B)),
+                    (label: 'Реггетон', query: 'reggaeton', icon: Icons.whatshot_rounded, color: Color(0xFF9B5D57)),
+                    (label: 'Афробит', query: 'afrobeats', icon: Icons.public_rounded, color: Color(0xFF78814F)),
+                    (label: 'K-pop', query: 'k-pop', icon: Icons.star_rounded, color: Color(0xFF966D91)),
+                    (label: 'J-pop', query: 'j-pop', icon: Icons.auto_awesome_rounded, color: Color(0xFF8B719C)),
+                    (label: 'Саундтреки', query: 'soundtrack', icon: Icons.movie_rounded, color: Color(0xFF69758C)),
+                    (label: 'Акустика', query: 'acoustic', icon: Icons.music_note_rounded, color: Color(0xFF7F8464)),
+                    (label: 'Панк', query: 'punk', icon: Icons.bolt_rounded, color: Color(0xFF925A55)),
+                    (label: 'Ска', query: 'ska', icon: Icons.waves_rounded, color: Color(0xFF648477)),
                   ])
                     Padding(
                       padding: const EdgeInsets.only(right: 9),
