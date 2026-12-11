@@ -13,6 +13,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'account_service.dart';
+import 'account_panel.dart';
 
 import 'lyrics_service.dart';
 import 'recommendation_service.dart';
@@ -25,8 +27,9 @@ import 'catalogue_tools.dart';
 
 export 'music_track.dart' show MusicTrack, musicTracksFromJamendoRows;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AccountService.initialize();
   initializeAudioEngine();
   runApp(const MusicOneApp());
 }
@@ -6290,6 +6293,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         children: [
           const Text('Профиль', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
           const SizedBox(height: 18),
+          AccountPanel(displayName: _displayName, bio: _profileBio),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
             decoration: BoxDecoration(
