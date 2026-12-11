@@ -608,7 +608,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           }
           _shuffle = data['shuffle'] == true;
           _repeatOne = data['repeatOne'] == true;
-          _repeatAll = data['repeatAll'] == true;
+          // A malformed/older session must not restore two repeat modes at once.
+          _repeatAll = !_repeatOne && data['repeatAll'] == true;
           final maxResumeMs = restoredTrack != null && restoredTrack.duration > 0
               ? restoredTrack.duration * 1000
               : 86400000;
@@ -1420,7 +1421,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return;
     }
     if (_queue.isEmpty) return;
-    _queueIndex = (_queueIndex - 1) < 0 ? _queue.length - 1 : _queueIndex - 1;
+    if (_queueIndex <= 0) {
+      if (_repeatAll && _queue.length > 1) {
+        _queueIndex = _queue.length - 1;
+      } else {
+        await _player.seek(Duration.zero);
+        return;
+      }
+    } else {
+      _queueIndex--;
+    }
     await _playTrack(_queue[_queueIndex], resetQueue: false);
   }
 
