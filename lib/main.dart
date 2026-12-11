@@ -209,7 +209,7 @@ List<MusicTrack> filterAndSortLibraryTracks({
   String durationFilter = 'all',
   bool playableOnly = false,
 }) {
-  final tokens = query.trim().toLowerCase().split(RegExp(r'\\s+'))
+  final tokens = query.trim().toLowerCase().split(RegExp(r'\s+'))
     ..removeWhere((token) => token.isEmpty);
   final result = tracks.where((track) {
     final title = track.title.trim().toLowerCase();
