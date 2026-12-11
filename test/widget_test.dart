@@ -242,6 +242,51 @@ void main() {
     expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
   });
 
+  test('library search supports multiple terms and field-specific prefixes', () {
+    final tracks = [
+      MusicTrack(id: 'one', title: 'Night Drive', artist: 'Signal', album: 'City Lights', image: '', audio: 'one.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'two', title: 'City Road', artist: 'Night Signal', album: 'After Hours', image: '', audio: 'two.mp3', license: '', shareUrl: '', duration: 180),
+      MusicTrack(id: 'three', title: 'Night Drive', artist: 'Other', album: 'City Lights', image: '', audio: 'three.mp3', license: '', shareUrl: '', duration: 200),
+    ];
+
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: 'night city', sortMode: 'custom')
+          .map((track) => track.id),
+      ['one', 'two', 'three'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: 'artist:night album:after', sortMode: 'custom')
+          .map((track) => track.id),
+      ['two'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: 'title:night artist:other', sortMode: 'custom')
+          .map((track) => track.id),
+      ['three'],
+    );
+  });
+
+  test('library sorting supports albums and shortest playable tracks first', () {
+    final tracks = [
+      MusicTrack(id: 'unknown', title: 'Unknown', artist: 'A', album: 'Zeta', image: '', audio: 'u.mp3', license: '', shareUrl: '', duration: 0),
+      MusicTrack(id: 'long', title: 'Long', artist: 'A', album: 'Beta', image: '', audio: 'l.mp3', license: '', shareUrl: '', duration: 300),
+      MusicTrack(id: 'short', title: 'Short', artist: 'A', album: 'Alpha', image: '', audio: 's.mp3', license: '', shareUrl: '', duration: 90),
+      MusicTrack(id: 'medium', title: 'Medium', artist: 'A', album: 'Beta', image: '', audio: 'm.mp3', license: '', shareUrl: '', duration: 180),
+    ];
+
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'album')
+          .map((track) => track.id),
+      ['short', 'long', 'medium', 'unknown'],
+    );
+    expect(
+      filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'durationAsc')
+          .map((track) => track.id),
+      ['short', 'medium', 'long', 'unknown'],
+    );
+    expect(tracks.map((track) => track.id), ['unknown', 'long', 'short', 'medium']);
+  });
+
   test('synced lyrics parser sorts timestamps and handles fractional seconds', () {
     final lines = parseSyncedLyrics(
       '[00:02.5]Second line\n[00:01.25]First line\n[00:03.000]Third line',

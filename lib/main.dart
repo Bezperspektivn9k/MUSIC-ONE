@@ -209,14 +209,29 @@ List<MusicTrack> filterAndSortLibraryTracks({
   String durationFilter = 'all',
   bool playableOnly = false,
 }) {
-  final cleanQuery = query.trim().toLowerCase();
+  final tokens = query.trim().toLowerCase().split(RegExp(r'\\s+'))
+    ..removeWhere((token) => token.isEmpty);
   final result = tracks.where((track) {
-    if (cleanQuery.isNotEmpty &&
-        !track.title.toLowerCase().contains(cleanQuery) &&
-        !track.artist.toLowerCase().contains(cleanQuery) &&
-        !track.album.toLowerCase().contains(cleanQuery)) {
-      return false;
+    final title = track.title.trim().toLowerCase();
+    final artist = track.artist.trim().toLowerCase();
+    final album = track.album.trim().toLowerCase();
+
+    // Every search term must match. Field prefixes make large collections
+    // easier to navigate without changing ordinary free-text search.
+    for (final token in tokens) {
+      final separator = token.indexOf(':');
+      final field = separator > 0 ? token.substring(0, separator) : '';
+      final value = separator > 0 ? token.substring(separator + 1) : token;
+      if (value.isEmpty) continue;
+      final matches = switch (field) {
+        'title' => title.contains(value),
+        'artist' => artist.contains(value),
+        'album' => album.contains(value),
+        _ => title.contains(value) || artist.contains(value) || album.contains(value),
+      };
+      if (!matches) return false;
     }
+
     if (playableOnly && track.audio.trim().isEmpty) return false;
     switch (durationFilter) {
       case 'short':
@@ -244,8 +259,23 @@ List<MusicTrack> filterAndSortLibraryTracks({
       result.sort((a, b) =>
           a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
       break;
+    case 'album':
+      result.sort((a, b) {
+        final byAlbum = a.album.toLowerCase().compareTo(b.album.toLowerCase());
+        return byAlbum != 0
+            ? byAlbum
+            : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
+      break;
     case 'duration':
       result.sort((a, b) => b.duration.compareTo(a.duration));
+      break;
+    case 'durationAsc':
+      result.sort((a, b) {
+        if (a.duration <= 0) return b.duration <= 0 ? 0 : 1;
+        if (b.duration <= 0) return -1;
+        return a.duration.compareTo(b.duration);
+      });
       break;
   }
   return result;
@@ -2895,7 +2925,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             controller: _librarySearchController,
             onChanged: (value) => setState(() => _librarySearchQuery = value),
             decoration: InputDecoration(
-              hintText: 'Найти в этой подборке',
+              hintText: 'Поиск: название, исполнитель, альбом…',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _librarySearchQuery.isEmpty
                   ? null
@@ -2933,6 +2963,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   DropdownMenuItem(value: 'custom', child: Text('Порядок')),
                   DropdownMenuItem(value: 'title', child: Text('Название')),
                   DropdownMenuItem(value: 'artist', child: Text('Исполнитель')),
+                  DropdownMenuItem(value: 'album', child: Text('Альбом')),
+                  DropdownMenuItem(value: 'durationAsc', child: Text('Короткие сначала')),
                   DropdownMenuItem(value: 'duration', child: Text('Длительность ↓')),
                 ],
                 onChanged: (value) {
