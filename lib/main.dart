@@ -3412,6 +3412,17 @@ class _SongScreenState extends State<SongScreen> {
         _lyrics = result;
         _lyricsLoading = false;
       });
+      final lines = result?.timedLines ?? const <LyricsLine>[];
+      final activeIndex = activeLyricsLineIndex(lines, widget.getPosition());
+      _lastActiveLyricsIndex = activeIndex;
+      if (activeIndex >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_lyricsScrollController.hasClients) return;
+          final target = (activeIndex * 54.0)
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent);
+          _lyricsScrollController.jumpTo(target);
+        });
+      }
     } catch (_) {
       if (!mounted || requestId != _lyricsRequestId) return;
       setState(() {
