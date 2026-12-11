@@ -3339,6 +3339,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             ),
                           ),
                         ),
+                        Positioned(
+                          right: 9,
+                          bottom: 9,
+                          child: Material(
+                            color: _accent,
+                            shape: const CircleBorder(),
+                            elevation: 5,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => _playOrToggleTrack(track),
+                              child: const Padding(
+                                padding: EdgeInsets.all(9),
+                                child: Icon(Icons.play_arrow_rounded, color: Colors.black, size: 23),
+                              ),
+                            ),
+                          ),
+                        ),
                       ]),
                     ),
                     const SizedBox(height: 8),
@@ -3788,7 +3805,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(album.releaseDate.isEmpty ? album.artist : '${album.artist} · ${album.releaseDate}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Воспроизвести альбом по порядку',
+              onPressed: () => _playAlbum(album),
+              icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 29),
+            ),
+            Icon(Icons.chevron_right_rounded, color: _accent),
+          ]),
           onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
         ))),
     ]);
