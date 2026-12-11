@@ -85,6 +85,7 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added advanced Library filters for short, medium, long, and unknown track durations.
 - Added a playable-only filter and a live visible/total track count; filtering is applied to playback and shuffle actions without changing saved playlist order.
 - Added duplicate cleanup for custom playlists, preserving the first occurrence and the remaining track order. If the playback queue mirrors that playlist, it is updated safely too.
+- Added a separate cleanup action for tracks without an audio URL, with confirmation and safe playback-queue synchronization.
 - Added M3U playlist export to the clipboard alongside the existing portable MUSIC ONE JSON export. M3U includes only tracks with an audio URL and sanitizes line breaks in metadata.
 - Added unit tests for duration/playability filters, duplicate cleanup, and M3U export.
 
