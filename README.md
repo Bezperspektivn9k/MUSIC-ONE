@@ -82,5 +82,9 @@ The `feature/music-one-2-2` branch contains the current development work. Existi
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
+- Repeating the current track does not create duplicate listening-history entries or inflate the play counter.
+- Previous-track navigation restarts the current track at the beginning instead of unexpectedly jumping to the end of the queue; wrapping to the last track is reserved for repeat-all mode.
+- Playback-session restoration normalizes repeat settings so repeat-one and repeat-all cannot both be active after loading a damaged or older session.
+- Queue construction tests also verify that catalogue entries without playable audio are excluded.
 
 - Playback queue construction is covered by tests for selected-track priority, duplicate removal, deterministic ordering, and tracks selected outside the source collection.
