@@ -465,6 +465,11 @@ class JamendoService {
         'limit': '30',
       });
 
+  Future<List<MusicTrack>> getNewReleases() => _request({
+        'order': 'releasedate_desc',
+        'limit': '80',
+      });
+
   Future<List<MusicTrack>> search(String query) => _request({
         'search': query,
         'limit': '40',
@@ -695,6 +700,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final Set<String> _selectedPlaylistTrackIds = {};
   List<MusicTrack> _queue = [];
   List<MusicTrack> _personalRecommendations = [];
+  List<MusicTrack> _dailyMix = [];
+  List<MusicTrack> _monthlyMix = [];
+  List<MusicTrack> _newReleases = [];
   List<String> _preferredGenres = [];
   List<MusicArtist> _preferredArtists = [];
   MusicArtist? _catalogDetailArtist;
@@ -916,6 +924,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
       });
       await _loadPersonalRecommendations();
+      await _refreshHomeMixes();
+      await _loadNewReleases();
     } catch (_) {}
   }
 
@@ -923,6 +933,72 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('music_one_preferred_genres', _preferredGenres);
     await _loadPersonalRecommendations();
+  }
+
+  Future<void> _loadNewReleases() async {
+    try {
+      final catalog = await _service.getNewReleases();
+      final listened = _listeningHistory.map((event) => event.track.id).toSet();
+      final now = DateTime.now();
+      final fresh = catalog.where((track) {
+        if (track.id.isEmpty || listened.contains(track.id) || track.releaseDate.isEmpty) return false;
+        final date = DateTime.tryParse(track.releaseDate);
+        if (date == null) return false;
+        final age = now.difference(date).inDays;
+        return age >= 0 && age <= 60;
+      }).toList();
+      if (mounted) setState(() => _newReleases = fresh.take(24).toList());
+    } catch (_) {
+      if (mounted) setState(() => _newReleases = []);
+    }
+  }
+
+  Future<void> _refreshHomeMixes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final dayKey = '${now.year}-${now.month}-${now.day}';
+    final monthKey = '${now.year}-${now.month}';
+    final listenedIds = _listeningHistory.map((event) => event.track.id).toSet();
+    final recentWindow = now.subtract(const Duration(days: 30));
+    final monthlyWindow = now.subtract(const Duration(days: 90));
+    List<MusicTrack> ranked(DateTime since) {
+      final counts = <String, int>{};
+      final tracks = <String, MusicTrack>{};
+      for (final event in _listeningHistory.where((event) => event.playedAt.isAfter(since))) {
+        final id = event.track.id;
+        if (id.isEmpty) continue;
+        counts[id] = (counts[id] ?? 0) + 1;
+        tracks[id] = event.track;
+      }
+      final ids = counts.keys.toList()..sort((a,b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
+      return ids.map((id) => tracks[id]!).toList();
+    }
+    List<MusicTrack> decode(String? raw) {
+      if (raw == null) return [];
+      try { return (jsonDecode(raw) as List).map((e) => MusicTrack.fromJson(Map<String,dynamic>.from(e))).toList(); }
+      catch (_) { return []; }
+    }
+    String encode(List<MusicTrack> tracks) => jsonEncode(tracks.map((e) => e.toJson()).toList());
+    var daily = prefs.getString('music_one_daily_mix_date') == dayKey
+        ? decode(prefs.getString('music_one_daily_mix')) : <MusicTrack>[];
+    if (daily.isEmpty) {
+      final familiar = ranked(recentWindow).take(5).toList();
+      final unseen = _personalRecommendations.where((track) => !listenedIds.contains(track.id) && !familiar.any((item) => item.id == track.id)).take(9);
+      daily = [...familiar, ...unseen];
+      await prefs.setString('music_one_daily_mix_date', dayKey);
+      await prefs.setString('music_one_daily_mix', encode(daily));
+    }
+    var monthly = prefs.getString('music_one_monthly_mix_month') == monthKey
+        ? decode(prefs.getString('music_one_monthly_mix')) : <MusicTrack>[];
+    if (monthly.isEmpty) {
+      final familiar = ranked(monthlyWindow).take(8).toList();
+      final familiarIds = familiar.map((track) => track.id).toSet();
+      final unseen = _personalRecommendations.where((track) => !listenedIds.contains(track.id) && !familiarIds.contains(track.id)).take(12);
+      monthly = [...familiar, ...unseen];
+      await prefs.setString('music_one_monthly_mix_month', monthKey);
+      await prefs.setString('music_one_monthly_mix', encode(monthly));
+    }
+    if (mounted) setState(() { _dailyMix = daily; _monthlyMix = monthly; });
   }
 
   Future<void> _loadPersonalRecommendations() async {
@@ -968,6 +1044,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _personalRecommendations = rankedTracks;
         _recommendationsLoading = false;
       });
+      await _refreshHomeMixes();
     } catch (_) {
       if (!mounted || requestId != _recommendationRequestId) return;
       setState(() => _recommendationsLoading = false);
@@ -2450,6 +2527,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _recentTracks.insert(0, track);
       _playCount++;
       _listeningHistory.insert(0, ListeningEvent(track: track, playedAt: DateTime.now()));
+      _refreshHomeMixes();
       if (_listeningHistory.length > 500) {
         _listeningHistory = _listeningHistory.take(500).toList();
       }
@@ -3084,21 +3162,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _homePage() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1050;
-        final featured = _currentTrack ?? (_popular.isNotEmpty ? _popular.first : null);
-        final featuredProgress = _duration.inMilliseconds > 0
-            ? (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0)
-            : 0.0;
         final tracks = _popular.take(wide ? 10 : 6).toList();
-        final mixSource = <MusicTrack>[
-          ..._recentTracks,
-          ..._favorites,
-          ..._popular,
-        ];
-        final seenMixIds = <String>{};
-        final personalMix = mixSource
-            .where((track) => seenMixIds.add(track.id))
-            .take(12)
-            .toList();
         final greeting = DateTime.now().hour < 12
             ? 'Доброе утро'
             : DateTime.now().hour < 18
@@ -3379,74 +3443,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             ),
             const SizedBox(height: 21),
-            if (featured != null)
-              Material(
-                color: const Color(0xFF171512),
-                borderRadius: BorderRadius.circular(20),
-                 clipBehavior: Clip.antiAlias,
-                 child: InkWell(
-                   borderRadius: BorderRadius.circular(20),
-                   onTap: () => _playOrToggleTrack(featured),
-                  child: Container(
-                    height: wide ? 188 : 148,
-                     decoration: BoxDecoration(
-                       borderRadius: BorderRadius.circular(20),
-                       border: Border.all(color: Colors.white.withValues(alpha: .09)),
-                       boxShadow: [BoxShadow(color: _accent.withValues(alpha: .08), blurRadius: 28, offset: const Offset(0, 10))],
-                      gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-                        colors: [Color.lerp(_accent, const Color(0xFF241B1E), .82)!, const Color(0xFF171512), const Color(0xFF11100E)]),
-                    ),
-                    child: Row(children: [
-                      Padding(padding: const EdgeInsets.all(15), child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: SizedBox(width: wide ? 132 : 100, height: wide ? 132 : 100,
-                          child: featured.image.isNotEmpty
-                            ? Image.network(featured.image, fit: BoxFit.cover,
-                                errorBuilder: (context, error, stack) => _coverPlaceholder())
-                            : _coverPlaceholder()),
-                      )),
-                      Expanded(child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text(_currentTrack == null ? 'ПОПУЛЯРНОЕ СЕЙЧАС' : 'ПРОДОЛЖИТЬ С ТОГО ЖЕ МЕСТА',
-                            style: TextStyle(color: _accent, fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 8),
-                          Text(featured.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -.5)),
-                          const SizedBox(height: 5),
-                          Text(featured.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFAAA49A), fontSize: 12)),
-                           if (_currentTrack?.id == featured.id && _duration.inMilliseconds > 0) ...[
-                             const SizedBox(height: 10),
-                             Padding(
-                               padding: const EdgeInsets.only(right: 12),
-                               child: ClipRRect(
-                                 borderRadius: BorderRadius.circular(4),
-                                 child: LinearProgressIndicator(
-                                   value: featuredProgress,
-                                   minHeight: 3,
-                                   backgroundColor: Colors.white12,
-                                   valueColor: AlwaysStoppedAnimation<Color>(_accent),
-                                 ),
-                               ),
-                             ),
-                           ],
-                        ]),
-                      )),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 22),
-                        child: CircleAvatar(radius: 23, backgroundColor: _accent,
-                          child: Icon(_currentTrack?.id == featured.id && _isPlaying
-                            ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                            color: Colors.black, size: 27))),
-                    ]),
-                  ),
-                ),
-              )
-            else if (_error != null)
-              _messageState('Не удалось загрузить каталог', 'Проверь подключение и попробуй обновить список.')
-            else
-              _messageState('Ищем музыку', 'Загружаем популярные композиции из Jamendo.'),
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
               Material(
@@ -3543,39 +3539,39 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 148 : 132),
               )),
             ],
-            if (personalMix.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              shelfTitle(
-                'Твой микс',
-                onPlayAll: () => _playCollection(personalMix),
-                onShuffle: () => _playCollection(personalMix, shuffle: true),
-                trailing: _recentTracks.isNotEmpty || _favorites.isNotEmpty
-                    ? 'ИСТОРИЯ И ИЗБРАННОЕ'
-                    : 'ПОДБОРКА ДЛЯ ТЕБЯ',
-              ),
-              SizedBox(
-                height: 218,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: personalMix.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) => trackCard(
-                    personalMix[index],
-                    width: wide ? 148 : 132,
-                  ),
-                ),
-              ),
+            if (_newReleases.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
+                onPlayAll: () => _playCollection(_newReleases),
+                onShuffle: () => _playCollection(_newReleases, shuffle: true)),
+              SizedBox(height: 218, child: ListView.separated(
+                scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
+                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 148 : 132))),
+            ],
+            if (_dailyMix.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              shelfTitle('Микс на сегодня', trailing: 'ОБНОВЛЯЕТСЯ КАЖДЫЙ ДЕНЬ',
+                onPlayAll: () => _playCollection(_dailyMix),
+                onShuffle: () => _playCollection(_dailyMix, shuffle: true)),
+              SizedBox(height: 218, child: ListView.separated(
+                scrollDirection: Axis.horizontal, itemCount: _dailyMix.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
+                itemBuilder: (context, index) => trackCard(_dailyMix[index], width: wide ? 148 : 132))),
+            ],
+            if (_monthlyMix.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              shelfTitle('Подборка месяца', trailing: 'ОБНОВЛЯЕТСЯ РАЗ В МЕСЯЦ',
+                onPlayAll: () => _playCollection(_monthlyMix),
+                onShuffle: () => _playCollection(_monthlyMix, shuffle: true)),
+              SizedBox(height: 218, child: ListView.separated(
+                scrollDirection: Axis.horizontal, itemCount: _monthlyMix.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 13),
+                itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 148 : 132))),
             ],
             if (_showPopularShelf && _popular.isNotEmpty) ...[
               const SizedBox(height: 16),
-              if (tracks.length >= 4)
-                Column(children: [
-                  Row(children: [quickTile(tracks[0], 0), quickTile(tracks[1], 1)]),
-                  const SizedBox(height: 7),
-                  Row(children: [quickTile(tracks[2], 0), quickTile(tracks[3], 1)]),
-                ]),
-              const SizedBox(height: 27),
-              shelfTitle(
+              const SizedBox(height: 27),              shelfTitle(
                 'Популярное сейчас',
                 trailing: 'JAMENDO',
                 onTap: () => setState(() => _selectedTab = 1),
