@@ -714,7 +714,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _preferredArtists = [];
   MusicArtist? _catalogDetailArtist;
   MusicAlbum? _catalogDetailAlbum;
-  bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   List<MusicAlbum> _artistAlbumResults = [];
@@ -1036,12 +1035,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted && requestId == _recommendationRequestId) {
         setState(() {
           _personalRecommendations = [];
-          _recommendationsLoading = false;
         });
       }
       return;
     }
-    if (mounted) setState(() => _recommendationsLoading = true);
     try {
       final batches = await Future.wait([
         if (genres.isNotEmpty) _service.getGenreRecommendations(genres),
@@ -1069,12 +1066,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
       setState(() {
         _personalRecommendations = rankedTracks;
-        _recommendationsLoading = false;
       });
       await _refreshHomeMixes();
     } catch (_) {
       if (!mounted || requestId != _recommendationRequestId) return;
-      setState(() => _recommendationsLoading = false);
     }
   }
 
