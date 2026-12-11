@@ -5595,23 +5595,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
           ],
         ] else ...[
-          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => setState(() => _activePlaylistName = '__recent__'))),
           const SizedBox(height: 10),
-          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.download_done_rounded, color: _accent, size: 27), title: const Text('Офлайн-загрузки', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_offlineTracks.length} композиций · доступны без интернета'), trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => setState(() => _activePlaylistName = '__downloads__'))),
           const SizedBox(height: 10),
-          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_favorites.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => setState(() => _activePlaylistName = '__favorites__'))),
           const SizedBox(height: 10),
-          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
-            leading: const Icon(Icons.block_rounded, color: Color(0xFFFF8585), size: 27),
+          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
+            leading: Icon(Icons.block_rounded, color: _accent, size: 27),
             title: const Text('Чёрный список', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_blacklistedTracks.length} треков, которые не будут воспроизводиться'),
             trailing: const Icon(Icons.chevron_right_rounded),
@@ -6463,7 +6463,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               icon: Icons.favorite_rounded,
               title: 'Избранное',
               subtitle: '${_favorites.length} треков',
-              accent: const Color(0xFFFF7892),
+              accent: _accent,
               onTap: () => setState(() {
                 _selectedTab = 2;
                 _activePlaylistName = '__favorites__';
