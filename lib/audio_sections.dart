@@ -24,6 +24,9 @@ class AudioSectionPage extends StatefulWidget {
 }
 
 class _AudioSectionPageState extends State<AudioSectionPage> {
+  static final Map<String, List<Map<String, dynamic>>> _memoryCache = {};
+  List<Map<String, dynamic>> _catalogItems = [];
+  int _loadRequest = 0;
   final _searchController = TextEditingController();
   bool _loading = false;
   String? _error;
@@ -73,13 +76,20 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   }
 
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _collectionTitle != null) return;
+    final requestId = ++_loadRequest;
+    final query = _searchController.text.trim();
+    final cacheKey = '${widget.kind.name}:${query.toLowerCase()}';
+    final cached = _memoryCache[cacheKey];
     setState(() {
       _loading = true;
       _error = null;
+      if (cached != null) {
+        _items = cached;
+        _catalogItems = cached;
+      }
     });
     try {
-      final query = _searchController.text.trim();
       late final List<Map<String, dynamic>> items;
       switch (widget.kind) {
         case AudioSectionKind.podcasts:
@@ -90,7 +100,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             'entity': 'podcast',
             'limit': '30',
           });
-          final response = await http.get(uri).timeout(const Duration(seconds: 18));
+          final response = await http.get(uri, headers: {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/json'}).timeout(const Duration(seconds: 35));
           if (response.statusCode != 200) throw Exception('Каталог подкастов временно недоступен.');
           final decoded = jsonDecode(response.body) as Map<String, dynamic>;
           items = (decoded['results'] as List? ?? [])
@@ -107,7 +117,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             'sort_order': 'desc',
             if (query.isNotEmpty) 'title': query,
           });
-          final response = await http.get(uri).timeout(const Duration(seconds: 18));
+          final response = await http.get(uri, headers: {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/json'}).timeout(const Duration(seconds: 35));
           if (response.statusCode != 200) throw Exception('Каталог аудиокниг временно недоступен.');
           final decoded = jsonDecode(response.body);
           final raw = decoded is Map ? decoded['books'] : decoded;
@@ -142,16 +152,23 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               .toList();
           break;
       }
-      if (mounted) setState(() => _items = items);
+      if (requestId != _loadRequest || !mounted) return;
+      _memoryCache[cacheKey] = items;
+      setState(() {
+        _items = items;
+        _catalogItems = items;
+      });
     } catch (error) {
-      if (mounted) {
+      if (requestId == _loadRequest && mounted) {
         setState(() {
-          _items = [];
-          _error = error.toString().replaceFirst('Exception: ', '');
+          if (cached == null) _items = [];
+          _error = cached != null
+              ? 'Не удалось обновить каталог. Показаны ранее загруженные результаты.'
+              : error.toString().replaceFirst('Exception: ', '');
         });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (requestId == _loadRequest && mounted) setState(() => _loading = false);
     }
   }
 
@@ -205,6 +222,18 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       [author['first_name'], author['last_name']]
         .where((part) => part != null && part.toString().trim().isNotEmpty)
         .join(' ')).where((name) => name.trim().isNotEmpty).join(', ');
+  }
+
+  void _backToCatalog() {
+    ++_loadRequest;
+    setState(() {
+      _collectionTitle = null;
+      _collectionArtist = '';
+      _collectionImage = '';
+      _items = _catalogItems;
+      _error = null;
+      _loading = false;
+    });
   }
 
   Future<void> _activate(Map<String, dynamic> item) async {
@@ -267,32 +296,44 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     if (widget.kind == AudioSectionKind.podcasts) {
       final feed = Uri.tryParse(_value(item, ['feedUrl']));
       if (feed == null || !feed.hasScheme) return;
+      final cachedEpisodes = _memoryCache['episodes:$feed'];
       setState(() {
-        _loading = true;
+        _loading = cachedEpisodes == null;
         _collectionTitle = _value(item, ['collectionName'], 'Подкаст');
+        if (cachedEpisodes != null) _items = cachedEpisodes;
         _collectionArtist = _value(item, ['artistName'], 'Подкаст');
         _collectionImage = _value(item, ['artworkUrl600', 'artworkUrl100']);
       });
       try {
-        final response = await http.get(feed).timeout(const Duration(seconds: 20));
+        final response = await http.get(feed, headers: {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/rss+xml, application/xml, text/xml, */*'}).timeout(const Duration(seconds: 35));
         if (response.statusCode != 200) throw Exception('Не удалось загрузить выпуски.');
+        if (response.bodyBytes.length > 12 * 1024 * 1024) {
+          throw Exception('RSS-лента слишком большая. Попробуй другой подкаст.');
+        }
         final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
         final episodes = <Map<String, dynamic>>[];
         for (final match in RegExp(r'<item\b[^>]*>([\s\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
           final block = match.group(1) ?? '';
           final title = _rssTag(block, 'title');
-          final audio = _rssAttribute(block, 'enclosure', 'url');
+          var audio = _rssAttribute(block, 'enclosure', 'url');
+          if (audio.isEmpty) audio = _rssAttribute(block, 'content', 'url');
           if (title.isEmpty || audio.isEmpty) continue;
           episodes.add({
             'title': title, 'audio': audio,
             'image': _rssAttribute(block, 'image', 'href').isEmpty ? _collectionImage : _rssAttribute(block, 'image', 'href'),
             'duration': _seconds(_rssTag(block, 'duration')).toString(),
           });
+          if (episodes.length >= 100) break;
         }
         if (episodes.isEmpty) throw Exception('В RSS-ленте нет доступных аудиовыпусков.');
-        if (mounted) setState(() => _items = episodes);
+        if (mounted) {
+          _memoryCache['episodes:$feed'] = episodes;
+          setState(() => _items = episodes);
+        }
       } catch (error) {
-        if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        if (mounted) setState(() => _error = cachedEpisodes != null
+            ? 'Не удалось обновить выпуски. Показаны ранее загруженные.'
+            : error.toString().replaceFirst('Exception: ', ''));
       } finally {
         if (mounted) setState(() => _loading = false);
       }
@@ -419,7 +460,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         const SizedBox(height: 22),
         if (_collectionTitle != null)
           Row(children: [
-            IconButton(onPressed: () => _load(), icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Назад к каталогу'),
+            IconButton(onPressed: _backToCatalog, icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Назад к каталогу'),
             if (_collectionImage.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(_collectionImage, width: 42, height: 42, fit: BoxFit.cover)),
             const SizedBox(width: 10),
             Expanded(child: Text(_collectionTitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
