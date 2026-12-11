@@ -519,6 +519,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (chapters.isEmpty) {
           throw Exception('У этой книги пока не удалось получить главы. Попробуй другую книгу.');
         }
+        if (cover.isNotEmpty) item['coverart_jpg'] = cover;
         final savedDetail = <String, dynamic>{
           'chapters': chapters,
           'cover': cover,
