@@ -2598,7 +2598,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
             IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
           ]
-          else IconButton(tooltip: 'Все плейлисты', onPressed: () => setState(() => _activePlaylistName = null), icon: const Icon(Icons.arrow_back_rounded)),
+          else IconButton(
+            tooltip: 'Все плейлисты',
+            onPressed: () => setState(() {
+              _activePlaylistName = null;
+              _playlistSelectionMode = false;
+              _selectedPlaylistTrackIds.clear();
+            }),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
         ]),
         const SizedBox(height: 7),
         Text(activeName == null ? 'Твоя музыка и собственные подборки.' : '${activeTracks?.length ?? 0} треков', style: const TextStyle(color: Colors.white54)),
@@ -2748,7 +2756,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 PopupMenuItem(value: 'delete', child: Text('Удалить')),
               ],
             ),
-            onTap: () => setState(() => _activePlaylistName = entry.key),
+            onTap: () => setState(() {
+              _activePlaylistName = entry.key;
+              _playlistSelectionMode = false;
+              _selectedPlaylistTrackIds.clear();
+            }),
           ))),
           const SizedBox(height: 18),
           const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
