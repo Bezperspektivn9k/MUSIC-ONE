@@ -67,6 +67,24 @@ class MusicTrack {
       );
   }
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': title,
+        'artist_name': artist,
+        'artist_id': artistId,
+        'album_name': album,
+        'album_id': albumId,
+        'musicinfo': {'tags': {'genres': genres}},
+        'releasedate': releaseDate,
+        'image': image,
+        'audio': audio,
+        'license_ccurl': license,
+        'shareurl': shareUrl,
+        'duration': duration,
+        'audiodownload': downloadUrl,
+        'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
+      };
+}
 
 /// Converts both flat Jamendo track responses and albums/tracks responses.
 /// The latter wraps its songs in an album-level "tracks" array.
@@ -107,23 +125,4 @@ List<MusicTrack> musicTracksFromJamendoRows(
   }
 
   return result;
-}
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': title,
-        'artist_name': artist,
-        'artist_id': artistId,
-        'album_name': album,
-        'album_id': albumId,
-        'musicinfo': {'tags': {'genres': genres}},
-        'releasedate': releaseDate,
-        'image': image,
-        'audio': audio,
-        'license_ccurl': license,
-        'shareurl': shareUrl,
-        'duration': duration,
-        'audiodownload': downloadUrl,
-        'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
-      };
 }
