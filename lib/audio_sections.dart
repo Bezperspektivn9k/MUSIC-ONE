@@ -141,12 +141,25 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = false}) async {
     if (!mounted || _collectionTitle != null) return;
     final requestId = ++_loadRequest;
     final query = _searchController.text.trim();
     final cacheKey = '${widget.kind.name}:${query.toLowerCase()}';
     final cached = _memoryCache[cacheKey];
+
+    // Returning to a section should show its last successful catalog instantly.
+    // Network refresh is reserved for an explicit refresh/search action.
+    if (cached != null && !forceRefresh) {
+      setState(() {
+        _items = cached;
+        _catalogItems = cached;
+        _loading = false;
+        _error = null;
+      });
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -394,6 +407,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         _collectionArtist = _value(item, ['artistName'], 'Подкаст');
         _collectionImage = _value(item, ['artworkUrl600', 'artworkUrl100']);
       });
+      if (cachedEpisodes != null) return;
       try {
         final response = await http.get(feed, headers: {'User-Agent': 'MUSIC-ONE/1.0', 'Accept': 'application/rss+xml, application/xml, text/xml, */*'}).timeout(const Duration(seconds: 35));
         if (response.statusCode != 200) throw Exception('Не удалось загрузить выпуски.');
@@ -427,6 +441,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         _loading = cachedDetail == null;
         _error = null;
       });
+      if (cachedDetail != null) return;
       try {
         var detail = cachedDetail == null ? null : Map<String, dynamic>.from(cachedDetail);
         if (detail == null && bookId.isNotEmpty) {
@@ -534,7 +549,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           });
         }
       } catch (error) {
-        if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        if (mounted) {
+          setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        }
       } finally {
         if (mounted) setState(() => _loading = false);
       }
@@ -614,7 +631,29 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                   _collectionImage,
                   width: 42,
                   height: 42,
+                  cacheWidth: 126,
+                  cacheHeight: 126,
                   fit: BoxFit.cover,
+                  loadingBuilder: (context, child, progress) => progress == null
+                      ? child
+                      : Container(
+                          width: 42,
+                          height: 42,
+                          color: const Color(0xFF252B25),
+                          alignment: Alignment.center,
+                          child: SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.5,
+                              color: widget.accent,
+                              value: progress.expectedTotalBytes == null
+                                  ? null
+                                  : progress.cumulativeBytesLoaded /
+                                      progress.expectedTotalBytes!,
+                            ),
+                          ),
+                        ),
                   errorBuilder: (_, _, _) => _fallbackCover(),
                 ),
               ),
@@ -627,7 +666,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           child: TextField(
           controller: _searchController,
           textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _load(),
+          onSubmitted: (_) => _load(forceRefresh: true),
           decoration: InputDecoration(
             hintText: switch (widget.kind) {
               AudioSectionKind.podcasts => 'Найти подкаст или тему…',
@@ -635,7 +674,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               AudioSectionKind.radio => 'Найти радиостанцию…',
             },
             prefixIcon: Icon(Icons.search_rounded, color: widget.accent),
-            suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: _load),
+            suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => _load(forceRefresh: true)),
           ),
           ),
         ),
@@ -646,7 +685,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             style: const TextStyle(color: Color(0xFF89847A), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5),
           )),
           if (_loading) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent)),
-          IconButton(tooltip: 'Обновить каталог', onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh_rounded, size: 18)),
+          IconButton(tooltip: 'Обновить каталог', onPressed: _loading ? null : () => _load(forceRefresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
         if (_error != null)
           Padding(padding: const EdgeInsets.symmetric(vertical: 24), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
@@ -689,7 +728,28 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                   borderRadius: BorderRadius.circular(9),
                   child: SizedBox(width: 54, height: 54,
                     child: image.isNotEmpty
-                        ? Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallbackCover())
+                        ? Image.network(
+                            image,
+                            fit: BoxFit.cover,
+                            cacheWidth: 162,
+                            cacheHeight: 162,
+                            loadingBuilder: (context, child, progress) =>
+                                progress == null
+                                    ? child
+                                    : Container(
+                                        color: const Color(0xFF252B25),
+                                        alignment: Alignment.center,
+                                        child: SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.5,
+                                            color: widget.accent,
+                                          ),
+                                        ),
+                                      ),
+                            errorBuilder: (_, _, _) => _fallbackCover(),
+                          )
                         : _fallbackCover()),
                 ),
                 title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
