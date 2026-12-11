@@ -138,7 +138,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                   _value(item, ['url_resolved', 'url']).isNotEmpty &&
                   _value(item, ['lastcheckok'], '1') == '1' &&
                   _value(item, ['hls'], '0') != '1' &&
-                  const {'MP3', 'AAC', 'OGG', 'OPUS', 'WMA'}.contains('MP3'))
+                  const {'MP3', 'AAC', 'AAC+'}.contains(_value(item, ['codec']).toUpperCase()))
               .toList();
           break;
       }
