@@ -7088,7 +7088,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             NavigationBar(
               backgroundColor: const Color(0xFF10130F),
               indicatorColor: _accent.withValues(alpha: .16),
-              selectedIndex: _selectedTab,
+              selectedIndex: _selectedTab > 4 ? 4 : _selectedTab,
               onDestinationSelected: (index) {
                 if (index == 1 &&
                     (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
