@@ -504,9 +504,11 @@ class JamendoService {
 
   Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
     final batches = await Future.wait(
-      genres.take(5).map((genre) async {
+      genres.take(8).map((genre) async {
         try {
-          return await search(genre);
+          // Use Jamendo's tag filter instead of free-text search so genre
+          // preferences return tracks actually classified in that genre.
+          return await getTracksByGenre(genre);
         } catch (_) {
           // An unavailable genre must not break the whole recommendation shelf.
           return <MusicTrack>[];
@@ -1136,6 +1138,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final rankedTracks = rankPersonalRecommendations(
         source: tracks,
         preferredArtistNames: artists.map((artist) => artist.name),
+        preferredGenres: genres,
         excludedTrackIds: excludedTrackIds,
         limit: 24,
       );
@@ -3931,6 +3934,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 separatorBuilder: (_, _) => const SizedBox(width: 13),
                 itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 160 : 144),
               )),
+            ],
+            if (_personalRecommendations.isNotEmpty) ...[
+              const SizedBox(height: 25),
+              shelfTitle(
+                'Подобрано для тебя',
+                trailing: 'ТВОИ МУЗЫКАЛЬНЫЕ ВКУСЫ',
+                onPlayAll: () => _playCollection(_personalRecommendations),
+                onShuffle: () => _playCollection(_personalRecommendations, shuffle: true),
+              ),
+              SizedBox(
+                height: 270,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _personalRecommendations.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 13),
+                  itemBuilder: (context, index) => trackCard(
+                    _personalRecommendations[index],
+                    width: wide ? 160 : 144,
+                  ),
+                ),
+              ),
             ],
             if (_dailyMix.isNotEmpty) ...[
               const SizedBox(height: 25),
