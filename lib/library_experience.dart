@@ -48,8 +48,6 @@ List<SmartMix> buildSmartMixes({
   final pool = _uniquePlayable([...recentList, ...favoriteList, ...recommendationList, ...playlists]);
   final recentKeys = recentList.map(_smartTrackKey).toSet();
   final freshFavorites = favoriteList.where((track) => !recentKeys.contains(_smartTrackKey(track))).toList();
-  final shortTracks = pool.where((track) => track.duration > 0 && track.duration < 180).toList()
-    ..sort((a, b) => a.duration.compareTo(b.duration));
   final longTracks = pool.where((track) => track.duration >= 300).toList()
     ..sort((a, b) => b.duration.compareTo(a.duration));
   final artistCounts = <String, int>{};
