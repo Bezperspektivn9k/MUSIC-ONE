@@ -3094,6 +3094,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() { _repeatAll = v; if (v) _repeatOne = false; }); _schedulePlaybackSessionSave(); }),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) { setState(() { _repeatOne = v; if (v) _repeatAll = false; }); _schedulePlaybackSessionSave(); }),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.speed_rounded, color: _accent),
+              title: const Text('Скорость воспроизведения'),
+              subtitle: const Text('Сохраняется между запусками приложения'),
+              trailing: DropdownButton<double>(
+                value: _playbackRate,
+                underline: const SizedBox.shrink(),
+                items: const [0.75, 1.0, 1.25, 1.5, 2.0].map((rate) => DropdownMenuItem<double>(value: rate, child: Text(rate.toString() + '×'))).toList(),
+                onChanged: (rate) { if (rate != null) _setPlaybackRate(rate); },
+              ),
+            ),
+          ]),
+          const SizedBox(height: 15),
+          _settingsGroup('РЕЗЕРВНАЯ КОПИЯ', [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('Сохрани избранное, историю, плейлисты и настройки в один файл. Резервную копию можно перенести на другое устройство.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.4)),
+            ),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _exportBackup, icon: const Icon(Icons.save_alt_rounded), label: const Text('Создать копию'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton.icon(onPressed: _importBackup, icon: const Icon(Icons.settings_backup_restore_rounded), label: const Text('Восстановить'))),
+            ]),
           ]),
           const SizedBox(height: 15),
           _settingsGroup('СТАТИСТИКА И ДАННЫЕ', [
@@ -3104,7 +3128,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.5'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.8'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
@@ -4120,7 +4144,7 @@ class _SongScreenState extends State<SongScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final minutes in [15, 30, 45, 60, 90])
+            for (final minutes in [5, 10, 15, 20, 30, 45, 60, 90, 120, 180])
               ListTile(
                 title: Text('$minutes минут'),
                 onTap: () {
