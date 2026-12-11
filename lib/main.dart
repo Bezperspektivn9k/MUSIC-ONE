@@ -3298,6 +3298,13 @@ class _SongScreenState extends State<SongScreen> {
   bool _playing = false;
   String? _lastTrackId;
   Timer? _timer;
+  final LyricsService _lyricsService = LyricsService();
+  final ScrollController _lyricsScrollController = ScrollController();
+  TrackLyrics? _lyrics;
+  bool _lyricsLoading = false;
+  String? _lyricsError;
+  int _lyricsRequestId = 0;
+  int _lastActiveLyricsIndex = -2;
 
   @override
   void initState() {
@@ -3318,18 +3325,38 @@ class _SongScreenState extends State<SongScreen> {
     final duration = widget.getDuration();
     final playing = widget.isPlaying();
     final trackId = widget.getCurrentTrack().id;
-    if (position == _position && duration == _duration && playing == _playing && trackId == _lastTrackId) return;
+    final trackChanged = trackId != _lastTrackId;
+    if (position == _position && duration == _duration && playing == _playing && !trackChanged) return;
     setState(() {
       _position = position;
       _duration = duration;
       _playing = playing;
       _lastTrackId = trackId;
     });
+    if (trackChanged && _showLyrics) _loadLyrics();
+    final lines = _lyrics?.timedLines ?? const <LyricsLine>[];
+    final activeIndex = activeLyricsLineIndex(lines, position);
+    if (activeIndex != _lastActiveLyricsIndex) {
+      _lastActiveLyricsIndex = activeIndex;
+      if (activeIndex >= 0 && _lyricsScrollController.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_lyricsScrollController.hasClients) return;
+          final target = (activeIndex * 54.0)
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent);
+          _lyricsScrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _lyricsScrollController.dispose();
     super.dispose();
   }
 
@@ -3344,6 +3371,7 @@ class _SongScreenState extends State<SongScreen> {
         _showArtist = prefs.getBool('music_one_player_show_artist') ?? true;
         _showQueue = prefs.getBool('music_one_player_show_queue') ?? true;
       });
+      if (_showLyrics) _loadLyrics();
     } catch (_) {}
   }
 
@@ -3356,6 +3384,120 @@ class _SongScreenState extends State<SongScreen> {
       await prefs.setBool('music_one_player_show_artist', _showArtist);
       await prefs.setBool('music_one_player_show_queue', _showQueue);
     } catch (_) {}
+  }
+
+  Future<void> _loadLyrics() async {
+    final requestId = ++_lyricsRequestId;
+    final track = widget.getCurrentTrack();
+    setState(() {
+      _lyricsLoading = true;
+      _lyricsError = null;
+      _lyrics = null;
+      _lastActiveLyricsIndex = -2;
+    });
+    try {
+      final result = await _lyricsService.getLyrics(
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationSeconds: track.duration,
+      );
+      if (!mounted || requestId != _lyricsRequestId ||
+          widget.getCurrentTrack().id != track.id) return;
+      setState(() {
+        _lyrics = result;
+        _lyricsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || requestId != _lyricsRequestId) return;
+      setState(() {
+        _lyricsError = 'Не удалось загрузить текст. Проверь подключение и попробуй ещё раз.';
+        _lyricsLoading = false;
+      });
+    }
+  }
+
+  Widget _lyricsPanel() {
+    final lyrics = _lyrics;
+    final timedLines = lyrics?.timedLines ?? const <LyricsLine>[];
+    final activeIndex = activeLyricsLineIndex(timedLines, _position);
+    Widget message(String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Text(value, style: const TextStyle(color: Colors.white60, fontSize: 13)),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('ТЕКСТ ПЕСНИ', style: TextStyle(
+                fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900,
+              )),
+            ),
+            IconButton(
+              tooltip: 'Обновить текст песни',
+              onPressed: _lyricsLoading ? null : _loadLyrics,
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white60, size: 19),
+            ),
+          ],
+        ),
+        if (_lyricsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_lyricsError != null)
+          message(_lyricsError!)
+        else if (lyrics == null)
+          message('Текст для этой композиции не найден в LRCLIB.')
+        else if (lyrics.instrumental)
+          message('Эта композиция отмечена как инструментальная.')
+        else if (timedLines.isNotEmpty)
+          SizedBox(
+            height: 270,
+            child: ListView.builder(
+              controller: _lyricsScrollController,
+              itemExtent: 54,
+              itemCount: timedLines.length,
+              itemBuilder: (context, index) {
+                final isActive = index == activeIndex;
+                return Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 180),
+                    style: TextStyle(
+                      color: isActive ? widget.accent : Colors.white54,
+                      fontSize: isActive ? 17 : 14,
+                      fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                      height: 1.25,
+                    ),
+                    child: Text(
+                      timedLines[index].text,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              },
+            ),
+          )
+        else if (lyrics.plainLyrics.trim().isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 270),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                lyrics.plainLyrics,
+                style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.8),
+              ),
+            ),
+          )
+        else
+          message('Для этой композиции пока нет доступного текста.'),
+        const SizedBox(height: 6),
+        const Text('Источник текстов: LRCLIB',
+          style: TextStyle(color: Colors.white30, fontSize: 10)),
+      ],
+    );
   }
 
   String _time(Duration value) =>
@@ -3399,7 +3541,11 @@ class _SongScreenState extends State<SongScreen> {
             ),
             const SizedBox(height: 12),
             _setting('Обложка альбома', _showCover, (v) { setSheetState(() => _showCover = v); _saveDisplaySettings(); }),
-            _setting('Текст песни', _showLyrics, (v) { setSheetState(() => _showLyrics = v); _saveDisplaySettings(); }),
+            _setting('Текст песни', _showLyrics, (v) {
+              setSheetState(() => _showLyrics = v);
+              _saveDisplaySettings();
+              if (v) _loadLyrics();
+            }),
             _setting('Видеоклип', _showVideo, (v) { setSheetState(() => _showVideo = v); _saveDisplaySettings(); }),
             _setting('Информация об исполнителе', _showArtist, (v) { setSheetState(() => _showArtist = v); _saveDisplaySettings(); }),
             _setting('Очередь воспроизведения', _showQueue, (v) { setSheetState(() => _showQueue = v); _saveDisplaySettings(); }),
@@ -3857,9 +4003,7 @@ class _SongScreenState extends State<SongScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         if (_showLyrics) ...[
-                                          const Text('ТЕКСТ ПЕСНИ', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
-                                          const SizedBox(height: 8),
-                                          const Text('Текст для этой композиции пока недоступен.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                                          _lyricsPanel(),
                                         ],
                                         if (_showVideo) ...[
                                           if (_showLyrics) const SizedBox(height: 18),
