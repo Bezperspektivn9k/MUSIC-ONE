@@ -246,10 +246,19 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       request.headers.set(HttpHeaders.acceptHeader, '*/*');
       final response = await request.close()
           .timeout(const Duration(seconds: 8));
-      if (response.statusCode < 200 || response.statusCode >= 400) return false;
-      if (response.contentLength == 0) return true;
-      // Read only the first bytes. Radio streams are endless.
-      await response.first.timeout(const Duration(seconds: 6));
+      if (response.statusCode < 200 || response.statusCode >= 400 ||
+          response.contentLength == 0) return false;
+      if (response.headers.contentType?.mimeType.toLowerCase() == 'text/html') {
+        return false;
+      }
+      // Read only the first bytes. Radio streams are endless. Reject HTML
+      // error pages that some providers incorrectly return with HTTP 200.
+      final firstBytes = await response.first.timeout(const Duration(seconds: 6));
+      final prefix = utf8.decode(firstBytes.take(256).toList(), allowMalformed: true)
+          .trimLeft().toLowerCase();
+      if (prefix.startsWith('<!doctype html') || prefix.startsWith('<html')) {
+        return false;
+      }
       return true;
     } catch (_) {
       return false;
