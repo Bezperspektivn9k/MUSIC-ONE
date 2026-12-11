@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 
@@ -16,6 +17,7 @@ import 'recommendation_service.dart';
 import 'music_track.dart';
 import 'library_experience.dart';
 import 'listening_history.dart';
+import 'offline_downloads.dart';
 
 export 'music_track.dart' show MusicTrack;
 
@@ -524,7 +526,7 @@ class JamendoService {
 
   Future<List<Map<String, dynamic>>> _requestEndpoint(String endpoint, Map<String, String> parameters) async {
     final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
-      'client_id': jamendoClientId, 'format': 'json', 'imagesize': '300', ...parameters,
+      'client_id': jamendoClientId, 'format': 'json', 'audiodlformat': 'mp32', 'imagesize': '300', ...parameters,
     });
     final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
@@ -541,6 +543,7 @@ class JamendoService {
       'client_id': jamendoClientId,
       'format': 'json',
       'audioformat': 'mp32',
+      'audiodlformat': 'mp32',
       'imagesize': '300',
       'type': 'single albumtrack',
       ...parameters,
@@ -595,6 +598,7 @@ class MusicHomePage extends StatefulWidget {
 class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
   final AudioPlayer _player = AudioPlayer();
+  final OfflineDownloadService _offlineService = OfflineDownloadService();
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _librarySearchController = TextEditingController();
   final TextEditingController _playlistSearchController = TextEditingController();
@@ -605,6 +609,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _favorites = [];
   List<MusicTrack> _recentTracks = [];
   List<ListeningEvent> _listeningHistory = [];
+  List<OfflineTrack> _offlineTracks = [];
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
   String _libraryDurationFilter = 'all';
@@ -684,6 +689,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadFavorites();
+    _loadOfflineTracks();
     _loadSettings();
     _loadPlaybackSession();
     _loadPopular();
@@ -758,6 +764,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _searchController.dispose();
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
+    _offlineService.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -1812,6 +1819,87 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (mounted) _showMessage('Плейлист «$name» удалён.');
   }
 
+  Future<void> _loadOfflineTracks() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('music_one_offline_tracks');
+      if (raw == null) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final restored = <OfflineTrack>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        try {
+          final offline = OfflineTrack.fromJson(Map<String, dynamic>.from(item));
+          if (offline.track.id.isNotEmpty && await File(offline.path).exists()) {
+            restored.add(offline);
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() => _offlineTracks = restored);
+      if (restored.length != decoded.length) await _saveOfflineTracks();
+    } catch (_) {
+      // Missing or damaged download metadata must not prevent the library from opening.
+    }
+  }
+
+  Future<void> _saveOfflineTracks() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'music_one_offline_tracks',
+        jsonEncode(_offlineTracks.map((item) => item.toJson()).toList()),
+      );
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось сохранить список офлайн-композиций.');
+    }
+  }
+
+  Future<void> _downloadTrack(MusicTrack track) async {
+    if (!canDownloadTrack(track)) {
+      _showMessage('Эту композицию нельзя скачать: автор не разрешил загрузку.');
+      return;
+    }
+    if (_offlineTracks.any((item) => item.track.id == track.id)) {
+      _showMessage('Композиция уже сохранена для офлайн-прослушивания.');
+      return;
+    }
+    _showMessage('Скачивание «${track.title}»…');
+    try {
+      final path = await _offlineService.download(track);
+      if (!mounted) return;
+      setState(() {
+        _offlineTracks = [
+          ..._offlineTracks,
+          OfflineTrack(track: track, path: path),
+        ];
+      });
+      await _saveOfflineTracks();
+      if (mounted) _showMessage('Композиция сохранена для офлайн-прослушивания.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось скачать композицию: $error');
+    }
+  }
+
+  Future<void> _removeOfflineTrack(MusicTrack track) async {
+    final index = _offlineTracks.indexWhere((item) => item.track.id == track.id);
+    if (index < 0) return;
+    if (_currentTrack?.id == track.id &&
+        (_playerState == PlayerState.playing || _playerState == PlayerState.paused)) {
+      _showMessage('Сначала останови воспроизведение этой композиции.');
+      return;
+    }
+    final offline = _offlineTracks[index];
+    try {
+      await _offlineService.delete(offline.path);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _offlineTracks.removeWhere((item) => item.track.id == track.id));
+    await _saveOfflineTracks();
+    if (mounted) _showMessage('Офлайн-копия удалена.');
+  }
+
   Future<void> _loadFavorites() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -2125,7 +2213,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     try {
       await _player.stop();
       await _player.setVolume(_volumePercent / 100);
-      await _player.play(UrlSource(track.audio));
+      final offlineMatches = _offlineTracks.where((item) => item.track.id == track.id).toList();
+      final offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
+      final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
+      await _player.play(useOfflineFile ? DeviceFileSource(offlinePath!) : UrlSource(track.audio));
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
@@ -3611,7 +3702,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         : <SmartMix>[];
     final activeSmartMix = matchingSmartMixes.isEmpty ? null : matchingSmartMixes.first;
     final activeTracks = activeSmartMix?.tracks ??
-        (activeName == '__favorites__' ? _favorites : activeName == '__recent__'
+        (activeName == '__downloads__' ? _offlineTracks.map((item) => item.track).toList() :
+        activeName == '__favorites__' ? _favorites : activeName == '__recent__'
             ? _recentTracks : (activeName == null ? null : _playlists[activeName]));
     final visibleActiveTracks = activeTracks == null
         ? <MusicTrack>[]
@@ -3627,6 +3719,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       children: [
         Row(children: [
           Expanded(child: Text(
+            activeName == '__downloads__' ? 'Офлайн-загрузки' :
             activeName == '__favorites__' ? 'Избранное' :
             activeName == '__recent__' ? 'Недавно прослушано' :
             activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
@@ -3651,13 +3744,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           activeName == null
               ? 'Твоя музыка и собственные подборки.'
               : activeSmartMix != null ? activeSmartMix.description :
-          activeName == '__favorites__' || activeName == '__recent__'
+          activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__'
               ? '${activeTracks?.length ?? 0} треков'
               : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
           style: const TextStyle(color: Colors.white54),
         ),
         const SizedBox(height: 18),
-        if (activeName == '__favorites__' || activeName == '__recent__' || activeName?.startsWith('__smart_') == true) ...[
+        if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName?.startsWith('__smart_') == true) ...[
           Row(children: [
             Expanded(child: FilledButton.icon(
               onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
@@ -3681,8 +3774,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 12),
           if (activeTracks == null || activeTracks.isEmpty)
             _messageState(
-              activeSmartMix?.title ?? (activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто'),
-              activeSmartMix?.description ?? (activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.'),
+              activeSmartMix?.title ?? (activeName == '__downloads__' ? 'Офлайн-библиотека пуста' : activeName == '__recent__' ? 'История пока пуста' : 'Пока здесь пусто'),
+              activeSmartMix?.description ?? (activeName == '__downloads__' ? 'Сохраняй разрешённые к загрузке композиции через меню трека — они будут доступны без интернета.' : activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : 'Добавляй треки в избранное сердечком.'),
             )
           else ...[
             _libraryControls(activeTracks),
@@ -3845,6 +3938,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => setState(() => _activePlaylistName = '__recent__'))),
+          const SizedBox(height: 10),
+          Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
+            leading: Icon(Icons.download_done_rounded, color: _accent, size: 27), title: const Text('Офлайн-загрузки', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('${_offlineTracks.length} композиций · доступны без интернета'), trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _activePlaylistName = '__downloads__'))),
           const SizedBox(height: 10),
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
             leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -4533,7 +4631,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   : () => _playOrToggleTrack(track),
               onLongPress: _activePlaylistName != null &&
                       _activePlaylistName != '__favorites__' &&
-                      _activePlaylistName != '__recent__'
+                      _activePlaylistName != '__recent__' &&
+                      _activePlaylistName != '__downloads__'
                   ? () {
                       if (!_playlistSelectionMode) {
                         setState(() => _playlistSelectionMode = true);
@@ -4577,6 +4676,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 if (_activePlaylistName != null &&
                     _activePlaylistName != '__favorites__' &&
                     _activePlaylistName != '__recent__' &&
+                    _activePlaylistName != '__downloads__' &&
                     !_playlistSelectionMode)
                   IconButton(
                     tooltip: 'Убрать из плейлиста',
@@ -4599,11 +4699,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     if (action == 'next') _addNextInQueue(track);
                     if (action == 'end') _addToQueue(track);
                     if (action == 'info') _showTrackInfo(track);
+                    if (action == 'download') _downloadTrack(track);
+                    if (action == 'remove_download') _removeOfflineTrack(track);
                     final playlistName = _activePlaylistName;
                     if (action == 'up' && playlistName != null) _movePlaylistTrack(playlistName, track.id, -1);
                     if (action == 'down' && playlistName != null) _movePlaylistTrack(playlistName, track.id, 1);
                   },
                   itemBuilder: (context) => [
+                    if (_offlineTracks.any((item) => item.track.id == track.id))
+                      const PopupMenuItem(value: 'remove_download', child: ListTile(
+                        dense: true, leading: Icon(Icons.delete_outline_rounded), title: Text('Удалить офлайн-копию')))
+                    else if (canDownloadTrack(track))
+                      const PopupMenuItem(value: 'download', child: ListTile(
+                        dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания'))),
                     const PopupMenuItem(value: 'info', child: ListTile(
                       dense: true, leading: Icon(Icons.info_outline_rounded), title: Text('Информация о треке'))),
                     if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__') ...[

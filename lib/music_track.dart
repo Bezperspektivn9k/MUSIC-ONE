@@ -8,6 +8,8 @@ class MusicTrack {
   final String license;
   final String shareUrl;
   final int duration;
+  final String downloadUrl;
+  final bool downloadAllowed;
 
   const MusicTrack({
     required this.id,
@@ -19,6 +21,8 @@ class MusicTrack {
     required this.license,
     required this.shareUrl,
     required this.duration,
+    this.downloadUrl = '',
+    this.downloadAllowed = false,
   });
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) => MusicTrack(
@@ -31,6 +35,8 @@ class MusicTrack {
         license: json['license_ccurl']?.toString() ?? '',
         shareUrl: json['shareurl']?.toString() ?? '',
         duration: int.tryParse(json['duration']?.toString() ?? '') ?? 0,
+        downloadUrl: json['audiodownload']?.toString() ?? '',
+        downloadAllowed: json['audiodownload_allowed'] == true || json['audiodownload_allowed']?.toString().toLowerCase() == 'true',
       );
 
   Map<String, dynamic> toJson() => {
@@ -43,5 +49,7 @@ class MusicTrack {
         'license_ccurl': license,
         'shareurl': shareUrl,
         'duration': duration,
+        'audiodownload': downloadUrl,
+        'audiodownload_allowed': downloadAllowed,
       };
 }

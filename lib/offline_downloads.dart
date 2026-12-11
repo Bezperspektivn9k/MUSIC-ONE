@@ -1,0 +1,70 @@
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'music_track.dart';
+
+class OfflineTrack {
+  final MusicTrack track;
+  final String path;
+
+  const OfflineTrack({required this.track, required this.path});
+
+  factory OfflineTrack.fromJson(Map<String, dynamic> json) => OfflineTrack(
+        track: MusicTrack.fromJson(Map<String, dynamic>.from(json['track'] as Map)),
+        path: json['path']?.toString() ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {'track': track.toJson(), 'path': path};
+}
+
+bool canDownloadTrack(MusicTrack track) {
+  if (!track.downloadAllowed || track.downloadUrl.trim().isEmpty) return false;
+  final uri = Uri.tryParse(track.downloadUrl.trim());
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+}
+
+class OfflineDownloadService {
+  final http.Client _client;
+
+  OfflineDownloadService({http.Client? client}) : _client = client ?? http.Client();
+
+  Future<String> download(MusicTrack track) async {
+    if (!canDownloadTrack(track)) {
+      throw const FormatException('Загрузка этой композиции не разрешена правообладателем.');
+    }
+
+    final root = await getApplicationSupportDirectory();
+    final directory = Directory('${root.path}${Platform.pathSeparator}offline_tracks');
+    await directory.create(recursive: true);
+    final safeId = track.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final file = File('${directory.path}${Platform.pathSeparator}$safeId.mp3');
+
+    final request = http.Request('GET', Uri.parse(track.downloadUrl));
+    final response = await _client.send(request).timeout(const Duration(seconds: 60));
+    if (response.statusCode != 200) {
+      throw HttpException('Сервер загрузки ответил кодом ${response.statusCode}.');
+    }
+
+    final sink = file.openWrite();
+    try {
+      await response.stream.pipe(sink);
+    } catch (_) {
+      if (await file.exists()) await file.delete();
+      rethrow;
+    }
+    if (!await file.exists() || await file.length() == 0) {
+      if (await file.exists()) await file.delete();
+      throw const FileSystemException('Получен пустой аудиофайл.');
+    }
+    return file.path;
+  }
+
+  Future<void> delete(String path) async {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
+  }
+
+  void dispose() => _client.close();
+}
