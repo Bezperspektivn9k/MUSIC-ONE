@@ -142,7 +142,12 @@ class LyricsService {
           .get(Uri.parse('$_baseUrl/get').replace(queryParameters: exactParameters), headers: headers)
           .timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
-        lyrics = _decodeLyrics(response.body);
+        final candidate = _decodeLyrics(response.body);
+        if (candidate != null &&
+            _normalize(candidate.trackName) == _normalize(cleanTitle) &&
+            _normalize(candidate.artistName) == _normalize(cleanArtist)) {
+          lyrics = candidate;
+        }
       } else if (response.statusCode != 404) {
         throw Exception('LRCLIB returned HTTP ${response.statusCode}.');
       }
