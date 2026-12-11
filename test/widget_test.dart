@@ -128,6 +128,25 @@ void main() {
     expect(tracks.last.duration, 180);
   });
 
+  test('Jamendo artist parser fills missing artist metadata from the opened profile', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'artist-track',
+        'name': 'Track without artist credit',
+        'artist_name': '',
+        'audio': 'https://example.com/artist-track.mp3',
+      },
+    ], fallbackArtistName: 'Known Artist', fallbackArtistId: 'artist-42');
+
+    expect(tracks.single.artist, 'Known Artist');
+    expect(tracks.single.artistId, 'artist-42');
+  });
+
+  test('MusicTrack treats an empty artist name as missing metadata', () {
+    final track = MusicTrack.fromJson({'id': 'empty-artist', 'artist_name': '   '});
+    expect(track.artist, 'Неизвестный исполнитель');
+  });
+
   test('Jamendo track parser still accepts flat track responses', () {
     final tracks = musicTracksFromJamendoRows([
       {
