@@ -1148,6 +1148,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _saveAppLanguage(String language) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('music_one_language', language);
+    await AccountService.markDirty('music_one_language');
     if (!mounted) return;
     setState(() => _appLanguage = language);
   }
@@ -1216,6 +1217,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _savePreferredGenres() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('music_one_preferred_genres', _preferredGenres);
+    await AccountService.markDirty('music_one_preferred_genres');
     await _loadPersonalRecommendations();
     await _loadGenreDiscoveries();
   }
@@ -1394,6 +1396,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       'music_one_preferred_artists',
       _preferredArtists.map((artist) => jsonEncode(artist.toJson())).toList(),
     );
+    await AccountService.markDirty('music_one_preferred_artists');
     await _loadPersonalRecommendations();
   }
 
@@ -1412,6 +1415,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     setState(() => _accent = color);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('music_one_accent', color.toARGB32());
+    await AccountService.markDirty('music_one_accent');
   }
 
   Future<void> _saveAppearance() async {
@@ -1423,6 +1427,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setDouble('music_one_sidebar_width', _sidebarWidth);
     await prefs.setBool('music_one_sidebar_collapsed', _sidebarCollapsed);
     await prefs.setDouble('music_one_ui_scale', _uiScale);
+    for (final key in const ['music_one_theme', 'music_one_compact', 'music_one_show_popular', 'music_one_show_favorites', 'music_one_sidebar_width', 'music_one_sidebar_collapsed', 'music_one_ui_scale']) {
+      await AccountService.markDirty(key);
+    }
   }
 
   @override
@@ -1662,6 +1669,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await prefs.setStringList('music_one_recent',
         _recentTracks.take(30).map((track) => jsonEncode(track.toJson())).toList());
       await prefs.setInt('music_one_play_count', _playCount);
+      await AccountService.markDirty('music_one_recent');
+      await AccountService.markDirty('music_one_play_count');
     } catch (_) {
       // Local history is optional; storage issues must not interrupt playback.
     }
@@ -1674,6 +1683,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         'music_one_listening_history',
         jsonEncode(_listeningHistory.map((event) => event.toJson()).toList()),
       );
+      await AccountService.markDirty('music_one_listening_history');
     } catch (_) {
       // Playback must never depend on optional local analytics storage.
     }
@@ -1849,6 +1859,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final encoded = _playlists.map((name, tracks) =>
         MapEntry(name, tracks.map((track) => track.toJson()).toList()));
       await prefs.setString('music_one_playlists', jsonEncode(encoded));
+      await AccountService.markDirty('music_one_playlists');
     } catch (_) {
       if (mounted) _showMessage('Не удалось сохранить плейлисты на этом устройстве.');
     }
@@ -2338,6 +2349,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         'music_one_offline_tracks',
         jsonEncode(_offlineTracks.map((item) => item.toJson()).toList()),
       );
+      await AccountService.markDirty('music_one_offline_tracks');
     } catch (_) {
       if (mounted) _showMessage('Не удалось сохранить список офлайн-композиций.');
     }
@@ -2424,6 +2436,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _favorites.map((track) => jsonEncode(track.toJson())).toList(),
       );
       await prefs.setBool('music_one_favorites_dirty', true);
+      await AccountService.markDirty('jamendo_favorites');
     } catch (_) {
       if (mounted) _showMessage('Не удалось сохранить избранное на этом устройстве.');
     }
@@ -3344,6 +3357,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('music_one_blacklisted_tracks',
       _blacklistedTracks.map((track) => jsonEncode(track.toJson())).toList());
+    await AccountService.markDirty('music_one_blacklisted_tracks');
   }
 
   Future<void> _toggleBlacklist(MusicTrack track) async {
@@ -7502,6 +7516,9 @@ class _SongScreenState extends State<SongScreen> {
       await prefs.setBool('music_one_player_show_video', _showVideo);
       await prefs.setBool('music_one_player_show_artist', _showArtist);
       await prefs.setBool('music_one_player_show_queue', _showQueue);
+      for (final key in const ['music_one_player_show_cover', 'music_one_player_show_lyrics', 'music_one_player_show_video', 'music_one_player_show_artist', 'music_one_player_show_queue']) {
+        await AccountService.markDirty(key);
+      }
     } catch (_) {}
   }
 
