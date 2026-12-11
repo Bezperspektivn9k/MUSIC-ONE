@@ -5902,6 +5902,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
           ]),
           const SizedBox(height: 15),
+          _settingsGroup('РАДИО', [
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.radio_rounded, color: defaultAccent),
+              title: Text('Полная перепроверка радиостанций'),
+              subtitle: Text('Игнорирует 30-дневный кэш. Проверка начнётся при следующем открытии раздела «Радио».'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool('music_one_radio_force_scan_on_open', true);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Полная перепроверка запланирована. Открой раздел «Радио», чтобы начать.'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Перепроверить все станции'),
+            ),
+          ]),
+          const SizedBox(height: 15),
           _settingsGroup('РЕЗЕРВНАЯ КОПИЯ', [
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
