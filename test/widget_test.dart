@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_one/main.dart';
+import 'package:music_one/lyrics_service.dart';
 
 void main() {
   test('MusicTrack keeps all playback metadata when serialized', () {
@@ -165,6 +166,56 @@ void main() {
     );
 
     expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
+  test('synced lyrics parser sorts timestamps and handles fractional seconds', () {
+    final lines = parseSyncedLyrics(
+      '[00:02.5]Second line\n[00:01.25]First line\n[00:03.000]Third line',
+    );
+
+    expect(lines.map((line) => line.text).toList(),
+        ['First line', 'Second line', 'Third line']);
+    expect(lines[0].timestamp, const Duration(milliseconds: 1250));
+    expect(lines[1].timestamp, const Duration(milliseconds: 2500));
+    expect(activeLyricsLineIndex(lines, const Duration(seconds: 1)), -1);
+    expect(activeLyricsLineIndex(lines, const Duration(milliseconds: 1300)), 0);
+    expect(activeLyricsLineIndex(lines, const Duration(seconds: 3)), 2);
+  });
+
+  test('personal recommendations prioritize fresh favorite artists and diversify', () {
+    MusicTrack makeTrack(String id, String artist) => MusicTrack(
+      id: id,
+      title: id,
+      artist: artist,
+      album: '',
+      image: '',
+      audio: 'https://example.com/$id.mp3',
+      license: '',
+      shareUrl: '',
+      duration: 180,
+    );
+
+    final ranked = rankPersonalRecommendations(
+      source: [
+        makeTrack('heard-favorite', 'Favorite Artist'),
+        makeTrack('favorite-one', 'Favorite Artist'),
+        makeTrack('favorite-two', 'Favorite Artist'),
+        makeTrack('favorite-three', 'Favorite Artist'),
+        makeTrack('other-one', 'Other Artist'),
+        makeTrack('duplicate', 'Other Artist'),
+        makeTrack('duplicate', 'Other Artist'),
+        const MusicTrack(id: 'unplayable', title: 'unplayable', artist: 'Favorite Artist', album: '', image: '', audio: '', license: '', shareUrl: '', duration: 180),
+      ],
+      preferredArtistNames: ['Favorite Artist'],
+      excludedTrackIds: ['heard-favorite'],
+      limit: 4,
+      maxPerArtist: 2,
+    );
+
+    expect(ranked.take(2).map((track) => track.id).toList(),
+        ['favorite-one', 'favorite-two']);
+    expect(ranked.length, 4);
+    expect(ranked.map((track) => track.id).toSet().length, 4);
   });
 
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {

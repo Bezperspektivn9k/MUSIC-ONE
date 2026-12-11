@@ -46,6 +46,17 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Profile shortcuts open listening history, favorites, and the user's playlist collection directly in the Library.
 - Favorites, history, and custom playlists can each be started in shuffled order from the Library.
 
+## Current 2.3 development
+
+- The full-screen player can load plain or time-synchronized lyrics from LRCLIB using the track title, artist, album, and duration when available.
+- Synchronized lyrics highlight the current line and follow playback; plain-text lyrics remain readable when timing data is unavailable.
+- Lyrics responses are cached locally to reduce repeat requests. Missing results are cached for a shorter period, and the player offers a manual retry.
+- Lyrics are matched against the exact track title and artist after the signature lookup, avoiding display of unrelated search results.
+- Personal recommendations now rank tracks by listening freshness and favorite-artist affinity, remove duplicate/unplayable entries, and limit repeated artists in the first part of the shelf.
+- Added unit tests for LRC timestamp parsing, active-line selection, recommendation ranking, and artist diversity.
+
+Lyrics availability depends on LRCLIB's community catalogue; some tracks will not have lyrics. LRCLIB requests identify the MUSIC ONE client and use local caching to respect service rate limits.
+
 ## Music catalogue
 
 The initial catalogue provider is [Jamendo](https://www.jamendo.com/), which focuses on independent music. This is not a mirror of Spotify or YouTube Music and does not provide their commercial catalogues. Track availability and permitted use depend on the individual track's licence and the provider's terms.
@@ -78,7 +89,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-2` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-3` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.

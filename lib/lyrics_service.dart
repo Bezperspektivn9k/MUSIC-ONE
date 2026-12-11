@@ -1,0 +1,216 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LyricsLine {
+  final Duration timestamp;
+  final String text;
+
+  const LyricsLine({required this.timestamp, required this.text});
+}
+
+class TrackLyrics {
+  final String trackName;
+  final String artistName;
+  final String albumName;
+  final bool instrumental;
+  final String plainLyrics;
+  final String syncedLyrics;
+
+  const TrackLyrics({
+    required this.trackName,
+    required this.artistName,
+    required this.albumName,
+    required this.instrumental,
+    required this.plainLyrics,
+    required this.syncedLyrics,
+  });
+
+  factory TrackLyrics.fromJson(Map<String, dynamic> json) => TrackLyrics(
+        trackName: json['trackName']?.toString() ?? json['name']?.toString() ?? '',
+        artistName: json['artistName']?.toString() ?? '',
+        albumName: json['albumName']?.toString() ?? '',
+        instrumental: json['instrumental'] == true,
+        plainLyrics: json['plainLyrics']?.toString() ?? '',
+        syncedLyrics: json['syncedLyrics']?.toString() ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'trackName': trackName,
+        'artistName': artistName,
+        'albumName': albumName,
+        'instrumental': instrumental,
+        'plainLyrics': plainLyrics,
+        'syncedLyrics': syncedLyrics,
+      };
+
+  List<LyricsLine> get timedLines => parseSyncedLyrics(syncedLyrics);
+}
+
+List<LyricsLine> parseSyncedLyrics(String source) {
+  final result = <LyricsLine>[];
+  final pattern = RegExp(r'\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)');
+  for (final rawLine in source.split('\n')) {
+    final matches = pattern.allMatches(rawLine);
+    for (final match in matches) {
+      final minutes = int.tryParse(match.group(1) ?? '') ?? 0;
+      final seconds = int.tryParse(match.group(2) ?? '') ?? 0;
+      final fraction = (match.group(3) ?? '0').padRight(3, '0');
+      final milliseconds = int.tryParse(fraction) ?? 0;
+      final text = (match.group(4) ?? '').trim();
+      if (text.isNotEmpty) {
+        result.add(LyricsLine(
+          timestamp: Duration(
+            minutes: minutes,
+            seconds: seconds,
+            milliseconds: milliseconds,
+          ),
+          text: text,
+        ));
+      }
+    }
+  }
+  result.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  return result;
+}
+
+int activeLyricsLineIndex(List<LyricsLine> lines, Duration position) {
+  var active = -1;
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].timestamp <= position) {
+      active = i;
+    } else {
+      break;
+    }
+  }
+  return active;
+}
+
+class LyricsService {
+  static const _baseUrl = 'https://lrclib.net/api';
+  static const _cachePrefix = 'music_one_lyrics_cache_';
+  static final http.Client _client = http.Client();
+  static const _userAgent = 'MUSIC ONE/2.3 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
+
+  Future<TrackLyrics?> getLyrics({
+    required String title,
+    required String artist,
+    String album = '',
+    int durationSeconds = 0,
+  }) async {
+    final cleanTitle = title.trim();
+    final cleanArtist = artist.trim();
+    if (cleanTitle.isEmpty || cleanArtist.isEmpty) return null;
+
+    final cacheKey = Uri.encodeComponent('$cleanTitle|$cleanArtist|$album|$durationSeconds');
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // Lyrics lookup should still work if local caching is unavailable.
+    }
+    final cached = prefs?.getString('$_cachePrefix$cacheKey');
+    if (cached != null) {
+      try {
+        final record = Map<String, dynamic>.from(jsonDecode(cached) as Map);
+        final savedAt = DateTime.tryParse(record['savedAt']?.toString() ?? '');
+        final notFound = record['notFound'] == true;
+        final maxAge = notFound ? const Duration(days: 1) : const Duration(days: 30);
+        if (savedAt != null && DateTime.now().difference(savedAt) < maxAge) {
+          if (notFound) return null;
+          final data = record['lyrics'];
+          if (data is Map) return TrackLyrics.fromJson(Map<String, dynamic>.from(data));
+        }
+      } catch (_) {
+        try {
+          await prefs?.remove('$_cachePrefix$cacheKey');
+        } catch (_) {}
+      }
+    }
+
+    final headers = {'User-Agent': _userAgent, 'Accept': 'application/json'};
+    TrackLyrics? lyrics;
+    if (durationSeconds > 0 && durationSeconds <= 3600) {
+      final exactParameters = <String, String>{
+        'track_name': cleanTitle,
+        'artist_name': cleanArtist,
+        if (album.trim().isNotEmpty) 'album_name': album.trim(),
+        'duration': durationSeconds.toString(),
+      };
+      final response = await _client
+          .get(Uri.parse('$_baseUrl/get').replace(queryParameters: exactParameters), headers: headers)
+          .timeout(const Duration(seconds: 12));
+      if (response.statusCode == 200) {
+        final candidate = _decodeLyrics(response.body);
+        if (candidate != null &&
+            _normalize(candidate.trackName) == _normalize(cleanTitle) &&
+            _normalize(candidate.artistName) == _normalize(cleanArtist)) {
+          lyrics = candidate;
+        }
+      } else if (response.statusCode != 404) {
+        throw Exception('LRCLIB returned HTTP ${response.statusCode}.');
+      }
+    }
+
+    lyrics ??= await _searchExactMatch(
+      title: cleanTitle,
+      artist: cleanArtist,
+      album: album,
+      headers: headers,
+    );
+
+    final cacheRecord = <String, dynamic>{
+      'savedAt': DateTime.now().toIso8601String(),
+      'notFound': lyrics == null,
+      if (lyrics != null) 'lyrics': lyrics.toJson(),
+    };
+    try {
+      await prefs?.setString('$_cachePrefix$cacheKey', jsonEncode(cacheRecord));
+    } catch (_) {
+      // Do not fail a successful lyrics lookup because cache persistence failed.
+    }
+    return lyrics;
+  }
+
+  Future<TrackLyrics?> _searchExactMatch({
+    required String title,
+    required String artist,
+    required String album,
+    required Map<String, String> headers,
+  }) async {
+    final parameters = <String, String>{
+      'track_name': title,
+      'artist_name': artist,
+      if (album.trim().isNotEmpty) 'album_name': album.trim(),
+    };
+    final response = await _client
+        .get(Uri.parse('$_baseUrl/search').replace(queryParameters: parameters), headers: headers)
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw Exception('LRCLIB search returned HTTP ${response.statusCode}.');
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! List) return null;
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final record = Map<String, dynamic>.from(item);
+      if (_normalize(record['trackName']?.toString() ?? record['name']?.toString() ?? '') == _normalize(title) &&
+          _normalize(record['artistName']?.toString() ?? '') == _normalize(artist)) {
+        return TrackLyrics.fromJson(record);
+      }
+    }
+    return null;
+  }
+
+  TrackLyrics? _decodeLyrics(String body) {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map) return null;
+    return TrackLyrics.fromJson(Map<String, dynamic>.from(decoded));
+  }
+
+  String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+}

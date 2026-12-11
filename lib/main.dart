@@ -9,6 +9,8 @@ import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
+import 'lyrics_service.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MusicOneApp());
@@ -63,6 +65,60 @@ class MusicTrack {
         'shareurl': shareUrl,
         'duration': duration,
       };
+}
+
+List<MusicTrack> rankPersonalRecommendations({
+  required Iterable<MusicTrack> source,
+  required Iterable<String> preferredArtistNames,
+  Iterable<String> excludedTrackIds = const [],
+  int limit = 24,
+  int maxPerArtist = 2,
+}) {
+  if (limit <= 0) return [];
+  final preferred = preferredArtistNames
+      .map((name) => name.trim().toLowerCase())
+      .where((name) => name.isNotEmpty)
+      .toSet();
+  final excluded = excludedTrackIds.toSet();
+  final unique = <String, MusicTrack>{};
+  for (final track in source) {
+    if (track.id.isNotEmpty && track.audio.isNotEmpty) {
+      unique.putIfAbsent(track.id, () => track);
+    }
+  }
+
+  int score(MusicTrack track) {
+    final artist = track.artist.trim().toLowerCase();
+    final artistMatch = artist.isNotEmpty && preferred.any((name) =>
+        artist == name || artist.contains(name) || name.contains(artist));
+    return (artistMatch ? 1 : 0) + (excluded.contains(track.id) ? 0 : 2);
+  }
+
+  final rankedEntries = unique.values.toList().asMap().entries.toList()
+    ..sort((a, b) {
+      final scoreOrder = score(b.value).compareTo(score(a.value));
+      return scoreOrder != 0 ? scoreOrder : a.key.compareTo(b.key);
+    });
+  final ranked = rankedEntries.map((entry) => entry.value).toList();
+  final result = <MusicTrack>[];
+  final deferred = <MusicTrack>[];
+  final artistCounts = <String, int>{};
+  for (final track in ranked) {
+    final artist = track.artist.trim().toLowerCase();
+    final count = artistCounts[artist] ?? 0;
+    if (count >= maxPerArtist) {
+      deferred.add(track);
+      continue;
+    }
+    result.add(track);
+    artistCounts[artist] = count + 1;
+    if (result.length == limit) return result;
+  }
+  for (final track in deferred) {
+    result.add(track);
+    if (result.length == limit) break;
+  }
+  return result;
 }
 
 List<MusicTrack> buildPlaybackQueue({
@@ -481,15 +537,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
       }
       if (!mounted || requestId != _recommendationRequestId) return;
-      final alreadyHeard = {
+      final excludedTrackIds = {
         ..._recentTracks.map((track) => track.id),
         ..._favorites.map((track) => track.id),
       };
-      final freshTracks = tracks.where((track) => !alreadyHeard.contains(track.id)).toList();
+      final rankedTracks = rankPersonalRecommendations(
+        source: tracks,
+        preferredArtistNames: artists.map((artist) => artist.name),
+        excludedTrackIds: excludedTrackIds,
+        limit: 24,
+      );
       setState(() {
-        // Prefer undiscovered tracks, but fall back rather than showing an empty shelf.
-        _personalRecommendations = (freshTracks.isNotEmpty ? freshTracks : tracks)
-            .take(24).toList();
+        _personalRecommendations = rankedTracks;
         _recommendationsLoading = false;
       });
     } catch (_) {
@@ -3243,6 +3302,13 @@ class _SongScreenState extends State<SongScreen> {
   bool _playing = false;
   String? _lastTrackId;
   Timer? _timer;
+  final LyricsService _lyricsService = LyricsService();
+  final ScrollController _lyricsScrollController = ScrollController();
+  TrackLyrics? _lyrics;
+  bool _lyricsLoading = false;
+  String? _lyricsError;
+  int _lyricsRequestId = 0;
+  int _lastActiveLyricsIndex = -2;
 
   @override
   void initState() {
@@ -3263,18 +3329,39 @@ class _SongScreenState extends State<SongScreen> {
     final duration = widget.getDuration();
     final playing = widget.isPlaying();
     final trackId = widget.getCurrentTrack().id;
-    if (position == _position && duration == _duration && playing == _playing && trackId == _lastTrackId) return;
+    final trackChanged = trackId != _lastTrackId;
+    if (position == _position && duration == _duration && playing == _playing && !trackChanged) return;
     setState(() {
       _position = position;
       _duration = duration;
       _playing = playing;
       _lastTrackId = trackId;
     });
+    if (trackChanged && _showLyrics) _loadLyrics();
+    final lines = _lyrics?.timedLines ?? const <LyricsLine>[];
+    final activeIndex = activeLyricsLineIndex(lines, position);
+    if (activeIndex != _lastActiveLyricsIndex) {
+      _lastActiveLyricsIndex = activeIndex;
+      if (activeIndex >= 0 && _lyricsScrollController.hasClients) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_lyricsScrollController.hasClients) return;
+          final target = (activeIndex * 54.0)
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent)
+              .toDouble();
+          _lyricsScrollController.animateTo(
+            target,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOut,
+          );
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _lyricsScrollController.dispose();
     super.dispose();
   }
 
@@ -3289,6 +3376,7 @@ class _SongScreenState extends State<SongScreen> {
         _showArtist = prefs.getBool('music_one_player_show_artist') ?? true;
         _showQueue = prefs.getBool('music_one_player_show_queue') ?? true;
       });
+      if (_showLyrics) _loadLyrics();
     } catch (_) {}
   }
 
@@ -3301,6 +3389,134 @@ class _SongScreenState extends State<SongScreen> {
       await prefs.setBool('music_one_player_show_artist', _showArtist);
       await prefs.setBool('music_one_player_show_queue', _showQueue);
     } catch (_) {}
+  }
+
+  Future<void> _loadLyrics() async {
+    final requestId = ++_lyricsRequestId;
+    final track = widget.getCurrentTrack();
+    setState(() {
+      _lyricsLoading = true;
+      _lyricsError = null;
+      _lyrics = null;
+      _lastActiveLyricsIndex = -2;
+    });
+    try {
+      final result = await _lyricsService.getLyrics(
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationSeconds: track.duration,
+      );
+      if (!mounted || requestId != _lyricsRequestId ||
+          widget.getCurrentTrack().id != track.id) return;
+      setState(() {
+        _lyrics = result;
+        _lyricsLoading = false;
+      });
+      final lines = result?.timedLines ?? const <LyricsLine>[];
+      final activeIndex = activeLyricsLineIndex(lines, widget.getPosition());
+      _lastActiveLyricsIndex = activeIndex;
+      if (activeIndex >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_lyricsScrollController.hasClients) return;
+          final target = (activeIndex * 54.0)
+              .clamp(0.0, _lyricsScrollController.position.maxScrollExtent)
+              .toDouble();
+          _lyricsScrollController.jumpTo(target);
+        });
+      }
+    } catch (_) {
+      if (!mounted || requestId != _lyricsRequestId) return;
+      setState(() {
+        _lyricsError = 'Не удалось загрузить текст. Проверь подключение и попробуй ещё раз.';
+        _lyricsLoading = false;
+      });
+    }
+  }
+
+  Widget _lyricsPanel() {
+    final lyrics = _lyrics;
+    final timedLines = lyrics?.timedLines ?? const <LyricsLine>[];
+    final activeIndex = activeLyricsLineIndex(timedLines, _position);
+    Widget message(String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Text(value, style: const TextStyle(color: Colors.white60, fontSize: 13)),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('ТЕКСТ ПЕСНИ', style: TextStyle(
+                fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900,
+              )),
+            ),
+            IconButton(
+              tooltip: 'Обновить текст песни',
+              onPressed: _lyricsLoading ? null : _loadLyrics,
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white60, size: 19),
+            ),
+          ],
+        ),
+        if (_lyricsLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_lyricsError != null)
+          message(_lyricsError!)
+        else if (lyrics == null)
+          message('Текст для этой композиции не найден в LRCLIB.')
+        else if (lyrics.instrumental)
+          message('Эта композиция отмечена как инструментальная.')
+        else if (timedLines.isNotEmpty)
+          SizedBox(
+            height: 270,
+            child: ListView.builder(
+              controller: _lyricsScrollController,
+              itemExtent: 54,
+              itemCount: timedLines.length,
+              itemBuilder: (context, index) {
+                final isActive = index == activeIndex;
+                return Center(
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 180),
+                    style: TextStyle(
+                      color: isActive ? widget.accent : Colors.white54,
+                      fontSize: isActive ? 17 : 14,
+                      fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                      height: 1.25,
+                    ),
+                    child: Text(
+                      timedLines[index].text,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                );
+              },
+            ),
+          )
+        else if (lyrics.plainLyrics.trim().isNotEmpty)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 270),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                lyrics.plainLyrics,
+                style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.8),
+              ),
+            ),
+          )
+        else
+          message('Для этой композиции пока нет доступного текста.'),
+        const SizedBox(height: 6),
+        const Text('Источник текстов: LRCLIB',
+          style: TextStyle(color: Colors.white30, fontSize: 10)),
+      ],
+    );
   }
 
   String _time(Duration value) =>
@@ -3344,7 +3560,11 @@ class _SongScreenState extends State<SongScreen> {
             ),
             const SizedBox(height: 12),
             _setting('Обложка альбома', _showCover, (v) { setSheetState(() => _showCover = v); _saveDisplaySettings(); }),
-            _setting('Текст песни', _showLyrics, (v) { setSheetState(() => _showLyrics = v); _saveDisplaySettings(); }),
+            _setting('Текст песни', _showLyrics, (v) {
+              setSheetState(() => _showLyrics = v);
+              _saveDisplaySettings();
+              if (v) _loadLyrics();
+            }),
             _setting('Видеоклип', _showVideo, (v) { setSheetState(() => _showVideo = v); _saveDisplaySettings(); }),
             _setting('Информация об исполнителе', _showArtist, (v) { setSheetState(() => _showArtist = v); _saveDisplaySettings(); }),
             _setting('Очередь воспроизведения', _showQueue, (v) { setSheetState(() => _showQueue = v); _saveDisplaySettings(); }),
@@ -3802,9 +4022,7 @@ class _SongScreenState extends State<SongScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         if (_showLyrics) ...[
-                                          const Text('ТЕКСТ ПЕСНИ', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
-                                          const SizedBox(height: 8),
-                                          const Text('Текст для этой композиции пока недоступен.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                                          _lyricsPanel(),
                                         ],
                                         if (_showVideo) ...[
                                           if (_showLyrics) const SizedBox(height: 18),
