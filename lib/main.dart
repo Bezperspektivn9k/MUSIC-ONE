@@ -1350,7 +1350,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ),
         ..._playlists.entries.map((entry) => ListTile(
           leading: Icon(Icons.queue_music_rounded, color: _accent), title: Text(entry.key),
-          subtitle: Text('${entry.value.length} треков'),
+          subtitle: Text(summarizePlaylist(entry.value)),
           onTap: () async {
             final exists = entry.value.any((item) => item.id == track.id);
             if (!exists) {
