@@ -519,14 +519,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (chapters.isEmpty) {
           throw Exception('У этой книги пока не удалось получить главы. Попробуй другую книгу.');
         }
-        if (detail != null) {
-          detail['chapters'] = chapters;
-          detail['cover'] = cover;
-          detail['authors_text'] = authors;
-        } else {
-          detail = {'chapters': chapters, 'cover': cover, 'authors_text': authors};
-        }
-        if (bookId.isNotEmpty) _bookDetailsCache[bookId] = detail;
+        final savedDetail = <String, dynamic>{
+          'chapters': chapters,
+          'cover': cover,
+          'authors_text': authors,
+        };
+        if (bookId.isNotEmpty) _bookDetailsCache[bookId] = savedDetail;
         if (mounted) {
           setState(() {
             _collectionImage = cover;
