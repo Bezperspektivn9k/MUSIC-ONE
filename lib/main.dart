@@ -65,6 +65,26 @@ class MusicTrack {
       };
 }
 
+List<MusicTrack> buildPlaybackQueue({
+  required Iterable<MusicTrack> source,
+  required MusicTrack selected,
+  required bool shuffle,
+  Random? random,
+}) {
+  final unique = <String, MusicTrack>{};
+  for (final track in source) {
+    if (track.id.isNotEmpty && track.audio.isNotEmpty) {
+      unique[track.id] = track;
+    }
+  }
+  unique[selected.id] = selected;
+  final remaining = unique.values
+      .where((track) => track.id != selected.id)
+      .toList();
+  if (shuffle) remaining.shuffle(random ?? Random());
+  return [selected, ...remaining];
+}
+
 class MusicArtist {
   final String id;
   final String name;
@@ -1317,20 +1337,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final source = activePlaylist?.isNotEmpty == true
           ? activePlaylist!
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
-      final uniqueQueue = <String, MusicTrack>{};
-      for (final item in source) {
-        if (item.id.isNotEmpty && item.audio.isNotEmpty) uniqueQueue[item.id] = item;
-      }
-      uniqueQueue[track.id] = track;
-      _queue = uniqueQueue.values.toList();
-      if (_shuffle && _queue.length > 1) {
-        _queue.removeWhere((item) => item.id == track.id);
-        _queue.shuffle(_random);
-        _queue.insert(0, track);
-        _queueIndex = 0;
-      } else {
-        _queueIndex = _queue.indexWhere((item) => item.id == track.id);
-      }
+      _queue = buildPlaybackQueue(
+        source: source,
+        selected: track,
+        shuffle: _shuffle,
+        random: _random,
+      );
+      _queueIndex = 0;
     }
     final resumeAt = track.id == _currentTrack?.id
         ? _pendingResumePosition
