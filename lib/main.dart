@@ -4606,6 +4606,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onPressed: () => _openCatalogTracks(
                     () => _service.getArtistTracks(artist.id),
                     artist.name,
+                    artist: artist,
                   ),
                   onDeleted: () => _togglePreferredArtist(artist),
                   deleteIconColor: Colors.white54,
