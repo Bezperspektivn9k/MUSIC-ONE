@@ -116,6 +116,7 @@ class MusicAlbum {
 }
 
 class JamendoService {
+  static final http.Client _client = http.Client();
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
   static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
@@ -207,7 +208,7 @@ class JamendoService {
     final uri = Uri.parse('$_apiRoot$endpoint').replace(queryParameters: {
       'client_id': jamendoClientId, 'format': 'json', 'imagesize': '300', ...parameters,
     });
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) throw Exception('Ошибка сервера: ${response.statusCode}');
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded['headers']?['status'] != 'success') {
@@ -227,7 +228,7 @@ class JamendoService {
       ...parameters,
     });
 
-    final response = await http.get(uri).timeout(const Duration(seconds: 20));
+    final response = await _client.get(uri).timeout(const Duration(seconds: 20));
     if (response.statusCode != 200) {
       throw Exception('Ошибка сервера: ${response.statusCode}');
     }
@@ -320,6 +321,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _queueIndex = -1;
   int _volumePercent = 70;
   Duration _position = Duration.zero;
+  DateTime _lastPositionUiUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
   Color _accent = defaultAccent;
@@ -373,10 +375,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     _positionSubscription = _player.onPositionChanged.listen((value) {
-      if (mounted) {
-        setState(() => _position = value);
-        _schedulePlaybackSessionSave();
+      // Keep the exact playback position, but avoid rebuilding the entire
+      // home screen for every audio progress event.
+      _position = value;
+      final now = DateTime.now();
+      if (mounted &&
+          now.difference(_lastPositionUiUpdate) >=
+              const Duration(milliseconds: 500)) {
+        _lastPositionUiUpdate = now;
+        setState(() {});
       }
+      _schedulePlaybackSessionSave();
     });
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
