@@ -107,6 +107,9 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+List<MusicTrack> removeUnplayableMusicTracks(Iterable<MusicTrack> tracks) =>
+    tracks.where((track) => track.audio.trim().isNotEmpty).toList();
+
 List<MusicTrack> removeDuplicateMusicTracks(Iterable<MusicTrack> tracks) {
   final seen = <String>{};
   final result = <MusicTrack>[];
@@ -2799,6 +2802,49 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _removeUnavailablePlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final playableTracks = removeUnplayableMusicTracks(tracks);
+    final removedCount = tracks.length - playableTracks.length;
+    if (removedCount == 0) {
+      _showMessage('В плейлисте нет треков без аудио-ссылки.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Удалить недоступные треки?'),
+        content: Text('Будет удалено треков без ссылки на аудио: $removedCount.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_playlists.containsKey(name)) return;
+    final oldTracks = _playlists[name]!;
+    final queueMirrorsPlaylist = _queue.length == oldTracks.length &&
+        oldTracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final currentId = _currentTrack?.id;
+    setState(() {
+      _playlists[name] = playableTracks;
+      if (queueMirrorsPlaylist) {
+        _queue = List<MusicTrack>.from(playableTracks);
+        _queueIndex = currentId == null
+            ? -1
+            : _queue.indexWhere((item) => item.id == currentId);
+      }
+      _selectedPlaylistTrackIds.removeWhere(
+        (id) => !playableTracks.any((track) => track.id == id),
+      );
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (mounted) _showMessage('Удалено недоступных треков: $removedCount.');
+  }
+
   Future<void> _removeDuplicatePlaylistTracks(String name) async {
     final tracks = _playlists[name];
     if (tracks == null) return;
@@ -3076,6 +3122,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   if (action == 'json') _exportPlaylist(activeName);
                   if (action == 'm3u') _exportPlaylistM3u(activeName);
                   if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
+                  if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
                 },
                 itemBuilder: (context) => const [
                   PopupMenuItem(value: 'json', child: ListTile(
@@ -3085,6 +3132,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   PopupMenuDivider(),
                   PopupMenuItem(value: 'dedupe', child: ListTile(
                     dense: true, leading: Icon(Icons.auto_fix_high_rounded), title: Text('Удалить повторы'))),
+                  PopupMenuItem(value: 'unplayable', child: ListTile(
+                    dense: true, leading: Icon(Icons.link_off_rounded), title: Text('Удалить недоступные треки'))),
                 ],
                 icon: const Icon(Icons.more_horiz_rounded, color: Colors.white54),
               ),
