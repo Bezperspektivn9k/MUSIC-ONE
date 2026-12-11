@@ -90,11 +90,27 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
 
   List<Map<String, dynamic>> _removeDuplicates(
       List<Map<String, dynamic>> stations) {
-    final seen = <String>{};
+    final seenIds = <String>{};
+    final seenStreams = <String>{};
+    final seenNames = <String>{};
     final result = <Map<String, dynamic>>[];
     for (final station in stations) {
       final uuid = _value(station, ['stationuuid']).toLowerCase();
-      final stream = _value(station, ['url_resolved', 'url']).toLowerCase().replaceAll(RegExp(r'/+
+      final stream = _value(station, ['url_resolved', 'url']).toLowerCase();
+      final name = _value(station, ['name']).toLowerCase().replaceAll(' ', '').replaceAll('-', '');
+      final country = _value(station, ['countrycode', 'country']).toLowerCase();
+      final nameKey = '$name:$country';
+      final duplicate = (uuid.isNotEmpty && seenIds.contains(uuid)) ||
+          (stream.isNotEmpty && seenStreams.contains(stream)) ||
+          (name.isNotEmpty && seenNames.contains(nameKey));
+      if (duplicate) continue;
+      if (uuid.isNotEmpty) seenIds.add(uuid);
+      if (stream.isNotEmpty) seenStreams.add(stream);
+      if (name.isNotEmpty) seenNames.add(nameKey);
+      result.add(station);
+    }
+    return result;
+  }
   Future<void> _initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -196,8 +212,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     final country = _countryCode;
     final query = _search.text.trim();
     if (section == 'favorites') {
+      final favoriteItems = _favorites.values.where((station) {
+        final searchable = '${_value(station, ['name'])} ${_value(station, ['country'])} ${_value(station, ['countrycode'])}'.toLowerCase();
+        return searchable.contains(query.toLowerCase());
+      }).toList();
       setState(() {
-        _stations = _favorites.values.toList();
+        _stations = favoriteItems;
         _loading = false;
         _error = null;
       });
@@ -401,6 +421,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 child: TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
+                  onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _load(refresh: true),
                   decoration: InputDecoration(
                     hintText: 'Поиск по названию радиостанции…',
