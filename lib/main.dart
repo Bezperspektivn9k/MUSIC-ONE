@@ -90,6 +90,21 @@ List<MusicTrack> buildPlaybackQueue({
 
 /// Filters a local collection by title, artist, or album and sorts a copy.
 /// The source collection is never mutated, preserving custom playlist order.
+List<MusicTrack> reorderMusicTracks({
+  required Iterable<MusicTrack> tracks,
+  required int oldIndex,
+  required int newIndex,
+}) {
+  final result = List<MusicTrack>.from(tracks);
+  if (oldIndex < 0 || oldIndex >= result.length ||
+      newIndex < 0 || newIndex >= result.length || oldIndex == newIndex) {
+    return result;
+  }
+  final track = result.removeAt(oldIndex);
+  result.insert(newIndex, track);
+  return result;
+}
+
 List<MusicTrack> filterAndSortLibraryTracks({
   required Iterable<MusicTrack> tracks,
   required String query,
@@ -320,6 +335,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   String _librarySortMode = 'custom';
   Map<String, List<MusicTrack>> _playlists = {};
   String? _activePlaylistName;
+  bool _playlistSelectionMode = false;
+  final Set<String> _selectedPlaylistTrackIds = {};
   List<MusicTrack> _queue = [];
   List<MusicTrack> _personalRecommendations = [];
   List<String> _preferredGenres = [];
@@ -1090,6 +1107,66 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     if (queueMirrorsPlaylist) _reorderQueue(oldIndex, newIndex);
     await _savePlaylists();
+  }
+
+  void _togglePlaylistTrackSelection(String trackId) {
+    setState(() {
+      if (!_selectedPlaylistTrackIds.add(trackId)) {
+        _selectedPlaylistTrackIds.remove(trackId);
+      }
+      if (_selectedPlaylistTrackIds.isEmpty) {
+        _playlistSelectionMode = false;
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedPlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selectedIds = Set<String>.from(_selectedPlaylistTrackIds);
+    final removedCount = tracks.where((track) => selectedIds.contains(track.id)).length;
+    setState(() {
+      tracks.removeWhere((track) => selectedIds.contains(track.id));
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    await _savePlaylists();
+    if (mounted) _showMessage('Удалено треков: $removedCount.');
+  }
+
+  Future<void> _reorderPlaylistTracks(String name, int oldIndex, int newIndex) async {
+    final tracks = _playlists[name];
+    if (tracks == null || oldIndex < 0 || oldIndex >= tracks.length ||
+        newIndex < 0 || newIndex >= tracks.length || oldIndex == newIndex) {
+      return;
+    }
+    final queueMirrorsPlaylist = _queue.length == tracks.length &&
+        tracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final reorderedTracks = reorderMusicTracks(
+      tracks: tracks,
+      oldIndex: oldIndex,
+      newIndex: newIndex,
+    );
+    setState(() {
+      _playlists[name] = reorderedTracks;
+      if (queueMirrorsPlaylist) {
+        final reorderedQueue = reorderMusicTracks(
+          tracks: _queue,
+          oldIndex: oldIndex,
+          newIndex: newIndex,
+        );
+        _queue = reorderedQueue;
+        if (_queueIndex == oldIndex) {
+          _queueIndex = newIndex;
+        } else if (oldIndex < _queueIndex && newIndex >= _queueIndex) {
+          _queueIndex--;
+        } else if (oldIndex > _queueIndex && newIndex <= _queueIndex) {
+          _queueIndex++;
+        }
+      }
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
   }
 
   Future<void> _deletePlaylist(String name) async {
@@ -2544,7 +2621,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
             IconButton(tooltip: 'Создать плейлист', onPressed: _createPlaylist, icon: Icon(Icons.add_rounded, color: _accent, size: 26)),
           ]
-          else IconButton(tooltip: 'Все плейлисты', onPressed: () => setState(() => _activePlaylistName = null), icon: const Icon(Icons.arrow_back_rounded)),
+          else IconButton(
+            tooltip: 'Все плейлисты',
+            onPressed: () => setState(() {
+              _activePlaylistName = null;
+              _playlistSelectionMode = false;
+              _selectedPlaylistTrackIds.clear();
+            }),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
         ]),
         const SizedBox(height: 7),
         Text(activeName == null ? 'Твоя музыка и собственные подборки.' : '${activeTracks?.length ?? 0} треков', style: const TextStyle(color: Colors.white54)),
@@ -2597,9 +2682,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   : () => _playCollection(visibleActiveTracks, shuffle: true),
               icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
             ),
-            IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
-            IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
-            IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
+            if (_playlistSelectionMode) ...[
+              Text('${_selectedPlaylistTrackIds.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+              IconButton(
+                tooltip: 'Удалить выбранные треки',
+                onPressed: _selectedPlaylistTrackIds.isEmpty
+                    ? null
+                    : () => _deleteSelectedPlaylistTracks(activeName),
+                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+              ),
+              IconButton(
+                tooltip: 'Отменить выбор',
+                onPressed: () => setState(() {
+                  _playlistSelectionMode = false;
+                  _selectedPlaylistTrackIds.clear();
+                }),
+                icon: const Icon(Icons.close_rounded, color: Colors.white54),
+              ),
+            ] else ...[
+              IconButton(
+                tooltip: 'Выбрать несколько треков',
+                onPressed: () => setState(() => _playlistSelectionMode = true),
+                icon: const Icon(Icons.checklist_rounded, color: Colors.white54),
+              ),
+              IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
+              IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
+              IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
+            ],
           ]),
           const SizedBox(height: 12),
           if (activeTracks == null || activeTracks.isEmpty)
@@ -2610,7 +2719,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (visibleActiveTracks.isEmpty)
               _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
             else
-              _trackContent(visibleActiveTracks),
+              _trackContent(
+                visibleActiveTracks,
+                reorderPlaylistName: _librarySortMode == 'custom' &&
+                        _librarySearchQuery.trim().isEmpty &&
+                        !_playlistSelectionMode
+                    ? activeName
+                    : null,
+              ),
           ],
         ] else ...[
           Material(color: const Color(0xFF171512), borderRadius: BorderRadius.circular(15), child: ListTile(
@@ -2663,7 +2779,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 PopupMenuItem(value: 'delete', child: Text('Удалить')),
               ],
             ),
-            onTap: () => setState(() => _activePlaylistName = entry.key),
+            onTap: () => setState(() {
+              _activePlaylistName = entry.key;
+              _playlistSelectionMode = false;
+              _selectedPlaylistTrackIds.clear();
+            }),
           ))),
           const SizedBox(height: 18),
           const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
@@ -3051,7 +3171,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         child: const Icon(Icons.music_note_rounded, color: defaultAccent),
       );
 
-  Widget _trackContent(List<MusicTrack> tracks) {
+  Widget _trackContent(
+    List<MusicTrack> tracks, {
+    String? reorderPlaylistName,
+  }) {
     if (_loading && _selectedTab == 0 && tracks.isEmpty) {
       return const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()));
     }
@@ -3060,18 +3183,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     if (tracks.isEmpty) return _messageState('Композиции не найдены', 'Попробуй позже.');
 
-    return Column(
-      children: tracks.map((track) {
+    final rows = tracks.map((track) {
         final current = _currentTrack?.id == track.id;
         final favorite = _isFavorite(track);
         return Container(
+          key: ValueKey('playlist-track-${track.id}'),
           margin: const EdgeInsets.only(bottom: 9),
           child: Material(
             color: current ? const Color(0xFF292722) : const Color(0xFF171512),
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
-              onTap: () => _playOrToggleTrack(track),
+              onTap: _playlistSelectionMode && reorderPlaylistName == null
+                  ? () => _togglePlaylistTrackSelection(track.id)
+                  : () => _playOrToggleTrack(track),
+              onLongPress: _activePlaylistName != null &&
+                      _activePlaylistName != '__favorites__' &&
+                      _activePlaylistName != '__recent__'
+                  ? () {
+                      if (!_playlistSelectionMode) {
+                        setState(() => _playlistSelectionMode = true);
+                      }
+                      _togglePlaylistTrackSelection(track.id);
+                    }
+                  : null,
               contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: _compactMode ? 0 : 4),
               visualDensity: _compactMode ? VisualDensity.compact : VisualDensity.standard,
               leading: ClipRRect(
@@ -3087,6 +3222,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (_playlistSelectionMode &&
+                    _activePlaylistName != null &&
+                    _activePlaylistName != '__favorites__' &&
+                    _activePlaylistName != '__recent__')
+                  Checkbox(
+                    value: _selectedPlaylistTrackIds.contains(track.id),
+                    onChanged: (_) => _togglePlaylistTrackSelection(track.id),
+                    activeColor: _accent,
+                  ),
                 if (_activePlaylistName == '__recent__')
                   IconButton(
                     tooltip: 'Убрать из истории',
@@ -3096,7 +3240,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     },
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.white38),
                   ),
-                if (_activePlaylistName != null && _activePlaylistName != '__favorites__' && _activePlaylistName != '__recent__')
+                if (_activePlaylistName != null &&
+                    _activePlaylistName != '__favorites__' &&
+                    _activePlaylistName != '__recent__' &&
+                    !_playlistSelectionMode)
                   IconButton(
                     tooltip: 'Убрать из плейлиста',
                     onPressed: () async {
@@ -3111,7 +3258,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onPressed: () => _toggleFavorite(track),
                   icon: Icon(favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: favorite ? const Color(0xFFEE83A5) : Colors.white38),
                 ),
-                PopupMenuButton<String>(
+                if (!_playlistSelectionMode)
+                  PopupMenuButton<String>(
                   tooltip: 'Действия с очередью',
                   onSelected: (action) {
                     if (action == 'next') _addNextInQueue(track);
@@ -3137,13 +3285,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   ],
                   icon: const Icon(Icons.queue_music_rounded, color: Colors.white54),
                 ),
-                IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
-                Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
+                if (!_playlistSelectionMode) ...[
+                  IconButton(tooltip: 'Добавить в плейлист', onPressed: () => _addToPlaylist(track), icon: const Icon(Icons.playlist_add_rounded, color: Colors.white54)),
+                  Icon(current && _isPlaying ? Icons.equalizer_rounded : Icons.play_circle_outline_rounded, color: _accent),
+                ],
               ]),
             ),
           ),
         );
-      }).toList(),
+      }).toList();
+
+    if (reorderPlaylistName == null) {
+      return Column(children: rows);
+    }
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: true,
+      itemCount: rows.length,
+      onReorder: (oldIndex, newIndex) {
+        if (newIndex > oldIndex) newIndex--;
+        _reorderPlaylistTracks(reorderPlaylistName, oldIndex, newIndex);
+      },
+      itemBuilder: (context, index) => rows[index],
     );
   }
 
