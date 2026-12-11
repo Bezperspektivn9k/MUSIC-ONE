@@ -2644,24 +2644,39 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
     final selectedArtist = artist;
     if (selectedArtist != null && selectedArtist.id.trim().isNotEmpty) {
-      // Fetch the real artist avatar/profile links when a track only supplied
-      // album artwork (or no artist image at all).
-      if (selectedArtist.image.trim().isEmpty) {
-        tasks.add(() async {
-          try {
-            final details = await _service.getArtist(selectedArtist.id);
-            if (!mounted ||
-                requestId != _catalogRequestId ||
-                details == null ||
-                _catalogDetailArtist?.id != selectedArtist.id) {
-              return;
-            }
-            setState(() => _catalogDetailArtist = details);
-          } catch (_) {
-            // Keep the page usable with its metadata if the avatar is missing.
+      // Refresh the artist profile from Jamendo whenever the page opens.
+      // Search results and track metadata can contain an empty or stale image URL.
+      tasks.add(() async {
+        try {
+          final details = await _service.getArtist(selectedArtist.id);
+          if (!mounted ||
+              requestId != _catalogRequestId ||
+              details == null ||
+              _catalogDetailArtist?.id != selectedArtist.id) {
+            return;
           }
-        }());
-      }
+          setState(() {
+            _catalogDetailArtist = MusicArtist(
+              id: details.id,
+              name: details.name.isNotEmpty ? details.name : selectedArtist.name,
+              image: details.image.trim().isNotEmpty
+                  ? details.image
+                  : selectedArtist.image,
+              website: details.website.trim().isNotEmpty
+                  ? details.website
+                  : selectedArtist.website,
+              shareUrl: details.shareUrl.trim().isNotEmpty
+                  ? details.shareUrl
+                  : selectedArtist.shareUrl,
+              shortUrl: details.shortUrl.trim().isNotEmpty
+                  ? details.shortUrl
+                  : selectedArtist.shortUrl,
+            );
+          });
+        } catch (_) {
+          // Keep the page usable with the metadata already available.
+        }
+      }());
 
       tasks.add(() async {
         try {
