@@ -3797,11 +3797,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ),
           const SizedBox(height: 14),
           Row(children: [
-            _profileStat('$_playCount', 'Запусков', Icons.play_arrow_rounded),
-            const SizedBox(width: 9),
-            _profileStat('${_favorites.length}', 'Избранное', Icons.favorite_rounded),
-            const SizedBox(width: 9),
-            _profileStat('${_playlists.length}', 'Плейлистов', Icons.queue_music_rounded),
+            Expanded(
+              child: _profileStat('${_favorites.length}', 'Избранное', Icons.favorite_rounded),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _profileStat('${_playlists.length}', 'Плейлистов', Icons.queue_music_rounded),
+            ),
           ]),
           const SizedBox(height: 18),
           const Text('ТВОЯ МУЗЫКА', style: TextStyle(
