@@ -2986,8 +2986,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
           : UrlSource(track.audio);
-      // media_kit streams spoken-word audio directly. Avoid downloading an
-      // entire podcast episode or audiobook chapter before playback begins.
+      // Stream online audio directly through the shared media engine.
       await _player.play(source);
       await _player.setPlaybackRate(_playbackRate);
       if (resumeAt > Duration.zero) {
@@ -3009,12 +3008,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         });
         final details = error.toString();
         debugPrint('MUSIC ONE playback error [${track.id}]: $details');
-        final isSpokenWord = track.id.startsWith('podcast:') || track.id.startsWith('librivox:');
-        _showMessage(isSpokenWord
-            ? 'Не удалось открыть этот выпуск. Проверь подключение или попробуй другую главу — подробности есть в консоли запуска.'
-            : details.contains('80072EE2') || details.contains('Failed to set source')
-                ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другой выпуск или станцию.'
-                : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+        _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
+            ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другую станцию или трек.'
+            : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
       }
     }
   }
@@ -3790,14 +3786,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _header() {
     final title = _catalogDetailArtist?.name ??
         _catalogDetailAlbum?.name ??
-        const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки', 'Подкасты', 'Аудиокниги', 'Радио']
-            .elementAt(_selectedTab.clamp(0, 7).toInt());
+        const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки', 'Радио']
+            .elementAt(_selectedTab.clamp(0, 5).toInt());
     final subtitle = _catalogDetailArtist != null
         ? 'ИСПОЛНИТЕЛЬ'
         : _catalogDetailAlbum != null
             ? 'АЛЬБОМ'
-            : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ', 'ШОУ И ВЫПУСКИ', 'ИСТОРИИ И КНИГИ', 'СТАНЦИИ СО ВСЕГО МИРА']
-                .elementAt(_selectedTab.clamp(0, 7).toInt());
+            : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ', 'СТАНЦИИ СО ВСЕГО МИРА']
+                .elementAt(_selectedTab.clamp(0, 5).toInt());
     return Container(
       height: 70,
       padding: const EdgeInsets.symmetric(horizontal: 26),
@@ -3825,13 +3821,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         )),
         if (MediaQuery.sizeOf(context).width < 760)
           PopupMenuButton<int>(
-            tooltip: 'Другие аудиоформаты',
-            icon: const Icon(Icons.widgets_outlined, color: Color(0xFFB5B8AE), size: 19),
+            tooltip: 'Радио',
+            icon: const Icon(Icons.radio_outlined, color: Color(0xFFB5B8AE), size: 19),
             onSelected: (index) => setState(() => _selectedTab = index),
             itemBuilder: (context) => const [
-              PopupMenuItem(value: 5, child: ListTile(leading: Icon(Icons.mic_none_rounded), title: Text('Подкасты'))),
-              PopupMenuItem(value: 6, child: ListTile(leading: Icon(Icons.menu_book_outlined), title: Text('Аудиокниги'))),
-              PopupMenuItem(value: 7, child: ListTile(leading: Icon(Icons.radio_outlined), title: Text('Радио'))),
+              PopupMenuItem(value: 5, child: ListTile(leading: Icon(Icons.radio_outlined), title: Text('Радио'))),
             ],
           ),
         InkWell(
@@ -6982,10 +6976,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       case 4:
         return _settingsPage();
       case 5:
-        return AudioSectionPage(key: const ValueKey(AudioSectionKind.podcasts), kind: AudioSectionKind.podcasts, accent: _accent, onPlay: _playTrack);
-      case 6:
-        return AudioSectionPage(key: const ValueKey(AudioSectionKind.audiobooks), kind: AudioSectionKind.audiobooks, accent: _accent, onPlay: _playTrack);
-      case 7:
         return AudioSectionPage(key: const ValueKey(AudioSectionKind.radio), kind: AudioSectionKind.radio, accent: _accent, onPlay: _playTrack);
       default:
         return _homePage();
@@ -7084,11 +7074,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
-              child: Text('АУДИОФОРМАТЫ', style: TextStyle(
+              child: Text('РАДИО', style: TextStyle(
                 color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
-          _navigationItem(5, Icons.mic_none_rounded, 'Подкасты'),
-          _navigationItem(6, Icons.menu_book_outlined, 'Аудиокниги'),
-          _navigationItem(7, Icons.radio_outlined, 'Радио'),
+          _navigationItem(5, Icons.radio_outlined, 'Радио'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
