@@ -2151,7 +2151,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (album == null) {
         final releaseName = track.album.trim().isNotEmpty ? track.album.trim() : track.title;
         final single = MusicAlbum(id: '', name: releaseName, artist: track.artist,
-          image: track.image, artistId: track.artistId);
+          image: track.image, artistId: track.artistId, releaseDate: track.releaseDate);
         await _openCatalogTracks(() async => [track], releaseName, album: single);
         return;
       }
