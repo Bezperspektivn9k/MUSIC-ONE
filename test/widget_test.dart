@@ -174,6 +174,7 @@ void main() {
       MusicTrack(id: 'b', title: 'Zulu', artist: 'North Star', album: 'Blue Hour', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 120),
       MusicTrack(id: 'a', title: 'Afterglow', artist: 'Night Signal', album: 'City Lights', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 240),
       MusicTrack(id: 'c', title: 'Quiet Road', artist: 'Another Artist', album: 'Night Drive', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 180),
+      MusicTrack(id: 'd', title: 'Nightfall', artist: 'Daylight', album: 'Dawn', image: '', audio: 'https://example.com/d.mp3', license: '', shareUrl: '', duration: 90),
     ];
 
     final filtered = filterAndSortLibraryTracks(
@@ -182,7 +183,7 @@ void main() {
       sortMode: 'custom',
     );
 
-    expect(filtered.map((track) => track.id).toList(), ['a', 'c']);
+    expect(filtered.map((track) => track.id).toList(), ['a', 'c', 'd']);
     expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
   });
 
@@ -201,13 +202,14 @@ void main() {
     expect(
       filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'artist')
           .map((track) => track.id).toList(),
-      ['c', 'b', 'a'],
+      ['c', 'a', 'b'],
     );
     expect(
       filterAndSortLibraryTracks(tracks: tracks, query: '', sortMode: 'duration')
           .map((track) => track.id).toList(),
       ['a', 'c', 'b'],
     );
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
   });
 
   test('synced lyrics parser sorts timestamps and handles fractional seconds', () {
