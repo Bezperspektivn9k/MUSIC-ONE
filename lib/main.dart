@@ -3589,20 +3589,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     onPressed: onRefresh,
                     icon: const Icon(Icons.refresh_rounded, size: 17),
                   ),
-                if (onShuffle != null)
-                  IconButton(
-                    tooltip: 'Перемешать и слушать',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onShuffle,
-                    icon: const Icon(Icons.shuffle_rounded, size: 17),
-                  ),
-                if (onPlayAll != null)
-                  IconButton(
-                    tooltip: 'Слушать всё',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onPlayAll,
-                    icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 22),
-                  ),
                 const Spacer(),
                 if (onTap != null)
                   IconButton(
