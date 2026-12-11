@@ -39,6 +39,7 @@ class MusicTrack {
     final musicInfo = json['musicinfo'];
     final tags = musicInfo is Map ? musicInfo['tags'] : null;
     final rawGenres = tags is Map ? tags['genres'] : null;
+    final rawArtist = json['artist_name']?.toString().trim() ?? '';
     final genres = rawGenres is List
         ? rawGenres.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList()
         : rawGenres is String
@@ -47,7 +48,7 @@ class MusicTrack {
     return MusicTrack(
         id: json['id']?.toString() ?? '',
         title: json['name']?.toString() ?? 'Без названия',
-        artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
+        artist: rawArtist.isEmpty ? 'Неизвестный исполнитель' : rawArtist,
         artistId: json['artist_id']?.toString() ?? '',
         album: json['album_name']?.toString() ?? '',
         albumId: json['album_id']?.toString() ?? '',
@@ -89,8 +90,10 @@ class MusicTrack {
 /// Converts both flat Jamendo track responses and albums/tracks responses.
 /// The latter wraps its songs in an album-level "tracks" array.
 List<MusicTrack> musicTracksFromJamendoRows(
-  Iterable<Map<String, dynamic>> rows,
-) {
+  Iterable<Map<String, dynamic>> rows, {
+  String fallbackArtistName = '',
+  String fallbackArtistId = '',
+}) {
   final result = <MusicTrack>[];
 
   for (final row in rows) {
@@ -117,10 +120,27 @@ List<MusicTrack> musicTracksFromJamendoRows(
         inherit('releasedate', 'releasedate');
         inherit('image', 'image');
 
+        final artistName = track['artist_name']?.toString().trim() ?? '';
+        if (artistName.isEmpty && fallbackArtistName.trim().isNotEmpty) {
+          track['artist_name'] = fallbackArtistName.trim();
+        }
+        final artistId = track['artist_id']?.toString().trim() ?? '';
+        if (artistId.isEmpty && fallbackArtistId.trim().isNotEmpty) {
+          track['artist_id'] = fallbackArtistId.trim();
+        }
         result.add(MusicTrack.fromJson(track));
       }
     } else {
-      result.add(MusicTrack.fromJson(row));
+      final track = Map<String, dynamic>.from(row);
+      final artistName = track['artist_name']?.toString().trim() ?? '';
+      if (artistName.isEmpty && fallbackArtistName.trim().isNotEmpty) {
+        track['artist_name'] = fallbackArtistName.trim();
+      }
+      final artistId = track['artist_id']?.toString().trim() ?? '';
+      if (artistId.isEmpty && fallbackArtistId.trim().isNotEmpty) {
+        track['artist_id'] = fallbackArtistId.trim();
+      }
+      result.add(MusicTrack.fromJson(track));
     }
   }
 
