@@ -3091,9 +3091,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _duration = Duration.zero;
         });
         final details = error.toString();
-        _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
-            ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другой выпуск или станцию.'
-            : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+        debugPrint('MUSIC ONE playback error [${track.id}]: $details');
+        final isSpokenWord = track.id.startsWith('podcast:') || track.id.startsWith('librivox:');
+        _showMessage(isSpokenWord
+            ? 'Не удалось открыть этот выпуск. Проверь подключение или попробуй другую главу — подробности есть в консоли запуска.'
+            : details.contains('80072EE2') || details.contains('Failed to set source')
+                ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другой выпуск или станцию.'
+                : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
       }
     }
   }
