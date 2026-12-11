@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -371,6 +371,45 @@ void main() {
       ),
       {'already-selected'},
     );
+  });
+
+  test('inverting visible playlist selection preserves hidden selected tracks', () {
+    final tracks = [
+      sampleTrack('visible-a'),
+      sampleTrack('visible-b'),
+      sampleTrack('visible-c'),
+    ];
+    final inverted = invertPlaylistTrackSelection(
+      selectedIds: ['visible-a', 'hidden-track', 'visible-c'],
+      visibleTracks: tracks,
+    );
+    expect(inverted, {'visible-b', 'hidden-track'});
+  });
+
+  test('inverting an empty visible collection leaves selection unchanged', () {
+    expect(
+      invertPlaylistTrackSelection(
+        selectedIds: ['hidden-track'],
+        visibleTracks: const <MusicTrack>[],
+      ),
+      {'hidden-track'},
+    );
+  });
+
+  test('merging playlist tracks keeps existing order and removes duplicate IDs', () {
+    final existing = [sampleTrack('first'), sampleTrack('shared')];
+    final incoming = [sampleTrack('shared'), sampleTrack('last')];
+    final merged = mergeMusicTracks(existing: existing, incoming: incoming);
+    expect(merged.map((track) => track.id), ['first', 'shared', 'last']);
+    expect(existing.map((track) => track.id), ['first', 'shared']);
+    expect(incoming.map((track) => track.id), ['shared', 'last']);
+  });
+
+  test('merging tracks without IDs uses normalized metadata fallback', () {
+    const first = MusicTrack(id: '', title: 'Night Drive', artist: 'Signal', album: '', image: '', audio: ' HTTPS://EXAMPLE.COM/a.mp3 ', license: '', shareUrl: '', duration: 120);
+    const duplicate = MusicTrack(id: '', title: ' night drive ', artist: ' signal ', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 120);
+    final merged = mergeMusicTracks(existing: [first], incoming: [duplicate]);
+    expect(merged, [first]);
   });
 
   test('library filters by duration and playable audio without mutating source', () {
