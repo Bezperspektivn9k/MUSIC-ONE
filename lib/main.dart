@@ -3505,44 +3505,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                           child: Material(
                             color: Colors.black.withValues(alpha: .62),
                             shape: const CircleBorder(),
-                            child: PopupMenuButton<String>(
+                            child: IconButton(
                               tooltip: 'Действия с треком',
                               padding: EdgeInsets.zero,
-                              iconSize: 18,
-                              icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
-                              onSelected: (action) {
-                                if (action == 'next') _addNextInQueue(track);
-                                if (action == 'end') _addToQueue(track);
-                                if (action == 'favorite') _toggleFavorite(track);
-                                if (action == 'info') _showTrackInfo(track);
-                                if (action == 'download') _downloadTrack(track);
-                                if (action == 'remove_download') _removeOfflineTrack(track);
-                              },
-                              itemBuilder: (context) {
-                                final isOffline = _offlineTracks.any((item) => item.track.id == track.id);
-                                final isDownloading = _downloadingTrackIds.contains(track.id);
-                                return [
-                                  const PopupMenuItem(value: 'next', child: Text('Воспроизвести следующим')),
-                                  const PopupMenuItem(value: 'end', child: Text('Добавить в очередь')),
-                                  PopupMenuItem(value: 'favorite', child: Text(_isFavorite(track) ? 'Убрать из избранного' : 'В избранное')),
-                                  const PopupMenuItem(value: 'info', child: Text('Информация о треке')),
-                                  if (isOffline)
-                                    const PopupMenuItem(value: 'remove_download', child: ListTile(
-                                      dense: true, leading: Icon(Icons.delete_outline_rounded), title: Text('Удалить офлайн-копию')))
-                                  else if (isDownloading)
-                                    const PopupMenuItem(enabled: false, child: ListTile(
-                                      dense: true, leading: Icon(Icons.downloading_rounded), title: Text('Скачивание…')))
-                                  else if (canDownloadTrack(track))
-                                    const PopupMenuItem(value: 'download', child: ListTile(
-                                      dense: true, leading: Icon(Icons.download_for_offline_rounded), title: Text('Скачать для офлайн-прослушивания')))
-                                  else
-                                    PopupMenuItem(enabled: false, child: ListTile(
-                                      dense: true, leading: const Icon(Icons.info_outline_rounded),
-                                      title: const Text('Скачивание недоступно'),
-                                      subtitle: Text(downloadAvailabilityMessage(track), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                    )),
-                                ];
-                              },
+                              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                              icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 19),
+                              onPressed: () => _showTrackActions(track),
                             ),
                           ),
                         ),
@@ -6082,8 +6050,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     _activePlaylistName != '__recent__' &&
                     _activePlaylistName != '__downloads__' &&
                     !_playlistSelectionMode)
-                  IconButton(
-                    tooltip: 'Удалить',
+                  TextButton.icon(
                     onPressed: () async {
                       final name = _activePlaylistName!;
                       if (name == '__blacklist__') {
@@ -6093,7 +6060,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         await _savePlaylists();
                       }
                     },
-                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                    label: const Text('Удалить'),
+                    style: TextButton.styleFrom(foregroundColor: Colors.redAccent, visualDensity: VisualDensity.compact),
                   ),
                 IconButton(
                   tooltip: favorite ? 'Убрать из избранного' : 'В избранное',
