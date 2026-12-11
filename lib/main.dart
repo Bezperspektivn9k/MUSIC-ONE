@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +108,32 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+Map<String, dynamic> buildMusicOneBackup(Map<String, Object?> preferences) {
+  final data = <String, Object?>{};
+  for (final entry in preferences.entries) {
+    if (entry.key.startsWith('music_one_') && entry.key != 'music_one_playback_session') {
+      data[entry.key] = entry.value;
+    }
+  }
+  return {'format': 'music-one-backup', 'version': 1, 'createdAt': DateTime.now().toUtc().toIso8601String(), 'data': data};
+}
+
+Map<String, Object?> parseMusicOneBackup(String raw) {
+  final decoded = jsonDecode(raw);
+  if (decoded is! Map || decoded['format'] != 'music-one-backup' || decoded['version'] != 1 || decoded['data'] is! Map) {
+    throw const FormatException('Неподдерживаемый формат резервной копии.');
+  }
+  final result = <String, Object?>{};
+  for (final entry in Map<String, dynamic>.from(decoded['data'] as Map).entries) {
+    if (!entry.key.startsWith('music_one_') || entry.key == 'music_one_playback_session') continue;
+    final value = entry.value;
+    if (value is String || value is bool || value is int || value is double || (value is List && value.every((item) => item is String))) {
+      result[entry.key] = value;
+    }
+  }
+  if (result.isEmpty) throw const FormatException('В резервной копии нет данных MUSIC ONE.');
+  return result;
+}
 List<MusicTrack> filterAndSortLibraryTracks({
   required Iterable<MusicTrack> tracks,
   required String query,
