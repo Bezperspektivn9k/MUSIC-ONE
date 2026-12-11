@@ -240,3 +240,7 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 - Downloaded audio is stored in the app's private support directory on the current device; it is not copied into portable backups.
 - Added an Offline Downloads collection in the Library, persistent download metadata, playback from the local file when available, and removal of saved audio.
 - Tracks without explicit download permission remain stream-only. The app does not bypass Jamendo's download restrictions.
+- Track action menus show download, remove-offline-copy, or a disabled explanation with the exact missing permission/link condition; the same status is shown in track details.
+- Download permission metadata distinguishes an explicit denial from missing permission information, so MUSIC ONE never incorrectly claims that the rightsholder denied a download when Jamendo omitted the field.
+- Duplicate download taps are guarded while a track is being saved, and the menu shows the in-progress state.
+- Updated package version to 2.22.1+25.
