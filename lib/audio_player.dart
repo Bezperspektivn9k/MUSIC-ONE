@@ -107,7 +107,7 @@ class AudioPlayer {
   }
 
   Future<void> setVolume(double volume) {
-    final normalized = volume.clamp(0.0, 1.0);
+    final normalized = volume.clamp(0.0, 1.0).toDouble();
     return _engine.setVolume(normalized * 100);
   }
 
