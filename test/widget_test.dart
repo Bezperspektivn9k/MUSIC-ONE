@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -167,6 +167,35 @@ void main() {
     );
 
     expect(queue.map((track) => track.id).toList(), ['selected', 'one']);
+  });
+
+  test('playlist reordering moves one track and preserves the original list', () {
+    final tracks = [
+      MusicTrack(id: 'a', title: 'A', artist: 'Artist', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 60),
+      MusicTrack(id: 'b', title: 'B', artist: 'Artist', album: '', image: '', audio: 'https://example.com/b.mp3', license: '', shareUrl: '', duration: 60),
+      MusicTrack(id: 'c', title: 'C', artist: 'Artist', album: '', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 60),
+    ];
+
+    final reordered = reorderMusicTracks(
+      tracks: tracks,
+      oldIndex: 0,
+      newIndex: 2,
+    );
+
+    expect(reordered.map((track) => track.id).toList(), ['b', 'c', 'a']);
+    expect(tracks.map((track) => track.id).toList(), ['a', 'b', 'c']);
+  });
+
+  test('playlist reorder helper safely ignores invalid indexes', () {
+    final tracks = [
+      MusicTrack(id: 'a', title: 'A', artist: 'Artist', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 60),
+    ];
+
+    expect(
+      reorderMusicTracks(tracks: tracks, oldIndex: 4, newIndex: 0)
+          .map((track) => track.id).toList(),
+      ['a'],
+    );
   });
 
   test('library search matches title, artist, and album without changing source order', () {
