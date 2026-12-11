@@ -1,5 +1,13 @@
 # MUSIC ONE
 
+## Current 2.26 development
+
+- Track metadata now retains Jamendo artist and album IDs, allowing catalogue navigation to resolve the exact artist or album instead of relying only on display names.
+- Artist names shown below tracks are clickable and open the artist catalogue page with its available tracks and follow action.
+- Album names shown below tracks are clickable and open the matching album page with its track list.
+- If an older or incomplete track record has no catalogue ID, navigation attempts an exact name match and explains when the page cannot be found.
+
+
 ## Current 2.25 development
 
 - Artist and album search results now open contextual catalogue detail headers with artwork and identifying metadata.
