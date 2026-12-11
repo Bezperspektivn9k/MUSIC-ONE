@@ -36,8 +36,11 @@ String downloadAvailabilityMessage(MusicTrack track) {
   return 'Скачивание доступно.';
 }
 
-bool canDownloadTrack(MusicTrack track) =>
-    track.downloadAllowed && downloadAvailabilityMessage(track) == 'Скачивание доступно.';
+bool canDownloadTrack(MusicTrack track) {
+  if (!track.downloadPermissionKnown || !track.downloadAllowed) return false;
+  final uri = Uri.tryParse(track.downloadUrl.trim());
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+}
 
 class OfflineDownloadService {
   final http.Client _client;
