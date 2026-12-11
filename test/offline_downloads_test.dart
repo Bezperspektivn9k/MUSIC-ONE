@@ -26,6 +26,7 @@ void main() {
       'audiodownload_allowed': true,
     });
     expect(track.downloadAllowed, isTrue);
+    expect(track.downloadPermissionKnown, isTrue);
     expect(track.downloadUrl, 'https://example.com/download.mp3');
     expect(canDownloadTrack(track), isTrue);
   });
@@ -33,6 +34,23 @@ void main() {
   test('download is offered only when Jamendo explicitly allows it', () {
     expect(canDownloadTrack(downloadable), isTrue);
     expect(canDownloadTrack(downloadable.copyWithForTest(downloadAllowed: false)), isFalse);
+    expect(canDownloadTrack(downloadable.copyWithForTest(downloadPermissionKnown: false)), isFalse);
+  });
+
+  test('download availability explains each missing requirement accurately', () {
+    expect(downloadAvailabilityMessage(downloadable), 'Скачивание доступно.');
+    expect(
+      downloadAvailabilityMessage(downloadable.copyWithForTest(downloadPermissionKnown: false)),
+      'Jamendo не передал сведения о разрешении на скачивание.',
+    );
+    expect(
+      downloadAvailabilityMessage(downloadable.copyWithForTest(downloadAllowed: false)),
+      'Правообладатель не разрешил скачивание этой композиции.',
+    );
+    expect(
+      downloadAvailabilityMessage(downloadable.copyWithForTest(downloadUrl: '')),
+      'Jamendo разрешил скачивание, но не предоставил ссылку на файл.',
+    );
   });
 
   test('download URL must be secure and non-empty', () {
@@ -50,10 +68,11 @@ void main() {
 }
 
 extension on MusicTrack {
-  MusicTrack copyWithForTest({String? downloadUrl, bool? downloadAllowed}) => MusicTrack(
+  MusicTrack copyWithForTest({String? downloadUrl, bool? downloadAllowed, bool? downloadPermissionKnown}) => MusicTrack(
     id: id, title: title, artist: artist, album: album, image: image,
     audio: audio, license: license, shareUrl: shareUrl, duration: duration,
     downloadUrl: downloadUrl ?? this.downloadUrl,
     downloadAllowed: downloadAllowed ?? this.downloadAllowed,
+    downloadPermissionKnown: downloadPermissionKnown ?? this.downloadPermissionKnown,
   );
 }
