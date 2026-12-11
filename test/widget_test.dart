@@ -214,7 +214,7 @@ void main() {
     );
 
     expect(filtered.map((track) => track.id).toList(), ['a', 'c', 'd']);
-    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c', 'd']);
   });
 
   test('library sorting supports title, artist, and longest duration', () {
