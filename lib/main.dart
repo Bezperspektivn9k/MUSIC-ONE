@@ -738,10 +738,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _saveRecent() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('music_one_recent',
-      _recentTracks.take(30).map((track) => jsonEncode(track.toJson())).toList());
-    await prefs.setInt('music_one_play_count', _playCount);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('music_one_recent',
+        _recentTracks.take(30).map((track) => jsonEncode(track.toJson())).toList());
+      await prefs.setInt('music_one_play_count', _playCount);
+    } catch (_) {
+      // Local history is optional; storage issues must not interrupt playback.
+    }
   }
 
   Future<void> _confirmClearRecent() async {
@@ -855,9 +859,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _savePlaylists() async {
-    final prefs = await SharedPreferences.getInstance();
-    final encoded = _playlists.map((name, tracks) => MapEntry(name, tracks.map((track) => track.toJson()).toList()));
-    await prefs.setString('music_one_playlists', jsonEncode(encoded));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = _playlists.map((name, tracks) =>
+        MapEntry(name, tracks.map((track) => track.toJson()).toList()));
+      await prefs.setString('music_one_playlists', jsonEncode(encoded));
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось сохранить плейлисты на этом устройстве.');
+    }
   }
 
   Future<void> _createPlaylist() async {
@@ -1056,11 +1065,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _saveFavorites() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      'jamendo_favorites',
-      _favorites.map((track) => jsonEncode(track.toJson())).toList(),
-    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        'jamendo_favorites',
+        _favorites.map((track) => jsonEncode(track.toJson())).toList(),
+      );
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось сохранить избранное на этом устройстве.');
+    }
   }
 
   Future<void> _loadPopular() async {
@@ -1304,9 +1317,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final source = activePlaylist?.isNotEmpty == true
           ? activePlaylist!
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
-      _queue = List<MusicTrack>.from(source);
-      if (!_queue.any((item) => item.id == track.id)) _queue.insert(0, track);
-      _queueIndex = _queue.indexWhere((item) => item.id == track.id);
+      final uniqueQueue = <String, MusicTrack>{};
+      for (final item in source) {
+        if (item.id.isNotEmpty && item.audio.isNotEmpty) uniqueQueue[item.id] = item;
+      }
+      uniqueQueue[track.id] = track;
+      _queue = uniqueQueue.values.toList();
+      if (_shuffle && _queue.length > 1) {
+        _queue.removeWhere((item) => item.id == track.id);
+        _queue.shuffle(_random);
+        _queue.insert(0, track);
+        _queueIndex = 0;
+      } else {
+        _queueIndex = _queue.indexWhere((item) => item.id == track.id);
+      }
     }
     final resumeAt = track.id == _currentTrack?.id
         ? _pendingResumePosition
