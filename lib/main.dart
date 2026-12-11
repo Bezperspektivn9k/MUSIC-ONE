@@ -2153,8 +2153,26 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 }
               },
             ),
-            ChoiceChip(label: const Text('Исполнители'), selected: _catalogMode == 1, onSelected: (_) { setState(() => _catalogMode = 1); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
-            ChoiceChip(label: const Text('Альбомы'), selected: _catalogMode == 2, onSelected: (_) { setState(() => _catalogMode = 2); if (_searchController.text.trim().isNotEmpty) _runCatalogSearch(_searchController.text); }),
+            ChoiceChip(
+              label: const Text('Исполнители'),
+              selected: _catalogMode == 1,
+              onSelected: (_) {
+                setState(() => _catalogMode = 1);
+                if (_searchController.text.trim().isNotEmpty) {
+                  _runCatalogSearch(_searchController.text);
+                }
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Альбомы'),
+              selected: _catalogMode == 2,
+              onSelected: (_) {
+                setState(() => _catalogMode = 2);
+                if (_searchController.text.trim().isNotEmpty) {
+                  _runCatalogSearch(_searchController.text);
+                }
+              },
+            ),
           ]),
           const SizedBox(height: 12),
           if (_searching || _catalogLoading)
