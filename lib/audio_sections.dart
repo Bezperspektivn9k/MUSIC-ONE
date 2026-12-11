@@ -38,6 +38,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   int _reachableStations = 0;
   int _unreachableStations = 0;
   final Map<String, bool> _stationHealth = {};
+  final Map<String, DateTime> _stationCheckedAt = {};
   String? _error;
 
   static const _sections = {
@@ -213,7 +214,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         final reachable = record['reachable'];
         if (checkedAt == null || reachable is! bool ||
             now.difference(checkedAt) > _healthMaxAge) continue;
-        restored[entry.key.toString()] = reachable;
+        final id = entry.key.toString();
+        restored[id] = reachable;
+        _stationCheckedAt[id] = checkedAt;
       }
       if (mounted) setState(() => _stationHealth.addAll(restored));
     } catch (_) {
@@ -224,10 +227,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   Future<void> _saveHealthCache() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final now = DateTime.now().toIso8601String();
       final data = <String, dynamic>{
         for (final entry in _stationHealth.entries)
-          entry.key: {'reachable': entry.value, 'checkedAt': now},
+          entry.key: {
+            'reachable': entry.value,
+            'checkedAt': (_stationCheckedAt[entry.key] ?? DateTime.now()).toIso8601String(),
+          },
       };
       await prefs.setString(_healthKey, jsonEncode(data));
     } catch (_) {}
@@ -236,16 +241,17 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   Future<bool> _probeStream(String url) async {
     HttpClient? client;
     try {
+      // Stage 1: establish the connection and receive headers quickly.
       client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 7)
+        ..connectionTimeout = const Duration(seconds: 3)
         ..userAgent = 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)';
       final request = await client.getUrl(Uri.parse(url))
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 3));
       request.followRedirects = true;
       request.maxRedirects = 5;
       request.headers.set(HttpHeaders.acceptHeader, '*/*');
       final response = await request.close()
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 3));
       if (response.statusCode < 200 || response.statusCode >= 400 ||
           response.contentLength == 0) return false;
       if (response.headers.contentType?.mimeType.toLowerCase() == 'text/html') {
@@ -253,6 +259,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       }
       // Read only the first bytes. Radio streams are endless. Reject HTML
       // error pages that some providers incorrectly return with HTTP 200.
+      // Stage 2: verify that the endpoint actually sends stream data.
       final firstBytes = await response.first.timeout(const Duration(seconds: 6));
       final prefix = utf8.decode(firstBytes.take(256).toList(), allowMalformed: true)
           .trimLeft().toLowerCase();
@@ -281,18 +288,36 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   Future<void> _checkAllStations() async {
     if (_checkingStations || _stations.isEmpty) return;
     final stations = List<Map<String, dynamic>>.from(_stations);
+    final now = DateTime.now();
+    final pending = <Map<String, dynamic>>[];
+    var cachedReachable = 0;
+    var cachedUnreachable = 0;
+    for (final station in stations) {
+      final id = _id(station);
+      final checkedAt = _stationCheckedAt[id];
+      final isFresh = checkedAt != null &&
+          now.difference(checkedAt) <= _healthMaxAge &&
+          _stationHealth.containsKey(id);
+      if (!isFresh) {
+        pending.add(station);
+      } else if (_stationHealth[id] == true) {
+        cachedReachable++;
+      } else {
+        cachedUnreachable++;
+      }
+    }
     setState(() {
       _checkingStations = true;
-      _checkedStations = 0;
-      _reachableStations = 0;
-      _unreachableStations = 0;
+      _checkedStations = stations.length - pending.length;
+      _reachableStations = cachedReachable;
+      _unreachableStations = cachedUnreachable;
     });
     var nextIndex = 0;
     Future<void> worker() async {
       while (true) {
         final index = nextIndex++;
-        if (index >= stations.length) return;
-        final station = stations[index];
+        if (index >= pending.length) return;
+        final station = pending[index];
         final id = _id(station);
         if (id.isEmpty) {
           if (mounted) setState(() => _checkedStations++);
@@ -302,6 +327,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (!mounted) return;
         setState(() {
           _stationHealth[id] = reachable;
+          _stationCheckedAt[id] = DateTime.now();
           _checkedStations++;
           if (reachable) {
             _reachableStations++;
@@ -313,13 +339,15 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     }
 
     try {
-      await Future.wait(List.generate(4, (_) => worker()));
+      // 32 bounded workers keep the scan fast without spawning one task per station.
+      await Future.wait(List.generate(32, (_) => worker()));
       await _saveHealthCache();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Проверка завершена: доступно $_reachableStations, '
-              'недоступно $_unreachableStations.'),
-        ));
+        final message = pending.isEmpty
+            ? 'Все результаты проверки ещё актуальны. Повторное сканирование не требуется.'
+            : 'Проверено новых станций: ${pending.length}. Доступно $_reachableStations, '
+                'недоступно $_unreachableStations.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _checkingStations = false);
