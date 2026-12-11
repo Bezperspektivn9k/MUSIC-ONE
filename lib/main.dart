@@ -476,6 +476,12 @@ class JamendoService {
         'order': 'relevance',
       });
 
+  Future<List<MusicTrack>> getTracksByGenre(String genre) => _request({
+        'tags': genre,
+        'limit': '40',
+        'boost': 'popularity_month',
+      });
+
   Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
     final batches = await Future.wait(
       genres.take(5).map((genre) async {
@@ -942,12 +948,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final genres = _preferredGenres.take(5).toList();
     if (genres.isEmpty) { if (mounted) setState(() => _genreDiscoveries = {}); return; }
     final listened = _listeningHistory.map((event) => event.track.id).toSet();
+    final batches = await Future.wait(genres.map((genre) async {
+      try { return await _service.getTracksByGenre(genre); }
+      catch (_) { return <MusicTrack>[]; }
+    }));
+    final seen = <String>{...listened};
     final results = <String, List<MusicTrack>>{};
-    for (final genre in genres) {
-      try {
-        final tracks = await _service.search(genre);
-        results[genre] = tracks.where((track) => !listened.contains(track.id)).take(12).toList();
-      } catch (_) { results[genre] = []; }
+    for (var index = 0; index < genres.length; index++) {
+      results[genres[index]] = batches[index]
+          .where((track) => track.id.isNotEmpty && seen.add(track.id))
+          .take(12).toList();
     }
     if (mounted) setState(() => _genreDiscoveries = results);
   }
