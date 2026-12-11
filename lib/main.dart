@@ -2024,6 +2024,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       });
       return;
     }
+    if (clean.length < 2) {
+      setState(() {
+        _searchResults = [];
+        _artistResults = [];
+        _albumResults = [];
+        _searchError = null;
+        _catalogError = null;
+        _searching = false;
+        _catalogLoading = false;
+      });
+      return;
+    }
     if (_catalogMode == 0) {
       setState(() { _catalogError = null; _searchError = null; });
       await _search(clean);
@@ -3625,6 +3637,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Не удалось выполнить поиск', _searchError ?? _catalogError!)
           else if (_searchController.text.isEmpty)
             _messageState('Найди свою музыку', 'Введи запрос и выбери: треки, исполнители или альбомы.')
+          else if (_searchController.text.trim().length < 2)
+            _messageState('Продолжи ввод', 'Для поиска введи хотя бы 2 символа.')
           else if (_catalogMode == 0 && _visibleCatalogResults.isEmpty)
             _messageState('Ничего не найдено', 'Попробуй другой запрос.')
           else if (_catalogMode == 0)
