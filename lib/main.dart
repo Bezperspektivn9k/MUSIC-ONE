@@ -2664,9 +2664,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               query: _librarySearchQuery,
               sortMode: _librarySortMode,
               durationFilter: _libraryDurationFilter,
-                 playableOnly: _libraryPlayableOnly,
-                 genreFilter: _libraryGenreFilter,
-                genreFilter: _libraryGenreFilter,
+              playableOnly: _libraryPlayableOnly,
+              genreFilter: _libraryGenreFilter,
             )
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
       _queue = buildPlaybackQueue(
@@ -4750,6 +4749,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             sortMode: _librarySortMode,
             durationFilter: _libraryDurationFilter,
             playableOnly: _libraryPlayableOnly,
+             genreFilter: _libraryGenreFilter,
           );
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
