@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -214,7 +214,7 @@ void main() {
     );
 
     expect(filtered.map((track) => track.id).toList(), ['a', 'c', 'd']);
-    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c']);
+    expect(tracks.map((track) => track.id).toList(), ['b', 'a', 'c', 'd']);
   });
 
   test('library sorting supports title, artist, and longest duration', () {
@@ -290,6 +290,20 @@ void main() {
         ['favorite-one', 'favorite-two']);
     expect(ranked.length, 4);
     expect(ranked.map((track) => track.id).toSet().length, 4);
+  });
+
+  test('sleep timer accepts custom durations from 1 to 720 minutes', () {
+    expect(parseSleepTimerMinutes('1'), 1);
+    expect(parseSleepTimerMinutes(' 75 '), 75);
+    expect(parseSleepTimerMinutes('720'), 720);
+  });
+
+  test('sleep timer rejects invalid custom durations', () {
+    expect(parseSleepTimerMinutes('0'), isNull);
+    expect(parseSleepTimerMinutes('-5'), isNull);
+    expect(parseSleepTimerMinutes('721'), isNull);
+    expect(parseSleepTimerMinutes('one hour'), isNull);
+    expect(parseSleepTimerMinutes(''), isNull);
   });
 
   test('backup includes MUSIC ONE preferences but excludes playback session and foreign keys', () {

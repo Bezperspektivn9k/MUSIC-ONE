@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
@@ -106,6 +105,12 @@ List<MusicTrack> reorderMusicTracks({
   final track = result.removeAt(oldIndex);
   result.insert(newIndex, track);
   return result;
+}
+
+int? parseSleepTimerMinutes(String value) {
+  final minutes = int.tryParse(value.trim());
+  if (minutes == null || minutes < 1 || minutes > 720) return null;
+  return minutes;
 }
 
 Map<String, dynamic> buildMusicOneBackup(Map<String, Object?> preferences) {
@@ -393,6 +398,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   MusicTrack? _currentTrack;
   Timer? _sleepTimer;
   DateTime? _sleepTimerEnd;
+  bool _sleepAfterCurrentTrack = false;
   Timer? _sessionSaveTimer;
   Duration _pendingResumePosition = Duration.zero;
   bool _sessionRestored = false;
@@ -476,7 +482,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
     });
-    _completeSubscription = _player.onPlayerComplete.listen((_) {
+    _completeSubscription = _player.onPlayerComplete.listen((_) async {
+      if (_sleepAfterCurrentTrack) {
+        _sleepAfterCurrentTrack = false;
+        _sleepTimer?.cancel();
+        _sleepTimer = null;
+        if (mounted) setState(() => _sleepTimerEnd = null);
+        await _player.stop();
+        _showMessage('Таймер сна: воспроизведение остановлено после трека.');
+        await _savePlaybackSession();
+        return;
+      }
       if (_repeatOne && _currentTrack != null) {
         // Replaying the same track is not a new listening-history entry.
         _playTrack(_currentTrack!, resetQueue: false, recordPlay: false);
@@ -766,15 +782,31 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   void _setSleepTimer(int minutes) {
     _sleepTimer?.cancel();
-    if (minutes <= 0) {
-      setState(() => _sleepTimerEnd = null);
-      _schedulePlaybackSessionSave();
+    _sleepTimer = null;
+    if (minutes == -1) {
+      setState(() {
+        _sleepAfterCurrentTrack = true;
+        _sleepTimerEnd = null;
+      });
+      _showMessage('Музыка остановится после текущего трека.');
       return;
     }
-    setState(() => _sleepTimerEnd = DateTime.now().add(Duration(minutes: minutes)));
+    if (minutes <= 0) {
+      setState(() {
+        _sleepAfterCurrentTrack = false;
+        _sleepTimerEnd = null;
+      });
+      _showMessage('Таймер сна отключён.');
+      return;
+    }
+    setState(() {
+      _sleepAfterCurrentTrack = false;
+      _sleepTimerEnd = DateTime.now().add(Duration(minutes: minutes));
+    });
     _sleepTimer = Timer(Duration(minutes: minutes), () async {
       await _player.pause();
       if (mounted) setState(() => _sleepTimerEnd = null);
+      _sleepTimer = null;
       _schedulePlaybackSessionSave();
     });
   }
@@ -1664,7 +1696,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       };
       final backup = buildMusicOneBackup(values);
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
-      final path = await FilePicker.platform.saveFile(
+      final path = await FilePicker.saveFile(
         dialogTitle: 'Сохранить резервную копию MUSIC ONE',
         fileName: 'music_one_backup.json',
         bytes: bytes,
@@ -1677,7 +1709,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _importBackup() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
       if (picked.isEmpty) return;
       final bytes = await picked.single.readAsBytes();
       final restored = parseMusicOneBackup(utf8.decode(bytes));
@@ -2009,6 +2041,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onClearQueue: _clearQueue,
         onSleepTimerChanged: _setSleepTimer,
         sleepTimerEnd: _sleepTimerEnd,
+        sleepAfterCurrentTrack: _sleepAfterCurrentTrack,
         accent: _accent,
         background: _background,
         shuffle: _shuffle,
@@ -3795,6 +3828,7 @@ class SongScreen extends StatefulWidget {
   final VoidCallback onClearQueue;
   final ValueChanged<int> onSleepTimerChanged;
   final DateTime? sleepTimerEnd;
+  final bool sleepAfterCurrentTrack;
   final Color accent;
   final Color background;
   final bool shuffle;
@@ -3825,6 +3859,7 @@ class SongScreen extends StatefulWidget {
     required this.onClearQueue,
     required this.onSleepTimerChanged,
     required this.sleepTimerEnd,
+    required this.sleepAfterCurrentTrack,
     required this.accent,
     required this.background,
     required this.shuffle,
@@ -4128,9 +4163,11 @@ class _SongScreenState extends State<SongScreen> {
               leading: const Icon(Icons.bedtime_outlined, color: Colors.white70),
               title: const Text('Таймер сна', style: TextStyle(fontSize: 14)),
               subtitle: Text(
-                widget.sleepTimerEnd == null
-                    ? 'Музыка будет остановлена по таймеру'
-                    : 'Остановит музыку в ${widget.sleepTimerEnd!.hour.toString().padLeft(2, '0')}:${widget.sleepTimerEnd!.minute.toString().padLeft(2, '0')}',
+                widget.sleepAfterCurrentTrack
+                    ? 'Остановится после текущего трека'
+                    : widget.sleepTimerEnd == null
+                        ? 'Музыка будет остановлена по таймеру'
+                        : 'Остановит музыку в ${widget.sleepTimerEnd!.hour.toString().padLeft(2, '0')}:${widget.sleepTimerEnd!.minute.toString().padLeft(2, '0')}',
                 style: const TextStyle(color: Colors.white54, fontSize: 12),
               ),
               onTap: _openSleepTimer,
@@ -4143,6 +4180,50 @@ class _SongScreenState extends State<SongScreen> {
     });
   }
 
+  Future<void> _openCustomSleepTimer() async {
+    final controller = TextEditingController();
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF20231F),
+        title: const Text('Свой таймер сна'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Минуты',
+            hintText: 'Например, 75',
+            helperText: 'От 1 до 720 минут',
+          ),
+          onSubmitted: (value) {
+            final parsed = parseSleepTimerMinutes(value);
+            if (parsed != null) {
+              Navigator.pop(dialogContext, parsed);
+            }
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = parseSleepTimerMinutes(controller.text);
+              if (parsed != null) {
+                Navigator.pop(dialogContext, parsed);
+              }
+            },
+            child: const Text('Запустить'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (minutes != null) widget.onSleepTimerChanged(minutes);
+  }
+
   void _openSleepTimer() {
     showDialog<void>(
       context: context,
@@ -4152,6 +4233,23 @@ class _SongScreenState extends State<SongScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            ListTile(
+              leading: const Icon(Icons.skip_next_rounded),
+              title: const Text('После текущего трека'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                widget.onSleepTimerChanged(-1);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Указать своё время'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _openCustomSleepTimer();
+              },
+            ),
+            const Divider(color: Colors.white12),
             for (final minutes in [5, 10, 15, 20, 30, 45, 60, 90, 120, 180])
               ListTile(
                 title: Text('$minutes минут'),
@@ -4160,7 +4258,7 @@ class _SongScreenState extends State<SongScreen> {
                   widget.onSleepTimerChanged(minutes);
                 },
               ),
-            if (widget.sleepTimerEnd != null)
+            if (widget.sleepTimerEnd != null || widget.sleepAfterCurrentTrack)
               ListTile(
                 leading: const Icon(Icons.timer_off_outlined),
                 title: const Text('Отключить таймер'),

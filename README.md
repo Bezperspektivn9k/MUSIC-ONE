@@ -80,6 +80,12 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.9 development
+
+- Added a sleep timer mode that stops playback after the currently playing track finishes, taking priority over repeat modes.
+- Added a custom sleep timer duration from 1 to 720 minutes alongside the preset durations.
+- Added unit tests for valid and invalid custom sleep timer input.
+
 ## Current 2.8 development
 
 - Added persistent playback speed presets: 0.75×, 1×, 1.25×, 1.5×, and 2×.
@@ -120,7 +126,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-8` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-9` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
