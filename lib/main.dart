@@ -89,13 +89,17 @@ List<MusicTrack> rankPersonalRecommendations({
 
   int score(MusicTrack track) {
     final artist = track.artist.trim().toLowerCase();
-    final artistMatch = preferred.any((name) =>
+    final artistMatch = artist.isNotEmpty && preferred.any((name) =>
         artist == name || artist.contains(name) || name.contains(artist));
     return (artistMatch ? 1 : 0) + (excluded.contains(track.id) ? 0 : 2);
   }
 
-  final ranked = unique.values.toList()
-    ..sort((a, b) => score(b).compareTo(score(a)));
+  final rankedEntries = unique.values.toList().asMap().entries.toList()
+    ..sort((a, b) {
+      final scoreOrder = score(b.value).compareTo(score(a.value));
+      return scoreOrder != 0 ? scoreOrder : a.key.compareTo(b.key);
+    });
+  final ranked = rankedEntries.map((entry) => entry.value).toList();
   final result = <MusicTrack>[];
   final deferred = <MusicTrack>[];
   final artistCounts = <String, int>{};
