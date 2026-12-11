@@ -744,6 +744,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   double _sidebarWidth = 205;
   bool _sidebarCollapsed = false;
   String _displayName = 'Слушатель';
+  String _profileAvatarPath = '';
   double _uiScale = 1.0;
   MusicTrack? _currentTrack;
   Timer? _sleepTimer;
@@ -893,6 +894,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sidebarWidth = prefs.getDouble('music_one_sidebar_width') ?? 205;
         _sidebarCollapsed = prefs.getBool('music_one_sidebar_collapsed') ?? false;
         _displayName = prefs.getString('music_one_display_name') ?? 'Слушатель';
+        _profileAvatarPath = prefs.getString('music_one_profile_avatar') ?? '';
         _uiScale = prefs.getDouble('music_one_ui_scale') ?? 1.0;
         final savedRate = prefs.getDouble('music_one_playback_rate') ?? 1.0;
         _playbackRate = const [0.75, 1.0, 1.25, 1.5, 2.0].contains(savedRate) ? savedRate : 1.0;
@@ -3931,10 +3933,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           : ListView(
         padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
         children: [
-          const Text('Поиск и каталог', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 7),
-          const Text('Ищи музыку, открывай исполнителей и альбомы.', style: TextStyle(color: Colors.white54)),
-          const SizedBox(height: 18),
+          const Text('Поиск', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.7)),
+          const SizedBox(height: 4),
+          const Text('Открой для себя что-то новое', style: TextStyle(color: Colors.white38, fontSize: 12, letterSpacing: .15)),
+          const SizedBox(height: 16),
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
@@ -3968,12 +3970,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               _runCatalogSearch(value);
             },
             decoration: InputDecoration(
-              hintText: 'Название, исполнитель или альбом',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: IconButton(onPressed: () {
-                _catalogSearchDebounce?.cancel();
-                _runCatalogSearch(_searchController.text);
-              }, icon: const Icon(Icons.arrow_forward_rounded)),
+              hintText: 'Трек, исполнитель, альбом',
+              hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+              prefixIcon: Icon(Icons.search_rounded, color: _accent.withValues(alpha: .8), size: 20),
+              suffixIcon: IconButton(
+                tooltip: 'Найти',
+                onPressed: () {
+                  _catalogSearchDebounce?.cancel();
+                  _runCatalogSearch(_searchController.text);
+                },
+                icon: Icon(Icons.arrow_forward_rounded, color: _accent, size: 19),
+              ),
+              filled: true,
+              fillColor: const Color(0xFF171512),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: .055)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: _accent.withValues(alpha: .45)),
+              ),
             ),
           ),
           if (_searchHistory.isNotEmpty) ...[
@@ -4003,53 +4021,39 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
           ],
           const SizedBox(height: 14),
-          Wrap(spacing: 8, children: [
-            ChoiceChip(
-              label: const Text('Треки'),
-              selected: _catalogMode == 0,
-              onSelected: (_) {
-                setState(() {
-                  _catalogMode = 0;
-                  _catalogLoading = false;
-                });
-                if (_searchController.text.trim().isNotEmpty) {
-                  _runCatalogSearch(_searchController.text);
-                } else {
-                  setState(() {
-                    _catalogLoading = false;
-                    _searching = false;
-                  });
-                }
-              },
-            ),
-            ChoiceChip(
-              label: const Text('Исполнители'),
-              selected: _catalogMode == 1,
-              onSelected: (_) {
-                setState(() {
-                  _catalogMode = 1;
-                  _searching = false;
-                  _searchError = null;
-                });
-                if (_searchController.text.trim().isNotEmpty) {
-                  _runCatalogSearch(_searchController.text);
-                }
-              },
-            ),
-            ChoiceChip(
-              label: const Text('Альбомы'),
-              selected: _catalogMode == 2,
-              onSelected: (_) {
-                setState(() {
-                  _catalogMode = 2;
-                  _searching = false;
-                  _searchError = null;
-                });
-                if (_searchController.text.trim().isNotEmpty) {
-                  _runCatalogSearch(_searchController.text);
-                }
-              },
-            ),
+          Row(children: [
+            for (final option in <(int, String)>[(0, 'Треки'), (1, 'Исполнители'), (2, 'Альбомы')])
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: option.$1 == 2 ? 0 : 7),
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Center(child: Text(option.$2, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                    selected: _catalogMode == option.$1,
+                    onSelected: (_) {
+                      setState(() {
+                        _catalogMode = option.$1;
+                        _catalogLoading = false;
+                        _searching = false;
+                        _searchError = null;
+                      });
+                      if (_searchController.text.trim().isNotEmpty) {
+                        _runCatalogSearch(_searchController.text);
+                      }
+                    },
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
+                    backgroundColor: const Color(0xFF171512),
+                    selectedColor: _accent.withValues(alpha: .16),
+                    side: BorderSide(
+                      color: _catalogMode == option.$1
+                          ? _accent.withValues(alpha: .45)
+                          : Colors.white.withValues(alpha: .06),
+                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                ),
+              ),
           ]),
           if (_catalogMode == 0 && _searchResults.isNotEmpty) ...[
             Row(
@@ -5069,62 +5073,151 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setString('music_one_display_name', name);
   }
 
+  Future<void> _chooseProfileAvatar() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final path = result.files.single.path;
+      if (path == null || path.trim().isEmpty) {
+        _showMessage('Не удалось открыть выбранное изображение.');
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('music_one_profile_avatar', path);
+      if (!mounted) return;
+      setState(() => _profileAvatarPath = path);
+      _showMessage('Аватар обновлён.');
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось добавить аватар. Попробуй другое изображение.');
+    }
+  }
+
   Widget _profilePage() => ListView(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
         children: [
-          const Text('Профиль', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 20),
+          const Text('Профиль', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
+          const SizedBox(height: 18),
           Container(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [const Color(0xFF24211B), const Color(0xFF171512)],
+                colors: [_accent.withValues(alpha: .16), const Color(0xFF1B1A16), const Color(0xFF151411)],
               ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: _accent.withValues(alpha: .24)),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: _accent.withValues(alpha: .20)),
             ),
-            child: Row(children: [
-              CircleAvatar(
-                radius: 34,
-                backgroundColor: _accent.withValues(alpha: .14),
-                child: Icon(Icons.person_rounded, color: _accent, size: 37),
+            child: Column(children: [
+              GestureDetector(
+                onTap: _chooseProfileAvatar,
+                child: Stack(alignment: Alignment.bottomRight, children: [
+                  CircleAvatar(
+                    radius: 43,
+                    backgroundColor: _accent.withValues(alpha: .14),
+                    backgroundImage: _profileAvatarPath.isNotEmpty
+                        ? FileImage(File(_profileAvatarPath))
+                        : null,
+                    child: _profileAvatarPath.isEmpty
+                        ? Icon(Icons.person_rounded, color: _accent, size: 43)
+                        : null,
+                  ),
+                  Container(
+                    width: 27, height: 27,
+                    decoration: BoxDecoration(
+                      color: _accent, shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF171512), width: 2),
+                    ),
+                    child: const Icon(Icons.camera_alt_rounded, color: Colors.black, size: 14),
+                  ),
+                ]),
               ),
-              const SizedBox(width: 16),
-              Expanded(child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 5),
-                  const Text('Твоя музыка. Твоя коллекция.',
-                    style: TextStyle(color: Colors.white54, fontSize: 12)),
-                ],
-              )),
-              IconButton(
-                tooltip: 'Изменить имя',
-                onPressed: _editDisplayName,
-                icon: Icon(Icons.edit_rounded, color: _accent),
-              ),
+              const SizedBox(height: 13),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Flexible(child: Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -.3))),
+                const SizedBox(width: 5),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Изменить имя',
+                  onPressed: _editDisplayName,
+                  icon: Icon(Icons.edit_rounded, color: _accent, size: 17),
+                ),
+              ]),
+              const Text('Твоя музыка. Твоя коллекция.',
+                style: TextStyle(color: Colors.white54, fontSize: 12, letterSpacing: .2)),
+              const SizedBox(height: 5),
+              Text('ЛИЧНОЕ ПРОСТРАНСТВО', style: TextStyle(
+                color: _accent.withValues(alpha: .8), fontSize: 9,
+                letterSpacing: 1.8, fontWeight: FontWeight.w800)),
             ]),
           ),
-          const SizedBox(height: 22),
-          const Text('МОЯ КОЛЛЕКЦИЯ', style: TextStyle(
-            color: Colors.white54, fontSize: 10, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 9),
-          _profileTile(Icons.history_rounded, 'Недавно прослушано', '${_recentTracks.length} композиций'),
-          _profileTile(Icons.favorite_rounded, 'Избранное', '${_favorites.length} композиций'),
-          _profileTile(Icons.queue_music_rounded, 'Мои плейлисты', '${_playlists.length} подборок'),
+          const SizedBox(height: 27),
+          Row(children: [
+            const Expanded(child: Text('Моя коллекция', style: TextStyle(
+              fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -.4))),
+            Text('${_favorites.length + _playlists.values.fold<int>(0, (sum, tracks) => sum + tracks.length)} элементов',
+              style: const TextStyle(color: Colors.white38, fontSize: 10)),
+          ]),
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _profileCollectionCard(
+              icon: Icons.favorite_rounded,
+              title: 'Избранное',
+              subtitle: '${_favorites.length} треков',
+              accent: const Color(0xFFFF7892),
+              onTap: () => setState(() => _selectedTab = 2),
+            )),
+            const SizedBox(width: 11),
+            Expanded(child: _profileCollectionCard(
+              icon: Icons.queue_music_rounded,
+              title: 'Плейлисты',
+              subtitle: '${_playlists.length} подборок',
+              accent: _accent,
+              onTap: () => setState(() {
+                _selectedTab = 3;
+                _activePlaylistName = null;
+              }),
+            )),
+          ]),
         ],
       );
 
-  Widget _profileTile(IconData icon, String title, String value) => Card(
-        color: const Color(0xFF171512),
-        child: ListTile(
-          leading: Icon(icon, color: _accent),
-          title: Text(title),
-          trailing: Text(value, style: const TextStyle(color: Colors.white54)),
+  Widget _profileCollectionCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color accent,
+    required VoidCallback onTap,
+  }) => Material(
+        color: const Color(0xFF191814),
+        borderRadius: BorderRadius.circular(19),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(19),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 128),
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: accent.withValues(alpha: .18)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 39, height: 39,
+                decoration: BoxDecoration(color: accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(height: 15),
+              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            ]),
+          ),
         ),
       );
 
