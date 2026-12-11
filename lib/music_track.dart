@@ -56,6 +56,6 @@ class MusicTrack {
         'shareurl': shareUrl,
         'duration': duration,
         'audiodownload': downloadUrl,
-        'audiodownload_allowed': downloadAllowed,
+        'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
       };
 }
