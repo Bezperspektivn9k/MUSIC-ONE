@@ -6539,7 +6539,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 child: OutlinedButton.icon(
                   onPressed: () => setState(() {
                     _trackListVisibleLimit = (_trackListVisibleLimit + 40)
-                        .clamp(0, tracks.length);
+                        .clamp(0, tracks.length)
+                        .toInt();
                   }),
                   icon: const Icon(Icons.expand_more_rounded),
                   label: Text('Показать ещё (${tracks.length - visibleTracks.length})'),
