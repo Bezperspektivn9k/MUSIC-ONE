@@ -598,7 +598,10 @@ class JamendoService {
       tags.take(3).map((tag) async {
         try {
           return await _requestEndpoint('artists/musicinfo/', {
-            'tag': tag, 'limit': '12', 'order': 'popularity_week',
+            'tag': tag,
+            'limit': '12',
+            'order': 'popularity_week',
+            'hasimage': 'true',
           });
         } catch (_) {
           return <Map<String, dynamic>>[];
@@ -4561,11 +4564,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ..._artistResults.map((artist) => Card(
               color: const Color(0xFF171512),
               child: ListTile(
-                leading: CircleAvatar(backgroundColor: const Color(0xFF292722),
-                  backgroundImage: artist.image.isNotEmpty
-                      ? ResizeImage(NetworkImage(artist.image), width: 128, height: 128)
-                      : null,
-                  child: artist.image.isEmpty ? Icon(Icons.person_rounded, color: _accent) : null),
+                leading: _artistAvatar(artist.image, size: 42),
                 title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: const Text('Исполнитель · Jamendo'),
                 trailing: Row(
@@ -5471,9 +5470,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 spacing: 7,
                 runSpacing: 7,
                 children: _preferredArtists.map((artist) => InputChip(
-                  avatar: artist.image.isNotEmpty
-                      ? CircleAvatar(backgroundImage: ResizeImage(NetworkImage(artist.image), width: 112, height: 112))
-                      : Icon(Icons.person_rounded, color: _accent, size: 17),
+                  avatar: _artistAvatar(artist.image, size: 26),
                   label: Text(artist.name),
                   onPressed: () => _openCatalogTracks(
                     () => _service.getArtistTracks(artist.id),
@@ -5975,6 +5972,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         color: const Color(0xFF292722),
         child: const Icon(Icons.music_note_rounded, color: defaultAccent),
       );
+
+  Widget _artistAvatar(String image, {double size = 40}) {
+    final icon = Icon(Icons.person_rounded, color: _accent, size: size * 0.58);
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: const Color(0xFF292722),
+      child: image.trim().isEmpty
+          ? icon
+          : ClipOval(
+              child: Image.network(
+                image,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                cacheWidth: (size * 2).round(),
+                cacheHeight: (size * 2).round(),
+                errorBuilder: (_, _, _) => icon,
+              ),
+            ),
+    );
+  }
 
   void _addCatalogResultsToQueue(List<MusicTrack> tracks) {
     final playable = tracks.where((track) =>
