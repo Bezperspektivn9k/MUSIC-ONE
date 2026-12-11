@@ -37,44 +37,88 @@ class AccountService {
     }));
   }
 
+  static bool _isSyncableKey(String key) =>
+      (key.startsWith('music_one_') &&
+          key != 'music_one_profile_avatar' &&
+          key != 'music_one_profile_banner' &&
+          key != 'music_one_playback_session') ||
+      key == 'jamendo_favorites';
+
+  static bool _isSyncableValue(Object? value) =>
+      value is String ||
+      value is bool ||
+      value is int ||
+      value is double ||
+      (value is List && value.every((item) => item is String));
+
   static Future<bool> syncLocalData() async {
     final supabase = client;
     final user = supabase?.auth.currentUser;
-    if (supabase == null || user == null) throw StateError('Сначала войди в аккаунт MUSIC ONE.');
+    if (supabase == null || user == null) {
+      throw StateError('Сначала войди в аккаунт MUSIC ONE.');
+    }
+
     final prefs = await SharedPreferences.getInstance();
-    final row = await supabase.from('user_data').select('payload')
-        .eq('user_id', user.id).maybeSingle();
+    final localPayload = <String, dynamic>{};
+    for (final key in prefs.getKeys()) {
+      if (!_isSyncableKey(key)) continue;
+      final value = prefs.get(key);
+      if (_isSyncableValue(value)) localPayload[key] = value;
+    }
+
+    final row = await supabase
+        .from('user_data')
+        .select('payload')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
     if (row == null) {
-      final payload = <String, dynamic>{};
-      for (final key in prefs.getKeys()) {
-        if (!key.startsWith('music_one_') ||
-            key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') {
-          continue;
-        }
-        final value = prefs.get(key);
-        if (value is String || value is bool || value is int || value is double || value is List<String>) {
-          payload[key] = value;
-        }
-      }
       await supabase.from('user_data').upsert({
-        'user_id': user.id, 'payload': payload,
+        'user_id': user.id,
+        'payload': localPayload,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
       return false;
     }
+
     final raw = row['payload'];
-    if (raw is! Map) throw const FormatException('Облачная копия имеет неверный формат.');
-    for (final entry in Map<String, dynamic>.from(raw).entries) {
-      final key = entry.key, value = entry.value;
-      if (!key.startsWith('music_one_') ||
-          key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') {
-        continue;
+    if (raw is! Map) {
+      throw const FormatException('Облачная копия имеет неверный формат.');
+    }
+
+    // Existing cloud values win. Local keys absent from an older cloud
+    // snapshot are added, which also migrates favorites from older versions.
+    final mergedPayload = Map<String, dynamic>.from(raw);
+    var needsUpload = false;
+    for (final entry in localPayload.entries) {
+      if (!mergedPayload.containsKey(entry.key)) {
+        mergedPayload[entry.key] = entry.value;
+        needsUpload = true;
       }
-      if (value is String) { await prefs.setString(key, value); }
-      else if (value is bool) { await prefs.setBool(key, value); }
-      else if (value is int) { await prefs.setInt(key, value); }
-      else if (value is double) { await prefs.setDouble(key, value); }
-      else if (value is List) { await prefs.setStringList(key, value.whereType<String>().toList()); }
+    }
+
+    if (needsUpload) {
+      await supabase.from('user_data').upsert({
+        'user_id': user.id,
+        'payload': mergedPayload,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
+
+    for (final entry in mergedPayload.entries) {
+      if (!_isSyncableKey(entry.key)) continue;
+      final value = entry.value;
+      if (value is String) {
+        await prefs.setString(entry.key, value);
+      } else if (value is bool) {
+        await prefs.setBool(entry.key, value);
+      } else if (value is int) {
+        await prefs.setInt(entry.key, value);
+      } else if (value is double) {
+        await prefs.setDouble(entry.key, value);
+      } else if (value is List && value.every((item) => item is String)) {
+        await prefs.setStringList(entry.key, List<String>.from(value));
+      }
     }
     return true;
   }
