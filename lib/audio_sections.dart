@@ -214,7 +214,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         final checkedAt = DateTime.tryParse(record['checkedAt']?.toString() ?? '');
         final reachable = record['reachable'];
         if (checkedAt == null || reachable is! bool ||
-            now.difference(checkedAt) > _healthMaxAge) continue;
+            now.difference(checkedAt) > _healthMaxAge) {
+          continue;
+        }
         final id = entry.key.toString();
         restored[id] = reachable;
         _stationCheckedAt[id] = checkedAt;
@@ -246,8 +248,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 3)
         ..userAgent = 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)';
-      final request = await client.getUrl(Uri.parse(url))
-          .timeout(const Duration(seconds: 3));
+      final request = await client.getUrl(Uri.parse(url)).timeout(
+        const Duration(seconds: 3),
+      );
       request.followRedirects = true;
       request.maxRedirects = 5;
       request.headers.set(HttpHeaders.acceptHeader, '*/*');
