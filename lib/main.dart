@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'lyrics_service.dart';
 import 'package:flutter/services.dart';
 
 void main() {
@@ -89,7 +91,7 @@ List<MusicTrack> rankPersonalRecommendations({
     final artist = track.artist.trim().toLowerCase();
     final artistMatch = preferred.any((name) =>
         artist == name || artist.contains(name) || name.contains(artist));
-    return (artistMatch ? 2 : 0) + (excluded.contains(track.id) ? 0 : 1);
+    return (artistMatch ? 1 : 0) + (excluded.contains(track.id) ? 0 : 2);
   }
 
   final ranked = unique.values.toList()
@@ -531,15 +533,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
       }
       if (!mounted || requestId != _recommendationRequestId) return;
-      final alreadyHeard = {
+      final excludedTrackIds = {
         ..._recentTracks.map((track) => track.id),
         ..._favorites.map((track) => track.id),
       };
-      final freshTracks = tracks.where((track) => !alreadyHeard.contains(track.id)).toList();
+      final rankedTracks = rankPersonalRecommendations(
+        source: tracks,
+        preferredArtistNames: artists.map((artist) => artist.name),
+        excludedTrackIds: excludedTrackIds,
+        limit: 24,
+      );
       setState(() {
-        // Prefer undiscovered tracks, but fall back rather than showing an empty shelf.
-        _personalRecommendations = (freshTracks.isNotEmpty ? freshTracks : tracks)
-            .take(24).toList();
+        _personalRecommendations = rankedTracks;
         _recommendationsLoading = false;
       });
     } catch (_) {
