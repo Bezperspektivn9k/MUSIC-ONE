@@ -48,7 +48,9 @@ class AccountService {
       final payload = <String, dynamic>{};
       for (final key in prefs.getKeys()) {
         if (!key.startsWith('music_one_') ||
-            key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') continue;
+            key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') {
+          continue;
+        }
         final value = prefs.get(key);
         if (value is String || value is bool || value is int || value is double || value is List<String>) {
           payload[key] = value;
@@ -65,7 +67,9 @@ class AccountService {
     for (final entry in Map<String, dynamic>.from(raw).entries) {
       final key = entry.key, value = entry.value;
       if (!key.startsWith('music_one_') ||
-          key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') continue;
+          key == 'music_one_profile_avatar' || key == 'music_one_profile_banner') {
+        continue;
+      }
       if (value is String) { await prefs.setString(key, value); }
       else if (value is bool) { await prefs.setBool(key, value); }
       else if (value is int) { await prefs.setInt(key, value); }
