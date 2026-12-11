@@ -164,18 +164,23 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       .replaceAll(RegExp(r'<[^>]+>'), '').trim();
 
   String _rssTag(String source, String tag) {
-    final match = RegExp('<(?:[A-Za-z0-9_]+:)?' + tag +
-        r'(?:\s[^>]*)?>([\s\S]*?)</(?:[A-Za-z0-9_]+:)?' + tag + '>',
-        caseSensitive: false).firstMatch(source);
+    final match = RegExp(
+      '<(?:[A-Za-z0-9_]+:)?$tag(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[A-Za-z0-9_]+:)?$tag>',
+      caseSensitive: false,
+    ).firstMatch(source);
     return match == null ? '' : _xmlText(match.group(1) ?? '');
   }
 
   String _rssAttribute(String source, String tag, String attribute) {
-    final tagMatch = RegExp('<(?:[A-Za-z0-9_]+:)?' + tag + r'\b([^>]*)>',
-        caseSensitive: false).firstMatch(source);
+    final tagMatch = RegExp(
+      '<(?:[A-Za-z0-9_]+:)?$tag\\b([^>]*)>',
+      caseSensitive: false,
+    ).firstMatch(source);
     if (tagMatch == null) return '';
-    final attr = RegExp(attribute + r'\s*=\s*["\x27]([^"\x27]+)["\x27]',
-        caseSensitive: false).firstMatch(tagMatch.group(1) ?? '');
+    final attr = RegExp(
+      '$attribute\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]',
+      caseSensitive: false,
+    ).firstMatch(tagMatch.group(1) ?? '');
     return attr?.group(1) ?? '';
   }
 
