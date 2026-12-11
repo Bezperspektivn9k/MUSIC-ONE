@@ -80,6 +80,14 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.14 development
+
+- Multi-select playlist actions can copy selected tracks into another custom playlist without changing the source playlist.
+- Selected tracks can be added to Favorites in one operation; existing favorites are not duplicated.
+- Added visible-selection inversion, preserving selected tracks hidden by the current search filter.
+- Shared playlist merging preserves the destination order and appends only tracks that are not already present.
+- Added regression coverage for selection inversion, hidden selections, duplicate-safe playlist merging, and source-list immutability.
+
 ## Current 2.13 development
 
 - Library search now supports multiple required terms, so searches such as `night city` can match across title, artist, and album metadata.
