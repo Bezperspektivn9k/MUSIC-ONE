@@ -749,6 +749,7 @@ void main() {
     final c = MusicTrack(id: 'c', title: 'C', artist: 'Artist B', album: 'Album 2', image: '', audio: 'https://example.com/c.mp3', license: '', shareUrl: '', duration: 120);
     final insights = buildLibraryInsights(favorites: [a, b], recent: [a, c], playlists: [b]);
     expect(insights.uniqueTracks, 3);
+    expect(insights.playableTracks, 3);
     expect(insights.uniqueArtists, 2);
     expect(insights.uniqueAlbums, 2);
     expect(insights.knownDurationSeconds, 600);
