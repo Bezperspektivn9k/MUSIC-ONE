@@ -627,6 +627,20 @@ void main() {
     expect(filterAndSortPlaylists(playlists: playlists, query: 'missing', sortMode: 'custom'), isEmpty);
   });
 
+  test('playlist manager sorts by total known listening duration', () {
+    final playlists = <String, List<MusicTrack>>{
+      'Brief': [sampleTrack('a')],
+      'Extended': [
+        MusicTrack(id: 'b', title: 'Long one', artist: 'A', album: '', image: '', audio: 'b.mp3', license: '', shareUrl: '', duration: 900),
+        MusicTrack(id: 'c', title: 'Long two', artist: 'A', album: '', image: '', audio: 'c.mp3', license: '', shareUrl: '', duration: 600),
+      ],
+    };
+    expect(
+      filterAndSortPlaylists(playlists: playlists, query: '', sortMode: 'durationDesc').map((entry) => entry.key),
+      ['Extended', 'Brief'],
+    );
+  });
+
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicOneApp());
 
