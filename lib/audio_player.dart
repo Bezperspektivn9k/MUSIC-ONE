@@ -26,7 +26,8 @@ class DeviceFileSource extends AudioSource {
 
 class UrlSource extends AudioSource {
   final String url;
-  const UrlSource(this.url);
+  final bool isLive;
+  const UrlSource(this.url, {this.isLive = false});
   @override
   String get uri => url;
 }
@@ -51,6 +52,10 @@ class AudioPlayer {
   bool _hasSource = false;
   bool _isPlaying = false;
   bool _isCompleted = false;
+  bool _isLiveStream = false;
+  bool _liveReconnectPending = false;
+  int _liveGeneration = 0;
+  String? _liveUrl;
   bool _disposed = false;
   double _volume = 100;
   double _rate = 1;
@@ -69,6 +74,15 @@ class AudioPlayer {
         _emitState();
       }))
       ..add(engine.stream.completed.listen((completed) {
+        if (_isLiveStream) {
+          // A live stream has no meaningful end-of-track event. Some servers
+          // expose an estimated finite duration; reconnect instead of advancing
+          // the music queue when that estimate reaches its end.
+          if (completed && _liveUrl != null) {
+            unawaited(_recoverLiveStream(engine, _liveUrl!, _liveGeneration));
+          }
+          return;
+        }
         _isCompleted = completed;
         if (completed) {
           _isPlaying = false;
@@ -89,7 +103,9 @@ class AudioPlayer {
         if (!_positionController.isClosed) _positionController.add(value);
       }))
       ..add(engine.stream.duration.listen((value) {
-        if (!_durationController.isClosed) _durationController.add(value);
+        if (!_durationController.isClosed) {
+          _durationController.add(_isLiveStream ? Duration.zero : value);
+        }
       }));
     unawaited(engine.setVolume(_volume));
     unawaited(engine.setRate(_rate));
@@ -126,22 +142,53 @@ class AudioPlayer {
     if (engine != null) await engine.setRate(_rate);
   }
 
+  media_kit.Media _mediaForUrl(String url) => media_kit.Media(
+        url,
+        httpHeaders: const {
+          'User-Agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
+          'Accept': '*/*',
+        },
+      );
+
+  Future<void> _recoverLiveStream(
+    media_kit.Player engine,
+    String url,
+    int generation,
+  ) async {
+    if (_liveReconnectPending || _disposed) return;
+    _liveReconnectPending = true;
+    try {
+      // Give transient end-of-stream notifications a moment to settle.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (_disposed || generation != _liveGeneration || !_isLiveStream) return;
+      _isCompleted = false;
+      await engine.open(_mediaForUrl(url), play: true);
+    } catch (error) {
+      if (!_errorController.isClosed) {
+        _errorController.add('Live radio reconnect failed: $error');
+      }
+    } finally {
+      _liveReconnectPending = false;
+    }
+  }
+
   Future<void> play(AudioSource source) async {
     final engine = _ensureEngine();
+    _liveGeneration++;
+    _liveReconnectPending = false;
+    _isLiveStream = source is UrlSource && source.isLive;
+    _liveUrl = _isLiveStream ? source.uri : null;
     _hasSource = true;
     _isCompleted = false;
     _isPlaying = false;
     _emitState();
     final media = source is UrlSource
-        ? media_kit.Media(
-            source.uri,
-            httpHeaders: const {
-              'User-Agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
-              'Accept': '*/*',
-            },
-          )
+        ? _mediaForUrl(source.uri)
         : media_kit.Media(source.uri);
     await engine.open(media, play: true);
+    if (_isLiveStream && !_durationController.isClosed) {
+      _durationController.add(Duration.zero);
+    }
   }
 
   Future<void> pause() async {
@@ -167,6 +214,10 @@ class AudioPlayer {
   }
 
   Future<void> stop() async {
+    _liveGeneration++;
+    _isLiveStream = false;
+    _liveUrl = null;
+    _liveReconnectPending = false;
     _hasSource = false;
     _isCompleted = false;
     _isPlaying = false;
@@ -178,6 +229,9 @@ class AudioPlayer {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _liveGeneration++;
+    _isLiveStream = false;
+    _liveUrl = null;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
