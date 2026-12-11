@@ -80,6 +80,14 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.13 development
+
+- Library search now supports multiple required terms, so searches such as `night city` can match across title, artist, and album metadata.
+- Added field-specific search prefixes: `title:`, `artist:`, and `album:` for precise collection searches.
+- Added album-name sorting with title as a deterministic secondary order, plus shortest-first duration sorting that keeps unknown durations at the end.
+- Search and sort continue to operate on copies, preserving the saved order of playlists.
+- Added regression tests for multi-term search, field-specific matching, album sorting, and duration sorting.
+
 ## Current 2.12 development
 
 - Added advanced Library filters for short, medium, long, and unknown track durations.
