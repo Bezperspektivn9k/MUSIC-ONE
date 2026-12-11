@@ -1,5 +1,11 @@
 # MUSIC ONE
 
+## Current 2.27 development
+
+- Completed the current music-system work across catalogue navigation, artist and album pages, full-screen playback, lyrics, and personalized recommendations while preserving the existing radio and library features.
+- Improved LRC parsing for files that assign multiple timestamps to the same lyric line; each timestamp now produces a correctly timed line for playback highlighting and auto-scroll.
+- Added a regression test for repeated timestamps and updated the package version to `2.27.0+30`.
+
 ## Current 2.26 development
 
 - Track metadata now retains Jamendo artist and album IDs, allowing catalogue navigation to resolve the exact artist or album instead of relying only on display names.
