@@ -2423,6 +2423,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         'jamendo_favorites',
         _favorites.map((track) => jsonEncode(track.toJson())).toList(),
       );
+      await prefs.setBool('music_one_favorites_dirty', true);
     } catch (_) {
       if (mounted) _showMessage('Не удалось сохранить избранное на этом устройстве.');
     }
