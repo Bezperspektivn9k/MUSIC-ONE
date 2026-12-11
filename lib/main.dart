@@ -790,11 +790,41 @@ class MusicOneApp extends StatelessWidget {
           // Use the native Windows UI font for cleaner desktop text rendering;
           // keep the platform default font on Android and other platforms.
           fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF0D0C0A),
+          scaffoldBackgroundColor: const Color(0xFF0D0F0D),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
             brightness: Brightness.dark,
             surface: const Color(0xFF171512),
+          ),
+          dividerColor: Colors.white.withValues(alpha: .07),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF171A17),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            hintStyle: const TextStyle(color: Color(0xFF777D74), fontSize: 13),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: .07))),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: .07))),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: defaultAccent, width: 1.2)),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFF242920),
+            contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            height: 68,
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 10,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+            )),
+            iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 21,
+              color: states.contains(WidgetState.selected) ? defaultAccent : const Color(0xFF88877F),
+            )),
           ),
         ),
         home: const MusicHomePage(),
@@ -3727,7 +3757,115 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     ));
   }
 
-  Widget _header() => const SizedBox(height: 8);
+  Widget _header() {
+    final title = _catalogDetailArtist?.name ??
+        _catalogDetailAlbum?.name ??
+        const ['Главная', 'Поиск', 'Моя медиатека', 'Профиль', 'Настройки']
+            .elementAt(_selectedTab.clamp(0, 4));
+    final subtitle = _catalogDetailArtist != null
+        ? 'ИСПОЛНИТЕЛЬ'
+        : _catalogDetailAlbum != null
+            ? 'АЛЬБОМ'
+            : const ['ТВОЁ МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО', 'ОТКРЫВАЙ НОВОЕ', 'ТВОЯ КОЛЛЕКЦИЯ', 'ЛИЧНОЕ ПРОСТРАНСТВО', 'НАСТРОЙ ПОД СЕБЯ']
+                .elementAt(_selectedTab.clamp(0, 4));
+    return Container(
+      height: 70,
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0D0F0D).withValues(alpha: .96),
+        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: .055))),
+      ),
+      child: Row(children: [
+        if (_catalogDetailArtist != null || _catalogDetailAlbum != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton(tooltip: 'Назад к поиску', onPressed: _closeArtistPage,
+              icon: const Icon(Icons.arrow_back_rounded, size: 19)),
+          ),
+        Expanded(child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: -.25)),
+            const SizedBox(height: 3),
+            Text(subtitle, maxLines: 1, style: TextStyle(color: _accent.withValues(alpha: .78),
+              fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.55)),
+          ],
+        )),
+        Container(width: 34, height: 34,
+          decoration: BoxDecoration(color: _accent.withValues(alpha: .09),
+            borderRadius: BorderRadius.circular(11), border: Border.all(color: _accent.withValues(alpha: .15))),
+          child: Icon(Icons.graphic_eq_rounded, color: _accent, size: 18)),
+        const SizedBox(width: 9),
+        IconButton(tooltip: 'Поиск музыки', onPressed: () => setState(() => _selectedTab = 1),
+          icon: const Icon(Icons.search_rounded, color: Color(0xFFB5B8AE), size: 20)),
+        const SizedBox(width: 3),
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => setState(() => _selectedTab = 3),
+          child: CircleAvatar(
+            radius: 17,
+            backgroundColor: _accent.withValues(alpha: .14),
+            backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
+                ? FileImage(File(_profileAvatarPath)) : null,
+            child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
+                ? Icon(Icons.person_rounded, color: _accent, size: 18) : null,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _featuredHomeCard(MusicTrack track, {required bool wide}) {
+    return Container(
+      height: wide ? 224 : 196,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B211A),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _accent.withValues(alpha: .17)),
+        boxShadow: [BoxShadow(color: _accent.withValues(alpha: .055), blurRadius: 28, offset: const Offset(0, 10))],
+      ),
+      child: Stack(fit: StackFit.expand, children: [
+        if (track.image.isNotEmpty)
+          Image.network(track.image, fit: BoxFit.cover, cacheWidth: 1000, cacheHeight: 500,
+            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+          begin: Alignment.centerRight, end: Alignment.centerLeft,
+          colors: [const Color(0xFF101510).withValues(alpha: .48), const Color(0xFF101510).withValues(alpha: .96)],
+          stops: const [0, .78],
+        ))),
+        Positioned(right: -18, top: -35, child: Icon(Icons.graphic_eq_rounded,
+          size: wide ? 220 : 175, color: _accent.withValues(alpha: .10))),
+        Padding(
+          padding: EdgeInsets.all(wide ? 25 : 19),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 6, height: 6, decoration: BoxDecoration(color: _accent, shape: BoxShape.circle)),
+              const SizedBox(width: 7),
+              Text('В ЦЕНТРЕ ВНИМАНИЯ', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.7)),
+            ]),
+            const SizedBox(height: 12),
+            Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: wide ? 27 : 21, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+            const SizedBox(height: 5),
+            Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            const SizedBox(height: 15),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF10120D),
+                padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: () => _playOrToggleTrack(track),
+              icon: const Icon(Icons.play_arrow_rounded, size: 19),
+              label: const Text('Слушать', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
 
   Widget _homePage() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1050;
@@ -3894,6 +4032,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 IconButton(tooltip: 'Обновить каталог', onPressed: _loadPopular,
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
             ]),
+            if (_popular.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              _featuredHomeCard(_popular.first, wide: wide),
+            ],
             const SizedBox(height: 17),
             Material(
               color: const Color(0xFF171512),
@@ -6621,9 +6763,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
       return Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF0B0A09),
-          border: Border(top: BorderSide(color: Color(0xFF292621), width: .8)),
+        decoration: BoxDecoration(
+          color: const Color(0xFF111410),
+          border: Border(top: BorderSide(color: _accent.withValues(alpha: .13), width: .9)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, -7))],
         ),
         padding: EdgeInsets.fromLTRB(compact ? 9 : 18, 11, compact ? 9 : 18, 8),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -6902,7 +7045,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
           child: Scaffold(
-          backgroundColor: const Color(0xFF0D0C0A),
+          backgroundColor: const Color(0xFF0D0F0D),
           body: SafeArea(child: Column(children: [
             Expanded(child: Row(children: [
               if (desktop) _desktopSidebar(),
@@ -6916,8 +7059,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
             _miniPlayer(),
             NavigationBar(
-              backgroundColor: const Color(0xFF11100E),
-              indicatorColor: _accent.withValues(alpha: .14),
+              backgroundColor: const Color(0xFF10130F),
+              indicatorColor: _accent.withValues(alpha: .16),
               selectedIndex: _selectedTab,
               onDestinationSelected: (index) {
                 if (index == 1 &&
