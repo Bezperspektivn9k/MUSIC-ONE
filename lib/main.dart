@@ -2236,6 +2236,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _catalogReturnQuery = _searchController.text;
       setState(() {
         _artistAlbumsLoading = true;
+        _similarArtistsLoading = true;
+        _similarArtistResults = [];
         _artistAlbumsError = null;
         _artistAlbumResults = [];
       });
@@ -2265,6 +2267,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       setState(() {
         _artistAlbumResults = artistAlbums;
         _similarArtistResults = similarArtists;
+        _similarArtistsLoading = false;
         _artistProfileTab = 0;
         _artistTrackFilter = 'all';
         _artistAlbumsError = artistAlbumsError;
@@ -2285,6 +2288,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       setState(() {
         _catalogLoading = false;
         _artistAlbumsLoading = false;
+        _similarArtistsLoading = false;
         _catalogError = error.toString();
       });
       _showMessage('Не удалось загрузить треки: $error');
@@ -4006,12 +4010,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               colors: [_accent.withValues(alpha: .28), const Color(0xFF171512)]),
             border: Border.all(color: _accent.withValues(alpha: .24))),
           child: Column(children: [
-            ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
-              width: 190, height: 190,
-              child: album.image.isNotEmpty
-                ? Image.network(album.image, fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => _coverPlaceholder())
-                : _coverPlaceholder())),
+            GestureDetector(
+              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image, 'music-one-album.jpg'),
+              child: ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
+                width: 190, height: 190,
+                child: album.image.isNotEmpty
+                  ? Image.network(album.image, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _coverPlaceholder())
+                  : _coverPlaceholder())),
+            ),
             const SizedBox(height: 17),
             Text(album.id.isEmpty ? 'СИНГЛ / ОТДЕЛЬНЫЙ РЕЛИЗ' : 'АЛЬБОМ',
               style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
