@@ -22,7 +22,7 @@ import 'listening_history.dart';
 import 'offline_downloads.dart';
 import 'catalogue_tools.dart';
 
-export 'music_track.dart' show MusicTrack;
+export 'music_track.dart' show MusicTrack, musicTracksFromJamendoRows;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -633,35 +633,43 @@ class JamendoService {
   }
 
   Future<List<MusicTrack>> getArtistTracks(String id) async {
-    final rows = await _requestEndpoint('artists/tracks/', {'artist_id': id, 'limit': '40', 'order': 'popularity_week', 'audioformat': 'mp32'});
-    return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
+    if (id.trim().isEmpty) return [];
+    final rows = await _requestEndpoint('artists/tracks/', {
+      'artist_id': id,
+      // Jamendo allows up to 200 results per request; 40 was hiding
+      // tracks from artists with larger catalogues.
+      'limit': '200',
+      'order': 'popularity_week',
+      'audioformat': 'mp32',
+    });
+    return musicTracksFromJamendoRows(rows)
+        .where((item) => item.id.isNotEmpty && item.audio.isNotEmpty)
+        .toList();
   }
 
   Future<List<MusicTrack>> getAlbumTracks(String id) async {
     if (id.trim().isEmpty) return [];
     List<Map<String, dynamic>> rows;
     try {
-      // Jamendo's albums/tracks method expects the album identifier in "id",
-      // not "album_id". The latter belongs to the tracks method.
+      // albums/tracks returns album objects containing a nested "tracks"
+      // array, not flat track objects. Parse both response shapes centrally.
       rows = await _requestEndpoint('albums/tracks/', {
         'id': id,
-        'limit': '40',
+        'limit': '200',
         'audioformat': 'mp32',
       });
     } catch (error) {
-      // If the album-specific endpoint is temporarily unavailable, use the
-      // general tracks endpoint with its documented album_id filter.
+      // Fall back to the flat tracks endpoint during temporary gateway errors.
       if (!_isTemporaryServerError(error)) rethrow;
       rows = await _requestEndpoint('tracks/', {
         'album_id': id,
-        'limit': '40',
+        'limit': '200',
         'audioformat': 'mp32',
         'type': 'albumtrack',
         'include': 'musicinfo',
       });
     }
-    return rows
-        .map(MusicTrack.fromJson)
+    return musicTracksFromJamendoRows(rows)
         .where((item) => item.id.isNotEmpty && item.audio.isNotEmpty)
         .toList();
   }
