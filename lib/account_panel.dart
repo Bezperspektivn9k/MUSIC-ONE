@@ -113,7 +113,9 @@ class _AccountPanelState extends State<AccountPanel> {
     final user = AccountService.currentUser;
     final configured = AccountService.isAvailable;
     final accent = Theme.of(context).colorScheme.primary;
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(19),
@@ -188,6 +190,7 @@ class _AccountPanelState extends State<AccountPanel> {
           child: Text(_message!, style: TextStyle(
             color: _isError ? Colors.orangeAccent : const Color(0xFFB8D99A), fontSize: 11, height: 1.4))),
       ]),
+      ),
     );
   }
 }
