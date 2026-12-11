@@ -23,7 +23,7 @@ class LibraryInsights {
     if (knownDurationSeconds <= 0) return 'Нет данных';
     final hours = knownDurationSeconds ~/ 3600;
     final minutes = (knownDurationSeconds % 3600) ~/ 60;
-    return hours > 0 ? '${hours} ч ${minutes} мин' : '${minutes} мин';
+    return hours > 0 ? '$hours ч $minutes мин' : '$minutes мин';
   }
 }
 
