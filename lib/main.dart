@@ -1417,7 +1417,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _playPrevious() async {
     if (_position.inSeconds > 3) {
-      await _player.seek(Duration.zero);
+      final current = _currentTrack;
+      if (current != null) {
+        await _playTrack(current, resetQueue: false, recordPlay: false);
+      } else {
+        await _player.seek(Duration.zero);
+      }
       return;
     }
     if (_queue.isEmpty) return;
