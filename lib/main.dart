@@ -5146,7 +5146,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             child: Column(children: [
               Container(
                 width: double.infinity,
-                height: 132,
+                height: 154,
                 margin: const EdgeInsets.only(bottom: 17),
                 decoration: BoxDecoration(
                   color: const Color(0xFF25251F),
@@ -5212,7 +5212,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onTap: _chooseProfileAvatar,
                 child: Stack(alignment: Alignment.bottomRight, children: [
                   CircleAvatar(
-                    radius: 43,
+                    radius: 48,
                     backgroundColor: _accent.withValues(alpha: .14),
                     backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
                         ? FileImage(File(_profileAvatarPath))
