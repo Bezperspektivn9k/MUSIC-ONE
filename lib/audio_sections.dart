@@ -209,7 +209,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       setState(() => _playingRequest = true);
       try {
         await widget.onPlay!(MusicTrack(
-          id: 'podcast:\${audio.hashCode}',
+          id: 'podcast:${audio.hashCode}',
           title: _value(item, ['title'], 'Выпуск подкаста'),
           artist: _collectionArtist,
           album: _collectionTitle ?? 'Подкасты',
@@ -228,7 +228,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       setState(() => _playingRequest = true);
       try {
         await widget.onPlay!(MusicTrack(
-          id: 'librivox:\${_value(item, ['id'], audio)}',
+          id: 'librivox:${_value(item, ['id'], audio)}',
           title: _value(item, ['title'], 'Глава аудиокниги'),
           artist: _collectionArtist.isEmpty ? 'LibriVox' : _collectionArtist,
           album: _collectionTitle ?? 'Аудиокниги',
@@ -295,7 +295,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     setState(() => _playingRequest = true);
     try {
       await widget.onPlay!(MusicTrack(
-        id: 'radio:\${_value(item, ['stationuuid'], stream)}',
+        id: 'radio:${_value(item, ['stationuuid'], stream)}',
         title: _value(item, ['name'], 'Радиостанция'),
         artist: _value(item, ['country'], 'Интернет-радио'),
         album: 'Радио', image: _value(item, ['favicon']),
