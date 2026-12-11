@@ -7433,6 +7433,7 @@ class _SongScreenState extends State<SongScreen> {
   final LyricsService _lyricsService = LyricsService();
   final ScrollController _lyricsScrollController = ScrollController();
   TrackLyrics? _lyrics;
+  List<LyricsLine> _timedLyricsLines = const <LyricsLine>[];
   bool _lyricsLoading = false;
   String? _lyricsError;
   int _lyricsRequestId = 0;
@@ -7466,8 +7467,7 @@ class _SongScreenState extends State<SongScreen> {
       _lastTrackId = trackId;
     });
     if (trackChanged && _showLyrics) _loadLyrics();
-    final lines = _lyrics?.timedLines ?? const <LyricsLine>[];
-    final activeIndex = activeLyricsLineIndex(lines, position);
+    final activeIndex = activeLyricsLineIndex(_timedLyricsLines, position);
     if (activeIndex != _lastActiveLyricsIndex) {
       _lastActiveLyricsIndex = activeIndex;
       if (activeIndex >= 0 && _lyricsScrollController.hasClients) {
@@ -7529,6 +7529,7 @@ class _SongScreenState extends State<SongScreen> {
       _lyricsLoading = true;
       _lyricsError = null;
       _lyrics = null;
+      _timedLyricsLines = const <LyricsLine>[];
       _lastActiveLyricsIndex = -2;
     });
     try {
@@ -7542,11 +7543,14 @@ class _SongScreenState extends State<SongScreen> {
           widget.getCurrentTrack().id != track.id) {
         return;
       }
+      // Parse and sort synchronized lyrics once per track, not on every
+      // 350 ms player update or widget rebuild.
+      final lines = result?.timedLines ?? const <LyricsLine>[];
       setState(() {
         _lyrics = result;
+        _timedLyricsLines = lines;
         _lyricsLoading = false;
       });
-      final lines = result?.timedLines ?? const <LyricsLine>[];
       final activeIndex = activeLyricsLineIndex(lines, widget.getPosition());
       _lastActiveLyricsIndex = activeIndex;
       if (activeIndex >= 0) {
@@ -7569,7 +7573,7 @@ class _SongScreenState extends State<SongScreen> {
 
   Widget _lyricsPanel() {
     final lyrics = _lyrics;
-    final timedLines = lyrics?.timedLines ?? const <LyricsLine>[];
+    final timedLines = _timedLyricsLines;
     final activeIndex = activeLyricsLineIndex(timedLines, _position);
     final activeCharacterIndex = activeLyricsCharacterIndex(
       timedLines,
