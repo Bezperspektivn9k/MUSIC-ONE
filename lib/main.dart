@@ -657,6 +657,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   int _popularRequestId = 0;
   List<String> _searchHistory = [];
   bool _catalogLoading = false;
+  Timer? _catalogSearchDebounce;
   String? _catalogError;
   int _playCount = 0;
   String _themePreset = 'Graphite';
@@ -787,6 +788,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sleepTimer?.cancel();
+    _catalogSearchDebounce?.cancel();
     _sessionSaveTimer?.cancel();
     _stateSubscription?.cancel();
     _positionSubscription?.cancel();
@@ -3453,11 +3455,33 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           TextField(
             controller: _searchController,
             textInputAction: TextInputAction.search,
-            onSubmitted: _runCatalogSearch,
+            onChanged: (value) {
+              if (_catalogMode != 1) return;
+              _catalogSearchDebounce?.cancel();
+              final requestId = ++_catalogRequestId;
+              setState(() {
+                _catalogLoading = false;
+                _catalogError = null;
+                _artistResults = [];
+              });
+              if (value.trim().length < 2) return;
+              _catalogSearchDebounce = Timer(const Duration(milliseconds: 450), () {
+                if (mounted && requestId == _catalogRequestId) {
+                  _runCatalogSearch(value);
+                }
+              });
+            },
+            onSubmitted: (value) {
+              _catalogSearchDebounce?.cancel();
+              _runCatalogSearch(value);
+            },
             decoration: InputDecoration(
               hintText: 'Название, исполнитель или альбом',
               prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: IconButton(onPressed: () => _runCatalogSearch(_searchController.text), icon: const Icon(Icons.arrow_forward_rounded)),
+              suffixIcon: IconButton(onPressed: () {
+                _catalogSearchDebounce?.cancel();
+                _runCatalogSearch(_searchController.text);
+              }, icon: const Icon(Icons.arrow_forward_rounded)),
             ),
           ),
           if (_searchHistory.isNotEmpty) ...[
@@ -3574,6 +3598,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Ничего не найдено', 'Попробуй другой запрос.')
           else if (_catalogMode == 0)
             _trackContent(_visibleCatalogResults)
+          else if (_catalogMode == 1 && _searchController.text.trim().length < 2)
+            _messageState('Продолжи ввод', 'Для поиска исполнителя введи хотя бы 2 символа.')
           else if (_catalogMode == 1 && _artistResults.isEmpty)
             _messageState('Исполнители не найдены', 'Попробуй изменить запрос.')
           else if (_catalogMode == 1)
