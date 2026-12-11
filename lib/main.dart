@@ -2569,17 +2569,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     }());
 
-    if (artist != null && artist.id.trim().isNotEmpty) {
+    final selectedArtist = artist;
+    if (selectedArtist != null && selectedArtist.id.trim().isNotEmpty) {
       // Fetch the real artist avatar/profile links when a track only supplied
       // album artwork (or no artist image at all).
-      if (artist.image.trim().isEmpty) {
+      if (selectedArtist.image.trim().isEmpty) {
         tasks.add(() async {
           try {
-            final details = await _service.getArtist(artist.id);
+            final details = await _service.getArtist(selectedArtist.id);
             if (!mounted ||
                 requestId != _catalogRequestId ||
                 details == null ||
-                _catalogDetailArtist?.id != artist.id) return;
+                _catalogDetailArtist?.id != selectedArtist.id) return;
             setState(() => _catalogDetailArtist = details);
           } catch (_) {
             // Keep the page usable with its metadata if the avatar is missing.
@@ -2589,7 +2590,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
       tasks.add(() async {
         try {
-          final albums = await _service.getArtistAlbums(artist.id);
+          final albums = await _service.getArtistAlbums(selectedArtist.id);
           if (!mounted || requestId != _catalogRequestId) return;
           setState(() {
             _artistAlbumResults = albums;
@@ -2607,10 +2608,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
       tasks.add(() async {
         try {
-          final info = await _service.getArtistMusicInfo(artist.id);
+          final info = await _service.getArtistMusicInfo(selectedArtist.id);
           final similar = info.tags.isEmpty
               ? <MusicArtist>[]
-              : await _service.getSimilarArtists(info.tags, artist.id);
+              : await _service.getSimilarArtists(info.tags, selectedArtist.id);
           if (!mounted || requestId != _catalogRequestId) return;
           setState(() {
             _similarArtistResults = similar;
@@ -6659,7 +6660,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               backgroundColor: const Color(0xFF11100E),
               indicatorColor: _accent.withValues(alpha: .14),
               selectedIndex: _selectedTab,
-              onDestinationSelected: (index) => setState(() => _selectedTab = index),
+              onDestinationSelected: (index) {
+                if (index == 1 &&
+                    (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
+                  _closeArtistPage();
+                  return;
+                }
+                setState(() => _selectedTab = index);
+              },
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Главная'),
                 NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Поиск'),
