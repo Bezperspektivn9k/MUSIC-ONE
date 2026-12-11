@@ -80,6 +80,15 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.12 development
+
+- Added advanced Library filters for short, medium, long, and unknown track durations.
+- Added a playable-only filter and a live visible/total track count; filtering is applied to playback and shuffle actions without changing saved playlist order.
+- Added duplicate cleanup for custom playlists, preserving the first occurrence and the remaining track order. If the playback queue mirrors that playlist, it is updated safely too.
+- Added a separate cleanup action for tracks without an audio URL, with confirmation and safe playback-queue synchronization.
+- Added M3U playlist export to the clipboard alongside the existing portable MUSIC ONE JSON export. M3U includes only tracks with an audio URL and sanitizes line breaks in metadata.
+- Added unit tests for duration/playability filters, duplicate cleanup, and M3U export.
+
 ## Current 2.11 development
 
 - Added one-tap selection of all currently visible tracks in a custom playlist, respecting the active search filter.
@@ -140,7 +149,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-11` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-12` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.

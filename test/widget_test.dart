@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -325,6 +325,94 @@ void main() {
         visibleTracks: const <MusicTrack>[],
       ),
       {'already-selected'},
+    );
+  });
+
+  test('library filters by duration and playable audio without mutating source', () {
+    final tracks = [
+      MusicTrack(id: 'short', title: 'Short', artist: 'A', album: '', image: '', audio: 'short.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'medium', title: 'Medium', artist: 'B', album: '', image: '', audio: 'medium.mp3', license: '', shareUrl: '', duration: 240),
+      MusicTrack(id: 'long', title: 'Long', artist: 'C', album: '', image: '', audio: 'long.mp3', license: '', shareUrl: '', duration: 360),
+      MusicTrack(id: 'unknown', title: 'Unknown', artist: 'D', album: '', image: '', audio: '', license: '', shareUrl: '', duration: 0),
+    ];
+
+    expect(filterAndSortLibraryTracks(
+      tracks: tracks, query: '', sortMode: 'custom', durationFilter: 'short',
+    ).map((track) => track.id), ['short']);
+    expect(filterAndSortLibraryTracks(
+      tracks: tracks, query: '', sortMode: 'custom', durationFilter: 'medium',
+    ).map((track) => track.id), ['medium']);
+    expect(filterAndSortLibraryTracks(
+      tracks: tracks, query: '', sortMode: 'custom', durationFilter: 'long',
+    ).map((track) => track.id), ['long']);
+    expect(filterAndSortLibraryTracks(
+      tracks: tracks, query: '', sortMode: 'custom', durationFilter: 'unknown',
+    ).map((track) => track.id), ['unknown']);
+    expect(filterAndSortLibraryTracks(
+      tracks: tracks, query: '', sortMode: 'custom', playableOnly: true,
+    ).map((track) => track.id), ['short', 'medium', 'long']);
+    expect(tracks.map((track) => track.id), ['short', 'medium', 'long', 'unknown']);
+  });
+
+  test('unplayable cleanup removes only tracks without an audio URL', () {
+    final tracks = [
+      sampleTrack('available'),
+      const MusicTrack(
+        id: 'missing',
+        title: 'Missing audio',
+        artist: 'Artist',
+        album: '',
+        image: '',
+        audio: '  ',
+        license: '',
+        shareUrl: '',
+        duration: 90,
+      ),
+    ];
+    expect(removeUnplayableMusicTracks(tracks).map((track) => track.id),
+        ['available']);
+    expect(tracks.length, 2);
+  });
+
+  test('duplicate cleanup keeps the first occurrence and preserves order', () {
+    final tracks = [
+      sampleTrack('one'),
+      sampleTrack('two'),
+      sampleTrack('one'),
+      sampleTrack('three'),
+    ];
+    expect(removeDuplicateMusicTracks(tracks).map((track) => track.id),
+        ['one', 'two', 'three']);
+    expect(tracks.length, 4);
+  });
+
+  test('M3U export includes playable URLs and safe metadata only', () {
+    final content = buildM3uPlaylist([
+      MusicTrack(id: 'a', title: 'Night\nDrive', artist: 'Artist', album: '', image: '', audio: 'https://example.com/a.mp3', license: '', shareUrl: '', duration: 245),
+      MusicTrack(id: 'b', title: 'Unavailable', artist: 'Artist', album: '', image: '', audio: '', license: '', shareUrl: '', duration: 0),
+    ]);
+    expect(content, contains('#EXTM3U'));
+    expect(content, contains('#EXTINF:245,Artist - Night Drive'));
+    expect(content, contains('https://example.com/a.mp3'));
+    expect(content, isNot(contains('Unavailable')));
+  });
+
+  test('M3U export returns a valid empty header when no track is playable', () {
+    expect(
+      buildM3uPlaylist([
+        const MusicTrack(
+          id: 'no-audio',
+          title: 'No audio',
+          artist: 'Artist',
+          album: '',
+          image: '',
+          audio: '',
+          license: '',
+          shareUrl: '',
+          duration: 0,
+        ),
+      ]),
+      '#EXTM3U',
     );
   });
 

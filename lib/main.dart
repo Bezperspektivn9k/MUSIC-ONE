@@ -107,6 +107,33 @@ List<MusicTrack> reorderMusicTracks({
   return result;
 }
 
+List<MusicTrack> removeUnplayableMusicTracks(Iterable<MusicTrack> tracks) =>
+    tracks.where((track) => track.audio.trim().isNotEmpty).toList();
+
+List<MusicTrack> removeDuplicateMusicTracks(Iterable<MusicTrack> tracks) {
+  final seen = <String>{};
+  final result = <MusicTrack>[];
+  for (final track in tracks) {
+    final fallback = '${track.audio.trim().toLowerCase()}|${track.title.trim().toLowerCase()}|${track.artist.trim().toLowerCase()}';
+    final key = track.id.isNotEmpty ? 'id:${track.id}' : 'fallback:$fallback';
+    if (seen.add(key)) result.add(track);
+  }
+  return result;
+}
+
+String buildM3uPlaylist(Iterable<MusicTrack> tracks) {
+  final playable = tracks.where((track) => track.audio.trim().isNotEmpty);
+  final lines = <String>['#EXTM3U'];
+  for (final track in playable) {
+    final title = track.title.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+    final artist = track.artist.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+    lines
+      ..add('#EXTINF:${track.duration > 0 ? track.duration : -1},$artist - $title')
+      ..add(track.audio.trim());
+  }
+  return lines.join('\n');
+}
+
 Set<String> togglePlaylistTrackSelection({
   required Iterable<String> selectedIds,
   required Iterable<MusicTrack> visibleTracks,
@@ -179,13 +206,33 @@ List<MusicTrack> filterAndSortLibraryTracks({
   required Iterable<MusicTrack> tracks,
   required String query,
   required String sortMode,
+  String durationFilter = 'all',
+  bool playableOnly = false,
 }) {
   final cleanQuery = query.trim().toLowerCase();
   final result = tracks.where((track) {
-    if (cleanQuery.isEmpty) return true;
-    return track.title.toLowerCase().contains(cleanQuery) ||
-        track.artist.toLowerCase().contains(cleanQuery) ||
-        track.album.toLowerCase().contains(cleanQuery);
+    if (cleanQuery.isNotEmpty &&
+        !track.title.toLowerCase().contains(cleanQuery) &&
+        !track.artist.toLowerCase().contains(cleanQuery) &&
+        !track.album.toLowerCase().contains(cleanQuery)) {
+      return false;
+    }
+    if (playableOnly && track.audio.trim().isEmpty) return false;
+    switch (durationFilter) {
+      case 'short':
+        if (track.duration <= 0 || track.duration >= 180) return false;
+        break;
+      case 'medium':
+        if (track.duration < 180 || track.duration >= 300) return false;
+        break;
+      case 'long':
+        if (track.duration < 300) return false;
+        break;
+      case 'unknown':
+        if (track.duration > 0) return false;
+        break;
+    }
+    return true;
   }).toList();
 
   switch (sortMode) {
@@ -403,6 +450,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _recentTracks = [];
   String _librarySearchQuery = '';
   String _librarySortMode = 'custom';
+  String _libraryDurationFilter = 'all';
+  bool _libraryPlayableOnly = false;
   Map<String, List<MusicTrack>> _playlists = {};
   String? _activePlaylistName;
   bool _playlistSelectionMode = false;
@@ -1598,6 +1647,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               tracks: activePlaylist!,
               query: _librarySearchQuery,
               sortMode: _librarySortMode,
+              durationFilter: _libraryDurationFilter,
+              playableOnly: _libraryPlayableOnly,
             )
           : (_visibleTracks.isNotEmpty ? _visibleTracks : _popular);
       _queue = buildPlaybackQueue(
@@ -2737,6 +2788,106 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ],
       );
 
+  Future<void> _exportPlaylistM3u(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final content = buildM3uPlaylist(tracks);
+    if (content == '#EXTM3U') {
+      _showMessage('В плейлисте нет треков с доступной ссылкой на аудио.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: content));
+    if (mounted) {
+      _showMessage('M3U-плейлист «$name» скопирован. В нём сохранены ссылки на потоковое аудио.');
+    }
+  }
+
+  Future<void> _removeUnavailablePlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final playableTracks = removeUnplayableMusicTracks(tracks);
+    final removedCount = tracks.length - playableTracks.length;
+    if (removedCount == 0) {
+      _showMessage('В плейлисте нет треков без аудио-ссылки.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Удалить недоступные треки?'),
+        content: Text('Будет удалено треков без ссылки на аудио: $removedCount.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_playlists.containsKey(name)) return;
+    final oldTracks = _playlists[name]!;
+    final queueMirrorsPlaylist = _queue.length == oldTracks.length &&
+        oldTracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final currentId = _currentTrack?.id;
+    setState(() {
+      _playlists[name] = playableTracks;
+      if (queueMirrorsPlaylist) {
+        _queue = List<MusicTrack>.from(playableTracks);
+        _queueIndex = currentId == null
+            ? -1
+            : _queue.indexWhere((item) => item.id == currentId);
+      }
+      _selectedPlaylistTrackIds.removeWhere(
+        (id) => !playableTracks.any((track) => track.id == id),
+      );
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (mounted) _showMessage('Удалено недоступных треков: $removedCount.');
+  }
+
+  Future<void> _removeDuplicatePlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final uniqueTracks = removeDuplicateMusicTracks(tracks);
+    final removedCount = tracks.length - uniqueTracks.length;
+    if (removedCount == 0) {
+      _showMessage('Повторов в этом плейлисте не найдено.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1B1A16),
+        title: const Text('Удалить повторяющиеся треки?'),
+        content: Text('Будет удалено повторов: $removedCount. Первое вхождение каждого трека останется на месте.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить повторы')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_playlists.containsKey(name)) return;
+    final oldTracks = _playlists[name]!;
+    final queueMirrorsPlaylist = _queue.length == oldTracks.length &&
+        oldTracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final currentId = _currentTrack?.id;
+    setState(() {
+      _playlists[name] = uniqueTracks;
+      if (queueMirrorsPlaylist) {
+        _queue = List<MusicTrack>.from(uniqueTracks);
+        _queueIndex = currentId == null
+            ? -1
+            : _queue.indexWhere((item) => item.id == currentId);
+      }
+      _selectedPlaylistTrackIds.removeWhere(
+        (id) => !uniqueTracks.any((track) => track.id == id),
+      );
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (mounted) _showMessage('Удалено повторов: $removedCount.');
+  }
+
   Widget _libraryControls(List<MusicTrack> tracks) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2792,14 +2943,46 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             ],
           ),
-          if (_librarySearchQuery.trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '${filterAndSortLibraryTracks(tracks: tracks, query: _librarySearchQuery, sortMode: _librarySortMode).length} совпадений',
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 7,
+            runSpacing: 5,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final option in <(String, String)>[
+                ('all', 'Любая длина'),
+                ('short', 'До 3 мин'),
+                ('medium', '3–5 мин'),
+                ('long', 'От 5 мин'),
+                ('unknown', 'Без данных'),
+              ])
+                ChoiceChip(
+                  label: Text(option.$2),
+                  selected: _libraryDurationFilter == option.$1,
+                  onSelected: (_) => setState(() => _libraryDurationFilter = option.$1),
+                  visualDensity: VisualDensity.compact,
+                ),
+              FilterChip(
+                label: const Text('Доступные для воспроизведения'),
+                selected: _libraryPlayableOnly,
+                onSelected: (value) => setState(() => _libraryPlayableOnly = value),
+                visualDensity: VisualDensity.compact,
               ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '${filterAndSortLibraryTracks(
+                tracks: tracks,
+                query: _librarySearchQuery,
+                sortMode: _librarySortMode,
+                durationFilter: _libraryDurationFilter,
+                playableOnly: _libraryPlayableOnly,
+              ).length} из ${tracks.length} треков',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
             ),
+          ),
         ],
       );
 
@@ -2816,6 +2999,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             tracks: activeTracks,
             query: _librarySearchQuery,
             sortMode: _librarySortMode,
+            durationFilter: _libraryDurationFilter,
+            playableOnly: _libraryPlayableOnly,
           );
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
@@ -2931,7 +3116,27 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 onPressed: () => setState(() => _playlistSelectionMode = true),
                 icon: const Icon(Icons.checklist_rounded, color: Colors.white54),
               ),
-              IconButton(tooltip: 'Экспортировать плейлист', onPressed: () => _exportPlaylist(activeName), icon: const Icon(Icons.ios_share_rounded, color: Colors.white54)),
+              PopupMenuButton<String>(
+                tooltip: 'Экспорт и обслуживание плейлиста',
+                onSelected: (action) {
+                  if (action == 'json') _exportPlaylist(activeName);
+                  if (action == 'm3u') _exportPlaylistM3u(activeName);
+                  if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
+                  if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'json', child: ListTile(
+                    dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Копировать MUSIC ONE JSON'))),
+                  PopupMenuItem(value: 'm3u', child: ListTile(
+                    dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Копировать M3U'))),
+                  PopupMenuDivider(),
+                  PopupMenuItem(value: 'dedupe', child: ListTile(
+                    dense: true, leading: Icon(Icons.auto_fix_high_rounded), title: Text('Удалить повторы'))),
+                  PopupMenuItem(value: 'unplayable', child: ListTile(
+                    dense: true, leading: Icon(Icons.link_off_rounded), title: Text('Удалить недоступные треки'))),
+                ],
+                icon: const Icon(Icons.more_horiz_rounded, color: Colors.white54),
+              ),
               IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
               IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
             ],
@@ -3235,7 +3440,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.8'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.12'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
