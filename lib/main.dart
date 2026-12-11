@@ -506,7 +506,7 @@ class JamendoService {
   }
 
   Future<List<MusicArtist>> searchArtists(String query) async {
-    final rows = await _requestEndpoint('artists/', {'namesearch': query, 'limit': '30', 'hasimage': 'true'});
+    final rows = await _requestEndpoint('artists/', {'namesearch': query, 'limit': '30'});
     return rows.map(MusicArtist.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
@@ -3516,7 +3516,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               label: const Text('Треки'),
               selected: _catalogMode == 0,
               onSelected: (_) {
-                setState(() => _catalogMode = 0);
+                setState(() {
+                  _catalogMode = 0;
+                  _catalogLoading = false;
+                });
                 if (_searchController.text.trim().isNotEmpty) {
                   _runCatalogSearch(_searchController.text);
                 } else {
@@ -3531,7 +3534,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               label: const Text('Исполнители'),
               selected: _catalogMode == 1,
               onSelected: (_) {
-                setState(() => _catalogMode = 1);
+                setState(() {
+                  _catalogMode = 1;
+                  _searching = false;
+                  _searchError = null;
+                });
                 if (_searchController.text.trim().isNotEmpty) {
                   _runCatalogSearch(_searchController.text);
                 }
@@ -3541,7 +3548,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               label: const Text('Альбомы'),
               selected: _catalogMode == 2,
               onSelected: (_) {
-                setState(() => _catalogMode = 2);
+                setState(() {
+                  _catalogMode = 2;
+                  _searching = false;
+                  _searchError = null;
+                });
                 if (_searchController.text.trim().isNotEmpty) {
                   _runCatalogSearch(_searchController.text);
                 }
@@ -3588,7 +3599,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 12),
-          if (_searching || _catalogLoading)
+          if ((_catalogMode == 0 && _searching) || (_catalogMode != 0 && _catalogLoading))
             const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
           else if (_searchError != null || _catalogError != null)
             _messageState('Не удалось выполнить поиск', _searchError ?? _catalogError!)
