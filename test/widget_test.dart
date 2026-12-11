@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -290,6 +290,17 @@ void main() {
         ['favorite-one', 'favorite-two']);
     expect(ranked.length, 4);
     expect(ranked.map((track) => track.id).toSet().length, 4);
+  });
+
+  test('playlist summary reports duration and unique artists', () {
+    final tracks = [
+      sampleTrack('one'),
+      MusicTrack(id: 'two', title: 'Track two', artist: 'Artist B', album: '', image: '', audio: 'https://example.com/two.mp3', license: '', shareUrl: '', duration: 120),
+      MusicTrack(id: 'three', title: 'Track three', artist: ' artist ', album: '', image: '', audio: 'https://example.com/three.mp3', license: '', shareUrl: '', duration: 60),
+    ];
+
+    expect(summarizePlaylist(tracks), '3 композиций · 4 мин · 2 исполнителей');
+    expect(summarizePlaylist([]), 'Плейлист пуст');
   });
 
   test('sleep timer accepts custom durations from 1 to 720 minutes', () {
