@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, musicTracksFromJamendoRows, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 import 'package:music_one/library_experience.dart';
@@ -92,6 +92,77 @@ void main() {
     expect(album.artist, 'Example Artist');
     expect(album.image, 'https://example.com/album.jpg');
   });
+
+  test('Jamendo album response expands nested tracks and inherits album metadata', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'album-1',
+        'name': 'First Album',
+        'artist_id': 'artist-9',
+        'artist_name': 'Example Artist',
+        'releasedate': '2025-01-02',
+        'image': 'https://example.com/album.jpg',
+        'tracks': [
+          {
+            'id': 'track-1',
+            'name': 'Opening',
+            'audio': 'https://example.com/one.mp3',
+            'duration': '120',
+          },
+          {
+            'id': 'track-2',
+            'name': 'Closing',
+            'audio': 'https://example.com/two.mp3',
+            'duration': '180',
+          },
+        ],
+      },
+    ]);
+
+    expect(tracks.map((track) => track.id).toList(), ['track-1', 'track-2']);
+    expect(tracks.first.albumId, 'album-1');
+    expect(tracks.first.album, 'First Album');
+    expect(tracks.first.artistId, 'artist-9');
+    expect(tracks.first.artist, 'Example Artist');
+    expect(tracks.first.image, 'https://example.com/album.jpg');
+    expect(tracks.last.duration, 180);
+  });
+
+  test('Jamendo artist parser fills missing artist metadata from the opened profile', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'artist-track',
+        'name': 'Track without artist credit',
+        'artist_name': '',
+        'audio': 'https://example.com/artist-track.mp3',
+      },
+    ], fallbackArtistName: 'Known Artist', fallbackArtistId: 'artist-42');
+
+    expect(tracks.single.artist, 'Known Artist');
+    expect(tracks.single.artistId, 'artist-42');
+  });
+
+  test('MusicTrack treats an empty artist name as missing metadata', () {
+    final track = MusicTrack.fromJson({'id': 'empty-artist', 'artist_name': '   '});
+    expect(track.artist, 'Неизвестный исполнитель');
+  });
+
+  test('Jamendo track parser still accepts flat track responses', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'track-flat',
+        'name': 'Standalone',
+        'artist_name': 'Solo Artist',
+        'audio': 'https://example.com/standalone.mp3',
+      },
+    ]);
+
+    expect(tracks, hasLength(1));
+    expect(tracks.single.id, 'track-flat');
+    expect(tracks.single.title, 'Standalone');
+    expect(tracks.single.artist, 'Solo Artist');
+  });
+
 
 
   MusicTrack sampleTrack(String id) => MusicTrack(
@@ -303,6 +374,45 @@ void main() {
     expect(activeLyricsLineIndex(lines, const Duration(seconds: 3)), 2);
   });
 
+  test('synced lyrics parser expands multiple timestamps for one lyric line', () {
+    final lines = parseSyncedLyrics(
+      '[00:02.5][00:01.25]Repeated line\n[00:04]Next line',
+    );
+
+    expect(lines.map((line) => line.text).toList(),
+        ['Repeated line', 'Repeated line', 'Next line']);
+    expect(lines.map((line) => line.timestamp).toList(), [
+      const Duration(milliseconds: 1250),
+      const Duration(milliseconds: 2500),
+      const Duration(seconds: 4),
+    ]);
+  });
+
+  test('karaoke timing estimates the active character within a timed line', () {
+    final lines = parseSyncedLyrics(
+      '[00:00.000]ABCDE\n[00:05.000]Next line',
+    );
+
+    expect(activeLyricsCharacterIndex(lines, Duration.zero), 0);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 1)), 1);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 3)), 3);
+    expect(activeLyricsCharacterIndex(lines, const Duration(seconds: 5)), 0);
+    expect(activeLyricsCharacterIndex(lines, const Duration(milliseconds: 500)), 0);
+  });
+
+  test('karaoke timing uses track duration for the final line', () {
+    final lines = parseSyncedLyrics('[00:10.000]ABCDE');
+
+    expect(
+      activeLyricsCharacterIndex(
+        lines,
+        const Duration(seconds: 16),
+        trackDuration: const Duration(seconds: 20),
+      ),
+      3,
+    );
+  });
+
   test('personal recommendations prioritize fresh favorite artists and diversify', () {
     MusicTrack makeTrack(String id, String artist) => MusicTrack(
       id: id,
@@ -337,6 +447,36 @@ void main() {
         ['favorite-one', 'favorite-two']);
     expect(ranked.length, 4);
     expect(ranked.map((track) => track.id).toSet().length, 4);
+  });
+
+  test('personal recommendations boost selected genres and fresh discoveries', () {
+    MusicTrack makeTrack(String id, List<String> genres) => MusicTrack(
+      id: id,
+      title: id,
+      artist: 'Artist $id',
+      album: '',
+      genres: genres,
+      image: '',
+      audio: 'https://example.com/$id.mp3',
+      license: '',
+      shareUrl: '',
+      duration: 180,
+    );
+
+    final ranked = rankPersonalRecommendations(
+      source: [
+        makeTrack('heard-rock', ['rock']),
+        makeTrack('fresh-pop', ['pop']),
+        makeTrack('fresh-rock', ['rock']),
+      ],
+      preferredArtistNames: const [],
+      preferredGenres: ['rock'],
+      excludedTrackIds: ['heard-rock'],
+      limit: 3,
+    );
+
+    expect(ranked.first.id, 'fresh-rock');
+    expect(ranked.last.id, 'heard-rock');
   });
 
   test('playlist summary reports duration and unique artists', () {
@@ -725,22 +865,26 @@ void main() {
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.text('MUSIC ONE'), findsWidgets);
   });
-  test('smart mixes are derived locally and omit empty collections', () {
+  test('smart mixes are derived locally and omit removed or empty collections', () {
     final mixes = buildSmartMixes(
       favorites: [sampleTrack('fav')],
       recent: [sampleTrack('recent')],
       playlists: const [],
       recommendations: const [],
     );
-    expect(mixes.map((mix) => mix.id), contains('fresh_favorites'));
-    expect(mixes.map((mix) => mix.id), contains('library_flow'));
+    final ids = mixes.map((mix) => mix.id).toList();
+    expect(ids, contains('fresh_favorites'));
+    expect(ids, contains('artist_radio'));
+    expect(ids, isNot(contains('library_flow')));
+    expect(ids, isNot(contains('quick_listen')));
     expect(mixes.every((mix) => mix.tracks.isNotEmpty), isTrue);
   });
 
-  test('smart quick and deep mixes respect duration boundaries', () {
+  test('smart deep listening mix respects the five-minute duration boundary', () {
     MusicTrack make(String id, int seconds) => MusicTrack(id: id, title: id, artist: id, album: '', image: '', audio: 'https://example.com/$id.mp3', license: '', shareUrl: '', duration: seconds);
     final mixes = buildSmartMixes(favorites: [make('short', 179), make('medium', 240), make('long', 300)], recent: const [], playlists: const [], recommendations: const []);
-    expect(mixes.firstWhere((mix) => mix.id == 'quick_listen').tracks.map((track) => track.id), ['short']);
+    expect(mixes.map((mix) => mix.id), isNot(contains('quick_listen')));
+    expect(mixes.map((mix) => mix.id), isNot(contains('library_flow')));
     expect(mixes.firstWhere((mix) => mix.id == 'deep_listen').tracks.map((track) => track.id), ['long']);
   });
 

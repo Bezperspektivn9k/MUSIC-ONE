@@ -5,6 +5,8 @@ class MusicTrack {
   final String artistId;
   final String album;
   final String albumId;
+  final List<String> genres;
+  final String releaseDate;
   final String image;
   final String audio;
   final String license;
@@ -21,6 +23,8 @@ class MusicTrack {
     this.artistId = '',
     required this.album,
     this.albumId = '',
+    this.genres = const [],
+    this.releaseDate = '',
     required this.image,
     required this.audio,
     required this.license,
@@ -31,13 +35,25 @@ class MusicTrack {
     this.downloadPermissionKnown = false,
   });
 
-  factory MusicTrack.fromJson(Map<String, dynamic> json) => MusicTrack(
+  factory MusicTrack.fromJson(Map<String, dynamic> json) {
+    final musicInfo = json['musicinfo'];
+    final tags = musicInfo is Map ? musicInfo['tags'] : null;
+    final rawGenres = tags is Map ? tags['genres'] : null;
+    final rawArtist = json['artist_name']?.toString().trim() ?? '';
+    final genres = rawGenres is List
+        ? rawGenres.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList()
+        : rawGenres is String
+            ? rawGenres.split(',').map((value) => value.trim()).where((value) => value.isNotEmpty).toList()
+            : <String>[];
+    return MusicTrack(
         id: json['id']?.toString() ?? '',
         title: json['name']?.toString() ?? 'Без названия',
-        artist: json['artist_name']?.toString() ?? 'Неизвестный исполнитель',
+        artist: rawArtist.isEmpty ? 'Неизвестный исполнитель' : rawArtist,
         artistId: json['artist_id']?.toString() ?? '',
         album: json['album_name']?.toString() ?? '',
         albumId: json['album_id']?.toString() ?? '',
+        genres: genres,
+        releaseDate: json['releasedate']?.toString() ?? json['release_date']?.toString() ?? '',
         image: json['image']?.toString() ?? '',
         audio: json['audio']?.toString() ?? '',
         license: json['license_ccurl']?.toString() ?? '',
@@ -50,6 +66,7 @@ class MusicTrack {
         downloadPermissionKnown: json.containsKey('audiodownload_allowed') &&
             json['audiodownload_allowed'] != null,
       );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -58,6 +75,8 @@ class MusicTrack {
         'artist_id': artistId,
         'album_name': album,
         'album_id': albumId,
+        'musicinfo': {'tags': {'genres': genres}},
+        'releasedate': releaseDate,
         'image': image,
         'audio': audio,
         'license_ccurl': license,
@@ -66,4 +85,64 @@ class MusicTrack {
         'audiodownload': downloadUrl,
         'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
       };
+}
+
+/// Converts both flat Jamendo track responses and albums/tracks responses.
+/// The latter wraps its songs in an album-level "tracks" array.
+List<MusicTrack> musicTracksFromJamendoRows(
+  Iterable<Map<String, dynamic>> rows, {
+  String fallbackArtistName = '',
+  String fallbackArtistId = '',
+}) {
+  final result = <MusicTrack>[];
+
+  for (final row in rows) {
+    final nestedTracks = row['tracks'];
+    if (nestedTracks is List) {
+      for (final rawTrack in nestedTracks) {
+        if (rawTrack is! Map) continue;
+        final track = Map<String, dynamic>.from(rawTrack);
+
+        void inherit(String target, String source) {
+          final current = track[target]?.toString().trim() ?? '';
+          if (current.isEmpty) {
+            final fallback = row[source];
+            if (fallback != null && fallback.toString().trim().isNotEmpty) {
+              track[target] = fallback;
+            }
+          }
+        }
+
+        inherit('artist_id', 'artist_id');
+        inherit('artist_name', 'artist_name');
+        inherit('album_id', 'id');
+        inherit('album_name', 'name');
+        inherit('releasedate', 'releasedate');
+        inherit('image', 'image');
+
+        final artistName = track['artist_name']?.toString().trim() ?? '';
+        if (artistName.isEmpty && fallbackArtistName.trim().isNotEmpty) {
+          track['artist_name'] = fallbackArtistName.trim();
+        }
+        final artistId = track['artist_id']?.toString().trim() ?? '';
+        if (artistId.isEmpty && fallbackArtistId.trim().isNotEmpty) {
+          track['artist_id'] = fallbackArtistId.trim();
+        }
+        result.add(MusicTrack.fromJson(track));
+      }
+    } else {
+      final track = Map<String, dynamic>.from(row);
+      final artistName = track['artist_name']?.toString().trim() ?? '';
+      if (artistName.isEmpty && fallbackArtistName.trim().isNotEmpty) {
+        track['artist_name'] = fallbackArtistName.trim();
+      }
+      final artistId = track['artist_id']?.toString().trim() ?? '';
+      if (artistId.isEmpty && fallbackArtistId.trim().isNotEmpty) {
+        track['artist_id'] = fallbackArtistId.trim();
+      }
+      result.add(MusicTrack.fromJson(track));
+    }
+  }
+
+  return result;
 }

@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:media_kit/media_kit.dart' as media_kit;
+
+/// Initializes the native backend once, before the first player is created.
+bool _audioEngineInitialized = false;
+void initializeAudioEngine() {
+  if (_audioEngineInitialized) return;
+  media_kit.MediaKit.ensureInitialized();
+  _audioEngineInitialized = true;
+}
+
+enum PlayerState { stopped, playing, paused, completed }
+
+sealed class AudioSource {
+  const AudioSource();
+  String get uri;
+}
+
+class DeviceFileSource extends AudioSource {
+  final String path;
+  const DeviceFileSource(this.path);
+  @override
+  String get uri => path;
+}
+
+class UrlSource extends AudioSource {
+  final String url;
+  final bool isLive;
+  const UrlSource(this.url, {this.isLive = false});
+  @override
+  String get uri => url;
+}
+
+/// Keeps MUSIC ONE's playback API independent from the native backend.
+/// The native player is created only when playback is requested, so widget
+/// tests and UI-only launches do not require loading libmpv.
+class AudioPlayer {
+  media_kit.Player? _engine;
+  final StreamController<PlayerState> _stateController =
+      StreamController<PlayerState>.broadcast();
+  final StreamController<Duration> _positionController =
+      StreamController<Duration>.broadcast();
+  final StreamController<Duration> _durationController =
+      StreamController<Duration>.broadcast();
+  final StreamController<void> _completeController =
+      StreamController<void>.broadcast();
+  final StreamController<String> _errorController =
+      StreamController<String>.broadcast();
+  final List<StreamSubscription<dynamic>> _subscriptions = [];
+
+  bool _hasSource = false;
+  bool _isPlaying = false;
+  bool _isCompleted = false;
+  bool _isLiveStream = false;
+  bool _liveReconnectPending = false;
+  int _liveGeneration = 0;
+  String? _liveUrl;
+  bool _disposed = false;
+  double _volume = 100;
+  double _rate = 1;
+
+  media_kit.Player _ensureEngine() {
+    if (_disposed) throw StateError('AudioPlayer has been disposed.');
+    final existing = _engine;
+    if (existing != null) return existing;
+
+    initializeAudioEngine();
+    final engine = media_kit.Player();
+    _engine = engine;
+    _subscriptions
+      ..add(engine.stream.playing.listen((playing) {
+        _isPlaying = playing;
+        _emitState();
+      }))
+      ..add(engine.stream.completed.listen((completed) {
+        if (_isLiveStream) {
+          // A live stream has no meaningful end-of-track event. Some servers
+          // expose an estimated finite duration; reconnect instead of advancing
+          // the music queue when that estimate reaches its end.
+          if (completed && _liveUrl != null) {
+            unawaited(_recoverLiveStream(engine, _liveUrl!, _liveGeneration));
+          }
+          return;
+        }
+        _isCompleted = completed;
+        if (completed) {
+          _isPlaying = false;
+          _emitState();
+          if (!_completeController.isClosed) _completeController.add(null);
+        } else {
+          _emitState();
+        }
+      }))
+      ..add(engine.stream.error.listen((message) {
+        _hasSource = false;
+        _isPlaying = false;
+        _isCompleted = false;
+        _emitState();
+        if (!_errorController.isClosed) _errorController.add(message);
+      }))
+      ..add(engine.stream.position.listen((value) {
+        if (!_positionController.isClosed) _positionController.add(value);
+      }))
+      ..add(engine.stream.duration.listen((value) {
+        if (!_durationController.isClosed) {
+          _durationController.add(_isLiveStream ? Duration.zero : value);
+        }
+      }));
+    unawaited(engine.setVolume(_volume));
+    unawaited(engine.setRate(_rate));
+    return engine;
+  }
+
+  Stream<PlayerState> get onPlayerStateChanged => _stateController.stream;
+  Stream<Duration> get onPositionChanged => _positionController.stream;
+  Stream<Duration> get onDurationChanged => _durationController.stream;
+  Stream<void> get onPlayerComplete => _completeController.stream;
+  Stream<String> get onPlayerError => _errorController.stream;
+
+  PlayerState get state {
+    if (!_hasSource) return PlayerState.stopped;
+    if (_isCompleted) return PlayerState.completed;
+    return _isPlaying ? PlayerState.playing : PlayerState.paused;
+  }
+
+  void _emitState() {
+    if (!_disposed && !_stateController.isClosed) {
+      _stateController.add(state);
+    }
+  }
+
+  Future<void> setVolume(double volume) async {
+    _volume = volume.clamp(0.0, 1.0).toDouble() * 100;
+    final engine = _engine;
+    if (engine != null) await engine.setVolume(_volume);
+  }
+
+  Future<void> setPlaybackRate(double rate) async {
+    _rate = rate.clamp(0.5, 3.0).toDouble();
+    final engine = _engine;
+    if (engine != null) await engine.setRate(_rate);
+  }
+
+  media_kit.Media _mediaForUrl(String url) => media_kit.Media(
+        url,
+        httpHeaders: const {
+          'User-Agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
+          'Accept': '*/*',
+        },
+      );
+
+  Future<void> _recoverLiveStream(
+    media_kit.Player engine,
+    String url,
+    int generation,
+  ) async {
+    if (_liveReconnectPending || _disposed) return;
+    _liveReconnectPending = true;
+    try {
+      // Give transient end-of-stream notifications a moment to settle.
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (_disposed || generation != _liveGeneration || !_isLiveStream) return;
+      _isCompleted = false;
+      await engine.open(_mediaForUrl(url), play: true);
+    } catch (error) {
+      if (!_errorController.isClosed) {
+        _errorController.add('Live radio reconnect failed: $error');
+      }
+    } finally {
+      _liveReconnectPending = false;
+    }
+  }
+
+  Future<void> play(AudioSource source) async {
+    final engine = _ensureEngine();
+    _liveGeneration++;
+    _liveReconnectPending = false;
+    _isLiveStream = source is UrlSource && source.isLive;
+    _liveUrl = _isLiveStream ? source.uri : null;
+    _hasSource = true;
+    _isCompleted = false;
+    _isPlaying = false;
+    _emitState();
+    final media = source is UrlSource
+        ? _mediaForUrl(source.uri)
+        : media_kit.Media(source.uri);
+    await engine.open(media, play: true);
+    if (_isLiveStream && !_durationController.isClosed) {
+      _durationController.add(Duration.zero);
+    }
+  }
+
+  Future<void> pause() async {
+    final engine = _engine;
+    if (engine != null) await engine.pause();
+  }
+
+  Future<void> resume() async {
+    final engine = _engine;
+    if (engine != null) await engine.play();
+  }
+
+  Future<void> seek(Duration position) async {
+    final engine = _engine;
+    if (engine == null) return;
+    try {
+      await engine.seek(position);
+    } catch (error) {
+      // Live radio streams are commonly non-seekable. Ignore that specific
+      // limitation instead of surfacing it as a playback failure.
+      if (!error.toString().toLowerCase().contains('cannot seek')) rethrow;
+    }
+  }
+
+  Future<void> stop() async {
+    _liveGeneration++;
+    _isLiveStream = false;
+    _liveUrl = null;
+    _liveReconnectPending = false;
+    _hasSource = false;
+    _isCompleted = false;
+    _isPlaying = false;
+    final engine = _engine;
+    if (engine != null) await engine.stop();
+    _emitState();
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    _liveGeneration++;
+    _isLiveStream = false;
+    _liveUrl = null;
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    final engine = _engine;
+    if (engine != null) await engine.dispose();
+    await _stateController.close();
+    await _positionController.close();
+    await _durationController.close();
+    await _completeController.close();
+    await _errorController.close();
+  }
+}

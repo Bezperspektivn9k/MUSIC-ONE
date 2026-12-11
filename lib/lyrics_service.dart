@@ -50,25 +50,31 @@ class TrackLyrics {
 
 List<LyricsLine> parseSyncedLyrics(String source) {
   final result = <LyricsLine>[];
-  final pattern = RegExp(r'\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)');
+  final timestampPattern =
+      RegExp(r'\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]');
   for (final rawLine in source.split('\n')) {
-    final matches = pattern.allMatches(rawLine);
+    final matches = timestampPattern.allMatches(rawLine).toList();
+    if (matches.isEmpty) continue;
+
+    // Some LRC files attach several timestamps to one lyric line. Expand
+    // each timestamp into its own timed line instead of treating later tags
+    // as part of the displayed lyric text.
+    final text = rawLine.substring(matches.last.end).trim();
+    if (text.isEmpty) continue;
+
     for (final match in matches) {
       final minutes = int.tryParse(match.group(1) ?? '') ?? 0;
       final seconds = int.tryParse(match.group(2) ?? '') ?? 0;
       final fraction = (match.group(3) ?? '0').padRight(3, '0');
       final milliseconds = int.tryParse(fraction) ?? 0;
-      final text = (match.group(4) ?? '').trim();
-      if (text.isNotEmpty) {
-        result.add(LyricsLine(
-          timestamp: Duration(
-            minutes: minutes,
-            seconds: seconds,
-            milliseconds: milliseconds,
-          ),
-          text: text,
-        ));
-      }
+      result.add(LyricsLine(
+        timestamp: Duration(
+          minutes: minutes,
+          seconds: seconds,
+          milliseconds: milliseconds,
+        ),
+        text: text,
+      ));
     }
   }
   result.sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -85,6 +91,38 @@ int activeLyricsLineIndex(List<LyricsLine> lines, Duration position) {
     }
   }
   return active;
+}
+
+/// Estimates the currently sung character inside the active line.
+///
+/// LRCLIB normally provides line timestamps rather than word/character timing,
+/// so this distributes the line's available time across its Unicode runes.
+/// A short fallback window is used for the final line when track duration is
+/// unavailable. The result is an estimate, not source-provided phoneme timing.
+int activeLyricsCharacterIndex(
+  List<LyricsLine> lines,
+  Duration position, {
+  Duration trackDuration = Duration.zero,
+}) {
+  final lineIndex = activeLyricsLineIndex(lines, position);
+  if (lineIndex < 0) return -1;
+
+  final line = lines[lineIndex];
+  final runeCount = line.text.runes.length;
+  if (runeCount == 0) return -1;
+
+  final start = line.timestamp;
+  final end = lineIndex + 1 < lines.length
+      ? lines[lineIndex + 1].timestamp
+      : trackDuration > start
+          ? trackDuration
+          : start + Duration(seconds: runeCount < 32 ? 4 : (runeCount / 8).ceil());
+  final spanMicros = (end - start).inMicroseconds;
+  if (spanMicros <= 0) return 0;
+
+  final elapsedMicros = (position - start).inMicroseconds;
+  final progress = (elapsedMicros / spanMicros).clamp(0.0, 0.999999);
+  return (progress * runeCount).floor().clamp(0, runeCount - 1).toInt();
 }
 
 class LyricsService {

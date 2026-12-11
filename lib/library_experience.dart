@@ -48,8 +48,6 @@ List<SmartMix> buildSmartMixes({
   final pool = _uniquePlayable([...recentList, ...favoriteList, ...recommendationList, ...playlists]);
   final recentKeys = recentList.map(_smartTrackKey).toSet();
   final freshFavorites = favoriteList.where((track) => !recentKeys.contains(_smartTrackKey(track))).toList();
-  final shortTracks = pool.where((track) => track.duration > 0 && track.duration < 180).toList()
-    ..sort((a, b) => a.duration.compareTo(b.duration));
   final longTracks = pool.where((track) => track.duration >= 300).toList()
     ..sort((a, b) => b.duration.compareTo(a.duration));
   final artistCounts = <String, int>{};
@@ -66,10 +64,8 @@ List<SmartMix> buildSmartMixes({
   });
   final mixes = <SmartMix>[
     SmartMix(id: 'fresh_favorites', title: 'Избранное вне ротации', description: 'Любимые треки, которых нет в недавней истории', tracks: (freshFavorites.isEmpty ? favoriteList : freshFavorites).take(30).toList()),
-    SmartMix(id: 'quick_listen', title: 'Быстрый перерыв', description: 'Короткие композиции до трёх минут', tracks: shortTracks.take(30).toList()),
     SmartMix(id: 'deep_listen', title: 'Долгое погружение', description: 'Композиции от пяти минут для долгого прослушивания', tracks: longTracks.take(30).toList()),
     SmartMix(id: 'artist_radio', title: 'Радио твоих исполнителей', description: 'Исполнители, у которых в коллекции несколько треков', tracks: artistRadio.take(40).toList()),
-    SmartMix(id: 'library_flow', title: 'Мой музыкальный поток', description: 'Смешанная подборка из истории, избранного и рекомендаций', tracks: pool.take(40).toList()),
   ];
   return mixes.where((mix) => mix.tracks.isNotEmpty).toList();
 }

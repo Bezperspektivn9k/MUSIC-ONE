@@ -1,5 +1,11 @@
 # MUSIC ONE
 
+## Current 2.27 development
+
+- Completed the current music-system work across catalogue navigation, artist and album pages, full-screen playback, lyrics, and personalized recommendations while preserving the existing radio and library features.
+- Improved LRC parsing for files that assign multiple timestamps to the same lyric line; each timestamp now produces a correctly timed line for playback highlighting and auto-scroll.
+- Added a regression test for repeated timestamps and updated the package version to `2.27.0+30`.
+
 ## Current 2.26 development
 
 - Track metadata now retains Jamendo artist and album IDs, allowing catalogue navigation to resolve the exact artist or album instead of relying only on display names.
@@ -77,6 +83,7 @@ MUSIC ONE is a Flutter music discovery and streaming application for Windows and
 - Lyrics are matched against the exact track title and artist after the signature lookup, avoiding display of unrelated search results.
 - Personal recommendations now rank tracks by listening freshness and favorite-artist affinity, remove duplicate/unplayable entries, and limit repeated artists in the first part of the shelf.
 - Added unit tests for LRC timestamp parsing, active-line selection, recommendation ranking, and artist diversity.
+- The LRC parser expands repeated timestamps on a single lyric line, preserving correct karaoke timing for common multi-tag LRC files.
 
 Lyrics availability depends on LRCLIB's community catalogue; some tracks will not have lyrics. LRCLIB requests identify the MUSIC ONE client and use local caching to respect service rate limits.
 
