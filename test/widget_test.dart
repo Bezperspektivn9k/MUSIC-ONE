@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 
@@ -639,6 +639,47 @@ void main() {
       filterAndSortPlaylists(playlists: playlists, query: '', sortMode: 'durationDesc').map((entry) => entry.key),
       ['Extended', 'Brief'],
     );
+  });
+
+  test('batch queue append preserves the current track and adds unique selected tracks', () {
+    final current = sampleTrack('current');
+    final existing = sampleTrack('already-queued');
+    final incoming = [
+      sampleTrack('already-queued'),
+      sampleTrack('new-a'),
+      sampleTrack('new-b'),
+    ];
+
+    final result = appendTracksToPlaybackQueue(
+      queue: [existing],
+      incoming: incoming,
+      currentTrack: current,
+    );
+
+    expect(result.map((track) => track.id),
+        ['already-queued', 'new-a', 'new-b']);
+  });
+
+  test('batch queue append seeds an empty queue with the current track', () {
+    final current = sampleTrack('current');
+    final result = appendTracksToPlaybackQueue(
+      queue: const <MusicTrack>[],
+      incoming: [sampleTrack('next')],
+      currentTrack: current,
+    );
+
+    expect(result.map((track) => track.id), ['current', 'next']);
+  });
+
+  test('batch queue append handles an empty selection without changing queue', () {
+    final current = sampleTrack('current');
+    final result = appendTracksToPlaybackQueue(
+      queue: [current],
+      incoming: const <MusicTrack>[],
+      currentTrack: current,
+    );
+
+    expect(result.map((track) => track.id), ['current']);
   });
 
   testWidgets('MUSIC ONE starts successfully', (WidgetTester tester) async {

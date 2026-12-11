@@ -80,6 +80,12 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Added unit tests for safe playlist reordering and source-list preservation.
 
 
+## Current 2.18 development
+
+- Playlist multi-select now supports starting playback from only the selected, playable tracks; the selected subset becomes the playback queue and respects shuffle mode.
+- Selected tracks can be appended to the playback queue in one action, preserving the current track and existing queue order while avoiding duplicates.
+- Added regression tests for batch queue append, current-track preservation, duplicate prevention, and empty selections.
+
 ## Current 2.17 development
 
 - Added search across custom playlist names, track titles, artists, and albums in the Library playlist manager.
