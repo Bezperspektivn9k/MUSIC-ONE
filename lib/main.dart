@@ -2583,7 +2583,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (!mounted ||
                 requestId != _catalogRequestId ||
                 details == null ||
-                _catalogDetailArtist?.id != selectedArtist.id) return;
+                _catalogDetailArtist?.id != selectedArtist.id) {
+              return;
+            }
             setState(() => _catalogDetailArtist = details);
           } catch (_) {
             // Keep the page usable with its metadata if the avatar is missing.
