@@ -104,8 +104,13 @@ class LyricsService {
     if (cleanTitle.isEmpty || cleanArtist.isEmpty) return null;
 
     final cacheKey = Uri.encodeComponent('$cleanTitle|$cleanArtist|$album|$durationSeconds');
-    final prefs = await SharedPreferences.getInstance();
-    final cached = prefs.getString('$_cachePrefix$cacheKey');
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      // Lyrics lookup should still work if local caching is unavailable.
+    }
+    final cached = prefs?.getString('$_cachePrefix$cacheKey');
     if (cached != null) {
       try {
         final record = Map<String, dynamic>.from(jsonDecode(cached) as Map);
@@ -118,7 +123,9 @@ class LyricsService {
           if (data is Map) return TrackLyrics.fromJson(Map<String, dynamic>.from(data));
         }
       } catch (_) {
-        await prefs.remove('$_cachePrefix$cacheKey');
+        try {
+          await prefs?.remove('$_cachePrefix$cacheKey');
+        } catch (_) {}
       }
     }
 
@@ -153,7 +160,11 @@ class LyricsService {
       'notFound': lyrics == null,
       if (lyrics != null) 'lyrics': lyrics.toJson(),
     };
-    await prefs.setString('$_cachePrefix$cacheKey', jsonEncode(cacheRecord));
+    try {
+      await prefs?.setString('$_cachePrefix$cacheKey', jsonEncode(cacheRecord));
+    } catch (_) {
+      // Do not fail a successful lyrics lookup because cache persistence failed.
+    }
     return lyrics;
   }
 
