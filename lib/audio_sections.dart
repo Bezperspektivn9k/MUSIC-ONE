@@ -25,6 +25,7 @@ class AudioSectionPage extends StatefulWidget {
 
 class _AudioSectionPageState extends State<AudioSectionPage> {
   static final Map<String, List<Map<String, dynamic>>> _memoryCache = {};
+  static final Map<String, Map<String, dynamic>> _bookDetailsCache = {};
   List<Map<String, dynamic>> _catalogItems = [];
   int _loadRequest = 0;
   final _searchController = TextEditingController();
@@ -111,8 +112,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         case AudioSectionKind.audiobooks:
           final uri = Uri.https('librivox.org', '/api/feed/audiobooks', {
             'format': 'json',
-            'limit': '40',
-            'extended': '1',
+            'limit': '30',
             'coverart': '1',
             'sort_order': 'desc',
             if (query.isNotEmpty) 'title': query,
@@ -207,6 +207,52 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       caseSensitive: false,
     ).firstMatch(tagMatch.group(1) ?? '');
     return attr == null ? '' : _xmlText(attr.group(1) ?? '');
+  }
+
+  String _rssAudioUrl(String block) {
+    for (final tag in ['enclosure', 'content']) {
+      final url = _rssAttribute(block, tag, 'url');
+      if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    }
+    for (final match in RegExp(
+      r'<(?:[A-Za-z0-9_]+:)?link\\b([^>]*)>',
+      caseSensitive: false,
+    ).allMatches(block)) {
+      final attrs = match.group(1) ?? '';
+      final rel = RegExp(r'rel\\s*=\\s*["\\x27]([^"\\x27]+)',
+          caseSensitive: false).firstMatch(attrs)?.group(1)?.toLowerCase();
+      final href = RegExp(r'href\\s*=\\s*["\\x27]([^"\\x27]+)',
+          caseSensitive: false).firstMatch(attrs)?.group(1);
+      if ((rel == 'enclosure' || rel == 'audio') && href != null) {
+        final url = _xmlText(href);
+        if (url.startsWith('http://') || url.startsWith('https://')) return url;
+      }
+    }
+    return '';
+  }
+
+  List<Map<String, dynamic>> _parsePodcastFeed(String xml) {
+    final episodes = <Map<String, dynamic>>[];
+    final pattern = RegExp(
+      r'<(?:item|entry)\\b[^>]*>([\\s\\S]*?)</(?:item|entry)>',
+      caseSensitive: false,
+    );
+    for (final match in pattern.allMatches(xml)) {
+      final block = match.group(1) ?? '';
+      final title = _rssTag(block, 'title');
+      final audio = _rssAudioUrl(block);
+      if (title.isEmpty || audio.isEmpty) continue;
+      episodes.add({
+        'title': title,
+        'audio': audio,
+        'image': _rssAttribute(block, 'image', 'href').isEmpty
+            ? _collectionImage
+            : _rssAttribute(block, 'image', 'href'),
+        'duration': _seconds(_rssTag(block, 'duration')).toString(),
+      });
+      if (episodes.length >= 100) break;
+    }
+    return episodes;
   }
 
   int _seconds(String value) {
@@ -311,20 +357,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           throw Exception('RSS-лента слишком большая. Попробуй другой подкаст.');
         }
         final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
-        final episodes = <Map<String, dynamic>>[];
-        for (final match in RegExp(r'<item\b[^>]*>([\s\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
-          final block = match.group(1) ?? '';
-          final title = _rssTag(block, 'title');
-          var audio = _rssAttribute(block, 'enclosure', 'url');
-          if (audio.isEmpty) audio = _rssAttribute(block, 'content', 'url');
-          if (title.isEmpty || audio.isEmpty) continue;
-          episodes.add({
-            'title': title, 'audio': audio,
-            'image': _rssAttribute(block, 'image', 'href').isEmpty ? _collectionImage : _rssAttribute(block, 'image', 'href'),
-            'duration': _seconds(_rssTag(block, 'duration')).toString(),
-          });
-          if (episodes.length >= 100) break;
-        }
+        final episodes = _parsePodcastFeed(xml);
         if (episodes.isEmpty) throw Exception('В RSS-ленте нет доступных аудиовыпусков.');
         if (mounted) {
           _memoryCache['episodes:$feed'] = episodes;
@@ -340,58 +373,111 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       return;
     }
     if (widget.kind == AudioSectionKind.audiobooks) {
-      var raw = item['sections'];
-      var chapters = raw is List ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList() : <Map<String, dynamic>>[];
-      // LibriVox exposes a dedicated tracks endpoint. Use it if embedded
-      // sections are missing from the audiobook search response.
-      if (chapters.isEmpty && _value(item, ['id']).isNotEmpty) {
-        try {
-          final tracksUri = Uri.https('librivox.org', '/api/feed/audiotracks', {
-            'project_id': _value(item, ['id']),
-            'format': 'json',
-          });
-          final response = await http.get(tracksUri).timeout(const Duration(seconds: 20));
-          if (response.statusCode == 200) {
-            final decoded = jsonDecode(response.body);
-            raw = decoded is Map ? decoded['sections'] : null;
-            chapters = raw is List
-                ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList()
-                : <Map<String, dynamic>>[];
-          }
-        } catch (_) {}
-      }
-      // Last fallback: parse the official LibriVox RSS feed, whose enclosure
-      // URLs point to the actual chapter audio files.
-      if (chapters.isEmpty) {
-        final rss = Uri.tryParse(_value(item, ['url_rss']));
-        if (rss != null && rss.hasScheme) {
-          try {
-            final response = await http.get(rss).timeout(const Duration(seconds: 20));
-            if (response.statusCode == 200) {
-              final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
-              for (final match in RegExp(r'<item\b[^>]*>([\s\S]*?)</item>', caseSensitive: false).allMatches(xml)) {
-                final block = match.group(1) ?? '';
-                final title = _rssTag(block, 'title');
-                final audio = _rssAttribute(block, 'enclosure', 'url');
-                if (title.isNotEmpty && audio.isNotEmpty) {
-                  chapters.add({'title': title, 'listen_url': audio, 'playtime': '0'});
-                }
-              }
-            }
-          } catch (_) {}
-        }
-      }
-      chapters = chapters.where((chapter) => _value(chapter, ['listen_url', 'audio']).isNotEmpty).toList();
-      if (chapters.isEmpty) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось получить аудиофайлы этой книги. Попробуй другую книгу.')));
-        return;
-      }
+      final bookId = _value(item, ['id']);
+      final cachedDetail = _bookDetailsCache[bookId];
       setState(() {
         _collectionTitle = _value(item, ['title'], 'Аудиокнига');
         _collectionArtist = _authors(item['authors']);
         _collectionImage = _value(item, ['coverart_jpg', 'coverart_thumbnail']);
-        _items = chapters;
+        _items = cachedDetail?['chapters'] as List<Map<String, dynamic>>? ?? [];
+        _loading = cachedDetail == null;
+        _error = null;
       });
+      try {
+        var detail = cachedDetail == null ? null : Map<String, dynamic>.from(cachedDetail);
+        if (detail == null && bookId.isNotEmpty) {
+          final detailUri = Uri.https('librivox.org', '/api/feed/audiobooks', {
+            'id': bookId,
+            'format': 'json',
+            'extended': '1',
+            'coverart': '1',
+          });
+          final response = await http.get(detailUri, headers: {
+            'User-Agent': 'MUSIC-ONE/1.0',
+            'Accept': 'application/json',
+          }).timeout(const Duration(seconds: 25));
+          if (response.statusCode == 200) {
+            final decoded = jsonDecode(response.body);
+            final books = decoded is Map ? decoded['books'] : null;
+            if (books is List && books.isNotEmpty && books.first is Map) {
+              detail = Map<String, dynamic>.from(books.first as Map);
+            }
+          }
+        }
+        var chapters = <Map<String, dynamic>>[];
+        if (detail != null && detail['sections'] is List) {
+          chapters = (detail['sections'] as List)
+              .whereType<Map>()
+              .map((v) => Map<String, dynamic>.from(v))
+              .toList();
+        }
+        var cover = detail == null
+            ? _collectionImage
+            : _value(detail, ['coverart_jpg', 'coverart_thumbnail'], _collectionImage);
+        var authors = detail == null ? _collectionArtist : _authors(detail['authors']);
+        if (chapters.isEmpty && bookId.isNotEmpty) {
+          try {
+            final tracksUri = Uri.https('librivox.org', '/api/feed/audiotracks', {
+              'project_id': bookId,
+              'format': 'json',
+            });
+            final response = await http.get(tracksUri, headers: {
+              'User-Agent': 'MUSIC-ONE/1.0',
+              'Accept': 'application/json',
+            }).timeout(const Duration(seconds: 18));
+            if (response.statusCode == 200) {
+              final decoded = jsonDecode(response.body);
+              final raw = decoded is Map ? decoded['sections'] : null;
+              chapters = raw is List
+                  ? raw.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList()
+                  : <Map<String, dynamic>>[];
+            }
+          } catch (_) {}
+        }
+        if (chapters.isEmpty) {
+          final rss = Uri.tryParse(_value(detail ?? item, ['url_rss']));
+          if (rss != null && rss.hasScheme) {
+            try {
+              final response = await http.get(rss, headers: {
+                'User-Agent': 'MUSIC-ONE/1.0',
+                'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+              }).timeout(const Duration(seconds: 18));
+              if (response.statusCode == 200) {
+                final xml = utf8.decode(response.bodyBytes, allowMalformed: true);
+                chapters = _parsePodcastFeed(xml).map((episode) => {
+                  'title': episode['title'],
+                  'listen_url': episode['audio'],
+                  'playtime': episode['duration'] ?? '0',
+                }).toList();
+              }
+            } catch (_) {}
+          }
+        }
+        chapters = chapters.where((chapter) =>
+            _value(chapter, ['listen_url', 'audio']).startsWith('http')).toList();
+        if (chapters.isEmpty) {
+          throw Exception('У этой книги пока не удалось получить главы. Попробуй другую книгу.');
+        }
+        if (detail != null) {
+          detail['chapters'] = chapters;
+          detail['cover'] = cover;
+          detail['authors_text'] = authors;
+        } else {
+          detail = {'chapters': chapters, 'cover': cover, 'authors_text': authors};
+        }
+        if (bookId.isNotEmpty) _bookDetailsCache[bookId] = detail;
+        if (mounted) {
+          setState(() {
+            _collectionImage = cover;
+            _collectionArtist = authors;
+            _items = chapters;
+          });
+        }
+      } catch (error) {
+        if (mounted) setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+      } finally {
+        if (mounted) setState(() => _loading = false);
+      }
       return;
     }
     final stream = _value(item, ['url_resolved', 'url']);
@@ -461,7 +547,17 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (_collectionTitle != null)
           Row(children: [
             IconButton(onPressed: _backToCatalog, icon: const Icon(Icons.arrow_back_rounded), tooltip: 'Назад к каталогу'),
-            if (_collectionImage.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(_collectionImage, width: 42, height: 42, fit: BoxFit.cover)),
+            if (_collectionImage.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Image.network(
+                  _collectionImage,
+                  width: 42,
+                  height: 42,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _fallbackCover(),
+                ),
+              ),
             const SizedBox(width: 10),
             Expanded(child: Text(_collectionTitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
