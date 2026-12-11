@@ -111,7 +111,7 @@ List<MusicTrack> reorderMusicTracks({
 Map<String, dynamic> buildMusicOneBackup(Map<String, Object?> preferences) {
   final data = <String, Object?>{};
   for (final entry in preferences.entries) {
-    if (entry.key.startsWith('music_one_') && entry.key != 'music_one_playback_session') {
+    if ((entry.key.startsWith('music_one_') || entry.key == 'jamendo_favorites') && entry.key != 'music_one_playback_session') {
       data[entry.key] = entry.value;
     }
   }
@@ -125,7 +125,7 @@ Map<String, Object?> parseMusicOneBackup(String raw) {
   }
   final result = <String, Object?>{};
   for (final entry in Map<String, dynamic>.from(decoded['data'] as Map).entries) {
-    if (!entry.key.startsWith('music_one_') || entry.key == 'music_one_playback_session') continue;
+    if ((!entry.key.startsWith('music_one_') && entry.key != 'jamendo_favorites') || entry.key == 'music_one_playback_session') continue;
     final value = entry.value;
     if (value is String || value is bool || value is int || value is double || (value is List && value.every((item) => item is String))) {
       result[entry.key] = value;
@@ -1657,7 +1657,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final prefs = await SharedPreferences.getInstance();
       final values = <String, Object?>{
         for (final key in prefs.getKeys())
-          if (key.startsWith('music_one_')) key: prefs.get(key),
+          if (key.startsWith('music_one_') || key == 'jamendo_favorites') key: prefs.get(key),
       };
       final backup = buildMusicOneBackup(values);
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
@@ -1696,7 +1696,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
       if (confirmed != true || !mounted) return;
       final prefs = await SharedPreferences.getInstance();
-      for (final key in prefs.getKeys().where((key) => key.startsWith('music_one_') && key != 'music_one_playback_session').toList()) {
+      for (final key in prefs.getKeys().where((key) => (key.startsWith('music_one_') || key == 'jamendo_favorites') && key != 'music_one_playback_session').toList()) {
         await prefs.remove(key);
       }
       for (final entry in restored.entries) {
