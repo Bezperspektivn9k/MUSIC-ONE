@@ -215,7 +215,7 @@ The `feature/music-one-2-19` branch contains the current development work. Exist
 
 ## MUSIC ONE 2.20 — smart mixes and collection insights
 
-- Added five locally generated smart mixes: favorites outside recent rotation, short tracks, long-form listening, artist radio for artists with multiple saved tracks, and a mixed personal flow.
+- Added five locally generated smart mixes: favorites (prioritizing tracks outside recent rotation), short tracks, long-form listening, artist radio for artists with multiple saved tracks, and a mixed personal flow.
 - Smart mixes are derived from favorites, listening history, saved playlists, and existing personalized recommendations. They update automatically as the library changes and do not create duplicate saved playlists or make extra network requests.
 - Added collection insights to the Profile: unique tracks, artists, albums, known total track duration, longest track, and the five most represented artists.
 - Statistics deduplicate tracks across collections and clearly distinguish catalogue duration from actual listening time.
