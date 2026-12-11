@@ -116,7 +116,7 @@ int activeLyricsCharacterIndex(
 
   final elapsedMicros = (position - start).inMicroseconds;
   final progress = (elapsedMicros / spanMicros).clamp(0.0, 0.999999);
-  return (progress * runeCount).floor().clamp(0, runeCount - 1);
+  return (progress * runeCount).floor().clamp(0, runeCount - 1).toInt();
 }
 
 class LyricsService {
