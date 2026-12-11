@@ -7298,7 +7298,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
           child: Scaffold(
           backgroundColor: const Color(0xFF080B10),
-          body: SafeArea(child: Column(children: [
+          body: Container(
+            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF080B10), Color(0xFF0C131C), Color(0xFF080B10)])),
+            child: SafeArea(child: Column(children: [
             Expanded(child: Row(children: [
               if (desktop) _desktopSidebar(),
               Expanded(child: Column(children: [
@@ -7307,7 +7309,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ])),
             ])),
             if (desktop) _miniPlayer(),
-          ])),
+          ]))),
           bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
             _miniPlayer(),
             NavigationBar(
