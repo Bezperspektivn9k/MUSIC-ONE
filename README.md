@@ -79,6 +79,15 @@ Lyrics availability depends on LRCLIB's community catalogue; some tracks will no
 - Drag sorting is disabled while a search filter or alternate sort order is active, preventing accidental changes to the saved order.
 - Added unit tests for safe playlist reordering and source-list preservation.
 
+
+## Current 2.8 development
+
+- Added persistent playback speed presets: 0.75×, 1×, 1.25×, 1.5×, and 2×.
+- Added portable full-library backups for MUSIC ONE preferences, favorites, listening history, playlists, and other app settings.
+- Backup restore validates the format, limits restored keys to the MUSIC ONE namespace, asks for confirmation, and preserves the current playback session and queue.
+- Expanded the sleep timer presets to 5, 10, 15, 20, 30, 45, 60, 90, 120, and 180 minutes.
+- Added unit tests for backup serialization, filtering, and invalid backup rejection.
+
 ## Music catalogue
 
 The initial catalogue provider is [Jamendo](https://www.jamendo.com/), which focuses on independent music. This is not a mirror of Spotify or YouTube Music and does not provide their commercial catalogues. Track availability and permitted use depend on the individual track's licence and the provider's terms.
@@ -111,7 +120,7 @@ flutter run -d android
 
 ## Development notes
 
-The `feature/music-one-2-6` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
+The `feature/music-one-2-8` branch contains the current development work. Existing playback, favorites, history, playlists, and settings are being preserved while the application is expanded.
 
 - Starting playback from a shelf while shuffle is enabled keeps the selected track first, then builds a deduplicated shuffled queue from the remaining available tracks.
 - Playback history, favorites, and playlist persistence now handle local-storage failures without throwing uncaught errors into the player flow.
