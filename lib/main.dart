@@ -3595,6 +3595,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  Future<void> _openArtistFromSongScreen(MusicTrack track) async {
+    Navigator.of(context).maybePop();
+    await Future<void>.delayed(Duration.zero);
+    if (mounted) await _openArtistFromTrack(track);
+  }
+
+  Future<void> _openAlbumFromSongScreen(MusicTrack track) async {
+    Navigator.of(context).maybePop();
+    await Future<void>.delayed(Duration.zero);
+    if (mounted) await _openAlbumFromTrack(track);
+  }
+
   void _openSongScreen() {
     final track = _currentTrack;
     if (track == null) return;
@@ -3628,8 +3640,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         onShuffleChanged: _setShuffle,
         onRepeatChanged: _setRepeatOne,
         onRepeatAllChanged: _setRepeatAll,
-        onOpenArtist: _openArtistFromTrack,
-        onOpenAlbum: _openAlbumFromTrack,
+        onOpenArtist: (selectedTrack) => unawaited(_openArtistFromSongScreen(selectedTrack)),
+        onOpenAlbum: (selectedTrack) => unawaited(_openAlbumFromSongScreen(selectedTrack)),
         isFavorite: _isFavorite,
         onToggleFavorite: _toggleFavorite,
         onMoreActions: _showTrackActions,
@@ -5638,9 +5650,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _chooseProfileAvatar() async {
     try {
-      final result = await FilePicker.pickFile(
-        type: FileType.image,
-      );
+      final result = await FilePicker.pickFile(type: FileType.image);
       if (result == null || !mounted) return;
       final path = result.path;
       if (path == null || path.trim().isEmpty) {
@@ -5670,11 +5680,123 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await prefs.setString('music_one_profile_banner', path);
       if (!mounted) return;
       setState(() => _profileBannerPath = path);
-      _showMessage('Обложка профиля обновлена.');
+      _showMessage('Фон профиля обновлён.');
     } catch (_) {
-      if (mounted) _showMessage('Не удалось добавить обложку. Попробуй другое изображение.');
+      if (mounted) _showMessage('Не удалось добавить фон. Попробуй другое изображение.');
     }
   }
+
+  Future<void> _removeProfileImage({required bool avatar}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(avatar ? 'music_one_profile_avatar' : 'music_one_profile_banner');
+    if (!mounted) return;
+    setState(() {
+      if (avatar) {
+        _profileAvatarPath = '';
+      } else {
+        _profileBannerPath = '';
+      }
+    });
+    _showMessage(avatar ? 'Аватар удалён.' : 'Фон профиля удалён.');
+  }
+
+  Future<void> _manageProfileImages() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1B1A16),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Изображения профиля',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              const Text('Выбери, что хочешь изменить или удалить.',
+                style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const SizedBox(height: 18),
+              _profileImageManageRow(
+                title: 'Аватар',
+                subtitle: 'Рекомендуемый размер: 512 × 512 px · квадрат',
+                exists: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync(),
+                onChange: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_chooseProfileAvatar());
+                },
+                onDelete: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_removeProfileImage(avatar: true));
+                },
+              ),
+              const SizedBox(height: 14),
+              _profileImageManageRow(
+                title: 'Фон профиля',
+                subtitle: 'Рекомендуемый размер: 1600 × 540 px · широкий формат 3:1',
+                exists: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync(),
+                onChange: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_chooseProfileBanner());
+                },
+                onDelete: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_removeProfileImage(avatar: false));
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _profileImageManageRow({
+    required String title,
+    required String subtitle,
+    required bool exists,
+    required VoidCallback onChange,
+    required VoidCallback onDelete,
+  }) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .045),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: .07)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+            const SizedBox(height: 11),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: onChange,
+                    icon: const Icon(Icons.image_outlined, size: 17),
+                    label: Text(exists ? 'Изменить' : 'Добавить'),
+                  ),
+                ),
+                if (exists) ...[
+                  const SizedBox(width: 9),
+                  OutlinedButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                    label: const Text('Удалить'),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      );
 
   Future<void> _editProfileBio() async {
     final controller = TextEditingController(text: _profileBio);
@@ -5797,23 +5919,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 right: 10,
                                 bottom: 10,
                                 child: Material(
-                                  color: Colors.black.withValues(alpha: .58),
+                                  color: Colors.black.withValues(alpha: .62),
                                   borderRadius: BorderRadius.circular(20),
                                   child: InkWell(
-                                    onTap: _chooseProfileBanner,
+                                    onTap: _manageProfileImages,
                                     borderRadius: BorderRadius.circular(20),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        const Icon(Icons.image_outlined, size: 15, color: Colors.white),
-                                        const SizedBox(width: 6),
-                                        Text(_profileBannerPath.isNotEmpty ? 'Изменить фон' : 'Добавить фон',
-                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                        Icon(Icons.tune_rounded, size: 15, color: Colors.white),
+                                        SizedBox(width: 6),
+                                        Text('Изображения профиля',
+                                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
                                       ]),
                                     ),
                                   ),
                                 ),
-                              ),
+                              ),,
                             ],
                           ),
                         ),
@@ -5824,9 +5946,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       right: 0,
                       bottom: 12,
                        child: Center(
-                         child: GestureDetector(
-                          onTap: _chooseProfileAvatar,
-                          child: Container(
+                         child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               color: const Color(0xFF171512),
