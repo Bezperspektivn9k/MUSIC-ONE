@@ -1106,9 +1106,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _loadPersonalRecommendations() async {
     final requestId = ++_recommendationRequestId;
-    final genres = List<String>.from(_preferredGenres);
+    final genres = <String>{..._preferredGenres};
     final artists = List<MusicArtist>.from(_preferredArtists);
-    if (genres.isEmpty && artists.isEmpty) {
+    final artistIds = artists.map((artist) => artist.id).toSet();
+
+    // Learn from recent listening as well as explicit taste settings. This
+    // keeps recommendations useful before the listener manually follows anyone.
+    for (final track in _recentTracks.take(30)) {
+      for (final genre in track.genres) {
+        if (genre.trim().isNotEmpty && genres.length < 8) genres.add(genre);
+      }
+      if (track.artistId.trim().isNotEmpty && artistIds.add(track.artistId)) {
+        artists.add(MusicArtist(
+          id: track.artistId,
+          name: track.artist,
+          image: '',
+        ));
+      }
+      if (artists.length >= 8 && genres.length >= 8) break;
+    }
+
+    final recommendationGenres = genres.take(8).toList();
+    final recommendationArtists = artists.take(8).toList();
+    if (recommendationGenres.isEmpty && recommendationArtists.isEmpty) {
       if (mounted && requestId == _recommendationRequestId) {
         setState(() {
           _personalRecommendations = [];
@@ -1118,8 +1138,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     try {
       final batches = await Future.wait([
-        if (genres.isNotEmpty) _service.getGenreRecommendations(genres),
-        if (artists.isNotEmpty) _service.getArtistRecommendations(artists),
+        if (recommendationGenres.isNotEmpty)
+          _service.getGenreRecommendations(recommendationGenres),
+        if (recommendationArtists.isNotEmpty)
+          _service.getArtistRecommendations(recommendationArtists),
       ]);
       final tracks = <MusicTrack>[];
       final seen = <String>{};
@@ -1137,8 +1159,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       };
       final rankedTracks = rankPersonalRecommendations(
         source: tracks,
-        preferredArtistNames: artists.map((artist) => artist.name),
-        preferredGenres: genres,
+        preferredArtistNames: recommendationArtists.map((artist) => artist.name),
+        preferredGenres: recommendationGenres,
         excludedTrackIds: excludedTrackIds,
         limit: 24,
       );
