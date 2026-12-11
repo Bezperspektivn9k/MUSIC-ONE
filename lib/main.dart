@@ -5119,10 +5119,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   CircleAvatar(
                     radius: 43,
                     backgroundColor: _accent.withValues(alpha: .14),
-                    backgroundImage: _profileAvatarPath.isNotEmpty
+                    backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
                         ? FileImage(File(_profileAvatarPath))
                         : null,
-                    child: _profileAvatarPath.isEmpty
+                    child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
                         ? Icon(Icons.person_rounded, color: _accent, size: 43)
                         : null,
                   ),
@@ -5170,7 +5170,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: 'Избранное',
               subtitle: '${_favorites.length} треков',
               accent: const Color(0xFFFF7892),
-              onTap: () => setState(() => _selectedTab = 2),
+              onTap: () => setState(() {
+                _selectedTab = 2;
+                _activePlaylistName = '__favorites__';
+              }),
             )),
             const SizedBox(width: 11),
             Expanded(child: _profileCollectionCard(
@@ -5179,7 +5182,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               subtitle: '${_playlists.length} подборок',
               accent: _accent,
               onTap: () => setState(() {
-                _selectedTab = 3;
+                _selectedTab = 2;
                 _activePlaylistName = null;
               }),
             )),
