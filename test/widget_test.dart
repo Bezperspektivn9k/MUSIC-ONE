@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
+import 'package:music_one/main.dart' show MusicOneApp, MusicTrack, MusicArtist, MusicAlbum, musicTracksFromJamendoRows, buildPlaybackQueue, filterAndSortLibraryTracks, reorderMusicTracks, buildMusicOneBackup, parseMusicOneBackup, parseSleepTimerMinutes, summarizePlaylist, togglePlaylistTrackSelection, invertPlaylistTrackSelection, mergeMusicTracks, moveMusicTracksBetweenPlaylists, appendTracksToPlaybackQueue, filterAndSortPlaylists, removeDuplicateMusicTracks, removeUnplayableMusicTracks, buildM3uPlaylist, parseM3uPlaylist;
 import 'package:music_one/lyrics_service.dart';
 import 'package:music_one/recommendation_service.dart';
 import 'package:music_one/library_experience.dart';
@@ -92,6 +92,58 @@ void main() {
     expect(album.artist, 'Example Artist');
     expect(album.image, 'https://example.com/album.jpg');
   });
+
+  test('Jamendo album response expands nested tracks and inherits album metadata', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'album-1',
+        'name': 'First Album',
+        'artist_id': 'artist-9',
+        'artist_name': 'Example Artist',
+        'releasedate': '2025-01-02',
+        'image': 'https://example.com/album.jpg',
+        'tracks': [
+          {
+            'id': 'track-1',
+            'name': 'Opening',
+            'audio': 'https://example.com/one.mp3',
+            'duration': '120',
+          },
+          {
+            'id': 'track-2',
+            'name': 'Closing',
+            'audio': 'https://example.com/two.mp3',
+            'duration': '180',
+          },
+        ],
+      },
+    ]);
+
+    expect(tracks.map((track) => track.id).toList(), ['track-1', 'track-2']);
+    expect(tracks.first.albumId, 'album-1');
+    expect(tracks.first.album, 'First Album');
+    expect(tracks.first.artistId, 'artist-9');
+    expect(tracks.first.artist, 'Example Artist');
+    expect(tracks.first.image, 'https://example.com/album.jpg');
+    expect(tracks.last.duration, 180);
+  });
+
+  test('Jamendo track parser still accepts flat track responses', () {
+    final tracks = musicTracksFromJamendoRows([
+      {
+        'id': 'track-flat',
+        'name': 'Standalone',
+        'artist_name': 'Solo Artist',
+        'audio': 'https://example.com/standalone.mp3',
+      },
+    ]);
+
+    expect(tracks, hasLength(1));
+    expect(tracks.single.id, 'track-flat');
+    expect(tracks.single.title, 'Standalone');
+    expect(tracks.single.artist, 'Solo Artist');
+  });
+
 
 
   MusicTrack sampleTrack(String id) => MusicTrack(
