@@ -3137,8 +3137,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 3),
-                    Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF9A958B))),
+                    InkWell(
+                      onTap: () => _openArtistFromTrack(track),
+                      child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: _accent,
+                          decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: .45))),
+                    ),
+                    const SizedBox(height: 2),
+                    InkWell(
+                      onTap: () => _openAlbumFromTrack(track),
+                      child: Text(track.album.trim().isNotEmpty ? track.album : 'Открыть релиз',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white38, fontSize: 9)),
+                    ),
                   ]),
                 ),
               ),
@@ -6386,6 +6397,16 @@ class _SongScreenState extends State<SongScreen> {
                 decoration: TextDecoration.underline, decorationColor: widget.accent.withValues(alpha: .5)),
             ),
           ),
+          if (widget.getCurrentTrack().album.trim().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            InkWell(
+              onTap: () => widget.onOpenAlbum(widget.getCurrentTrack()),
+              child: Text(widget.getCurrentTrack().album,
+                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white54, fontSize: 12,
+                  decoration: TextDecoration.underline)),
+            ),
+          ],
         ],
         const SizedBox(height: 28),
         SliderTheme(
