@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -141,6 +142,36 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     }
   }
 
+  Future<void> _hydrateAudiobookCovers(
+    List<Map<String, dynamic>> items,
+    int requestId,
+  ) async {
+    final missing = items.take(30).where((item) =>
+        _value(item, ['coverart_jpg', 'coverart_thumbnail']).isEmpty &&
+        _value(item, ['title']).isNotEmpty).toList();
+    for (var start = 0; start < missing.length; start += 6) {
+      if (!mounted || requestId != _loadRequest) return;
+      final batch = missing.skip(start).take(6).toList();
+      final covers = await Future.wait(batch.map((item) => _lookupBookCover(
+            _value(item, ['title']),
+            _authors(item['authors']),
+          )));
+      var changed = false;
+      for (var index = 0; index < batch.length; index++) {
+        if (covers[index].isEmpty) continue;
+        batch[index]['coverart_jpg'] = covers[index];
+        changed = true;
+      }
+      if (changed && mounted && requestId == _loadRequest) {
+        _memoryCache['${AudioSectionKind.audiobooks.name}:${_searchController.text.trim().toLowerCase()}'] = items;
+        setState(() {
+          _items = List<Map<String, dynamic>>.from(_items);
+          _catalogItems = List<Map<String, dynamic>>.from(items);
+        });
+      }
+    }
+  }
+
   Future<void> _load({bool forceRefresh = false}) async {
     if (!mounted || _collectionTitle != null) return;
     final requestId = ++_loadRequest;
@@ -215,6 +246,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         _items = items;
         _catalogItems = items;
       });
+      if (widget.kind == AudioSectionKind.audiobooks) {
+        unawaited(_hydrateAudiobookCovers(items, requestId));
+      }
     } catch (error) {
       if (requestId == _loadRequest && mounted) {
         setState(() {
