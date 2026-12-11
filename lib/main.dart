@@ -2039,17 +2039,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (_catalogMode == 1) {
         final rows = await _service.searchArtists(clean);
         if (!mounted || requestId != _catalogRequestId) return;
-        setState(() { _artistResults = rows; _catalogLoading = false; });
-        await _rememberSearch(clean);
+        setState(() {
+          _artistResults = rows;
+          _catalogError = null;
+        });
       } else {
         final rows = await _service.searchAlbums(clean);
         if (!mounted || requestId != _catalogRequestId) return;
-        setState(() { _albumResults = rows; _catalogLoading = false; });
-        await _rememberSearch(clean);
+        setState(() {
+          _albumResults = rows;
+          _catalogError = null;
+        });
       }
+      await _rememberSearch(clean);
     } catch (error) {
       if (!mounted || requestId != _catalogRequestId) return;
-      setState(() { _catalogLoading = false; _catalogError = error.toString(); });
+      setState(() => _catalogError = error.toString());
+    } finally {
+      // A timed-out, failed, or successful current request must always release
+      // the catalog spinner. Older requests must never alter a newer search.
+      if (mounted && requestId == _catalogRequestId) {
+        setState(() => _catalogLoading = false);
+      }
     }
   }
 
@@ -3458,13 +3469,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             onChanged: (value) {
               if (_catalogMode != 1) return;
               _catalogSearchDebounce?.cancel();
+
+              // Invalidate any in-flight request as soon as the query changes.
+              // This prevents an older response from replacing newer results or
+              // leaving the loading indicator visible after the user clears text.
               final requestId = ++_catalogRequestId;
+              _searchRequestId++;
+              final hasEnoughText = value.trim().length >= 2;
               setState(() {
-                _catalogLoading = false;
+                _catalogLoading = hasEnoughText;
                 _catalogError = null;
                 _artistResults = [];
               });
-              if (value.trim().length < 2) return;
+              if (!hasEnoughText) return;
+
               _catalogSearchDebounce = Timer(const Duration(milliseconds: 450), () {
                 if (mounted && requestId == _catalogRequestId) {
                   _runCatalogSearch(value);
