@@ -5127,7 +5127,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setString('music_one_profile_bio', bio);
   }
 
-  Widget _profilePage() =>
+  Widget _profilePage() => ListView(
         padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
         children: [
           const Text('Профиль', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
