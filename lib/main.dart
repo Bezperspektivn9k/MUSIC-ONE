@@ -380,7 +380,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _completeSubscription = _player.onPlayerComplete.listen((_) {
       if (_repeatOne && _currentTrack != null) {
-        _playTrack(_currentTrack!, resetQueue: false);
+        // Replaying the same track is not a new listening-history entry.
+        _playTrack(_currentTrack!, resetQueue: false, recordPlay: false);
       } else {
         _playNext();
       }
@@ -1323,11 +1324,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await _playTrack(collection.first, resetQueue: false);
   }
 
-  Future<void> _playTrack(MusicTrack track, {bool resetQueue = true}) async {
-    _recentTracks.removeWhere((item) => item.id == track.id);
-    _recentTracks.insert(0, track);
-    _playCount++;
-    _saveRecent();
+  Future<void> _playTrack(
+    MusicTrack track, {
+    bool resetQueue = true,
+    bool recordPlay = true,
+  }) async {
+    if (recordPlay) {
+      _recentTracks.removeWhere((item) => item.id == track.id);
+      _recentTracks.insert(0, track);
+      _playCount++;
+      _saveRecent();
+    }
     if (resetQueue) {
       final activePlaylist = _activePlaylistName == '__favorites__'
           ? _favorites
