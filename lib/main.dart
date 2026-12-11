@@ -5144,92 +5144,121 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               border: Border.all(color: _accent.withValues(alpha: .20)),
             ),
             child: Column(children: [
-              Container(
-                width: double.infinity,
-                height: 154,
-                margin: const EdgeInsets.only(bottom: 17),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF25251F),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withValues(alpha: .08)),
-                  image: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync()
-                      ? DecorationImage(
-                          image: FileImage(File(_profileBannerPath)),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Stack(
-                    children: [
-                      if (_profileBannerPath.isEmpty || !File(_profileBannerPath).existsSync())
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  _accent.withValues(alpha: .25),
-                                  const Color(0xFF25251F),
-                                  const Color(0xFF171A17),
-                                ],
-                              ),
-                            ),
-                            child: Center(
-                              child: Icon(Icons.landscape_rounded,
-                                size: 38, color: Colors.white.withValues(alpha: .22)),
-                            ),
-                          ),
+              SizedBox(
+                height: 214,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      height: 184,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF25251F),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white.withValues(alpha: .08)),
+                          image: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync()
+                              ? DecorationImage(
+                                  image: FileImage(File(_profileBannerPath)),
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
                         ),
-                      Positioned(
-                        right: 10,
-                        bottom: 10,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: .58),
-                          borderRadius: BorderRadius.circular(20),
-                          child: InkWell(
-                            onTap: _chooseProfileBanner,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                const Icon(Icons.image_outlined, size: 15, color: Colors.white),
-                                const SizedBox(width: 6),
-                                Text(_profileBannerPath.isNotEmpty ? 'Изменить фон' : 'Добавить фон',
-                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                              ]),
-                            ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Stack(
+                            children: [
+                              if (_profileBannerPath.isEmpty || !File(_profileBannerPath).existsSync())
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          _accent.withValues(alpha: .25),
+                                          const Color(0xFF25251F),
+                                          const Color(0xFF171A17),
+                                        ],
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Icon(Icons.landscape_rounded,
+                                        size: 38, color: Colors.white.withValues(alpha: .22)),
+                                    ),
+                                  ),
+                                ),
+                              Positioned(
+                                right: 10,
+                                bottom: 10,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: .58),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: InkWell(
+                                    onTap: _chooseProfileBanner,
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                        const Icon(Icons.image_outlined, size: 15, color: Colors.white),
+                                        const SizedBox(width: 6),
+                                        Text(_profileBannerPath.isNotEmpty ? 'Изменить фон' : 'Добавить фон',
+                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                                      ]),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              GestureDetector(
-                onTap: _chooseProfileAvatar,
-                child: Stack(alignment: Alignment.bottomRight, children: [
-                  CircleAvatar(
-                    radius: 48,
-                    backgroundColor: _accent.withValues(alpha: .14),
-                    backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
-                        ? FileImage(File(_profileAvatarPath))
-                        : null,
-                    child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
-                        ? Icon(Icons.person_rounded, color: _accent, size: 43)
-                        : null,
-                  ),
-                  Container(
-                    width: 27, height: 27,
-                    decoration: BoxDecoration(
-                      color: _accent, shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF171512), width: 2),
                     ),
-                    child: const Icon(Icons.camera_alt_rounded, color: Colors.black, size: 14),
-                  ),
-                ]),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: GestureDetector(
+                          onTap: _chooseProfileAvatar,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF171512),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFF171512), width: 2),
+                              boxShadow: [
+                                BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5)),
+                              ],
+                            ),
+                            child: Stack(alignment: Alignment.bottomRight, children: [
+                              CircleAvatar(
+                                radius: 54,
+                                backgroundColor: _accent.withValues(alpha: .14),
+                                backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
+                                    ? FileImage(File(_profileAvatarPath))
+                                    : null,
+                                child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
+                                    ? Icon(Icons.person_rounded, color: _accent, size: 48)
+                                    : null,
+                              ),
+                              Container(
+                                width: 29, height: 29,
+                                decoration: BoxDecoration(
+                                  color: _accent, shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFF171512), width: 2),
+                                ),
+                                child: const Icon(Icons.camera_alt_rounded, color: Colors.black, size: 15),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 13),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -6585,7 +6614,7 @@ class _SongScreenState extends State<SongScreen> {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 25, height: 1.15, fontWeight: FontWeight.w900),
+          style: const TextStyle(fontSize: 29, height: 1.18, fontWeight: FontWeight.w900),
         ),
         if (_showArtist) ...[
           const SizedBox(height: 9),
@@ -6596,7 +6625,7 @@ class _SongScreenState extends State<SongScreen> {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: widget.accent, fontSize: 15, fontWeight: FontWeight.w600,
+              style: TextStyle(color: widget.accent, fontSize: 17, fontWeight: FontWeight.w700,
                 decoration: TextDecoration.underline, decorationColor: widget.accent.withValues(alpha: .5)),
             ),
           ),
@@ -6611,16 +6640,19 @@ class _SongScreenState extends State<SongScreen> {
             ),
           ],
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 22),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: widget.accent,
             thumbColor: widget.accent,
             inactiveTrackColor: Colors.white12,
-            trackHeight: 4,
-            overlayColor: widget.accent.withValues(alpha: 0.12),
+            trackHeight: 7,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+            overlayColor: widget.accent.withValues(alpha: 0.16),
           ),
           child: Slider(
+            padding: EdgeInsets.zero,
             min: 0,
             max: max.toDouble(),
             value: value,
@@ -6634,8 +6666,8 @@ class _SongScreenState extends State<SongScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(_time(_position), style: const TextStyle(color: Colors.white54, fontSize: 11)),
-              Text(_time(_duration), style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              Text(_time(_position), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(_time(_duration), style: const TextStyle(color: Colors.white60, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -6874,13 +6906,13 @@ class _SongScreenState extends State<SongScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 850;
-                      final artwork = _showCover ? _cover(size: wide ? 350 : 290) : const SizedBox.shrink();
+                      final artwork = _showCover ? _cover(size: wide ? 390 : 320) : const SizedBox.shrink();
                       final controls = _playerControls();
                       return SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1050),
+                            constraints: const BoxConstraints(maxWidth: 1180),
                             child: Column(
                               children: [
                                 if (wide)
@@ -6891,7 +6923,7 @@ class _SongScreenState extends State<SongScreen> {
                                       Expanded(
                                         child: Padding(
                                           padding: EdgeInsets.only(left: _showCover ? 48 : 0),
-                                          child: _panel(child: controls, padding: const EdgeInsets.fromLTRB(22, 26, 22, 18)),
+                                          child: _panel(child: controls, padding: const EdgeInsets.fromLTRB(28, 32, 28, 24)),
                                         ),
                                       ),
                                     ],
@@ -6899,7 +6931,7 @@ class _SongScreenState extends State<SongScreen> {
                                 else ...[
                                   if (_showCover) Center(child: artwork),
                                   const SizedBox(height: 30),
-                                  _panel(child: controls, padding: const EdgeInsets.fromLTRB(16, 22, 16, 12)),
+                                  _panel(child: controls, padding: const EdgeInsets.fromLTRB(12, 26, 12, 18)),
                                 ],
                                 if (_showQueue) ...[
                                   const SizedBox(height: 24),
