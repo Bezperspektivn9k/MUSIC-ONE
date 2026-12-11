@@ -531,6 +531,14 @@ class JamendoService {
     return album.id.isEmpty ? null : album;
   }
 
+  Future<List<MusicAlbum>> getArtistAlbums(String id) async {
+    if (id.trim().isEmpty) return [];
+    final rows = await _requestEndpoint('albums/', {
+      'artist_id': id, 'limit': '30', 'order': 'popularity_week',
+    });
+    return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
+  }
+
   Future<List<MusicTrack>> getArtistTracks(String id) async {
     final rows = await _requestEndpoint('artists/tracks/', {'artist_id': id, 'limit': '40', 'order': 'popularity_week', 'audioformat': 'mp32'});
     return rows.map(MusicTrack.fromJson).where((item) => item.id.isNotEmpty && item.audio.isNotEmpty).toList();
@@ -647,6 +655,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _recommendationsLoading = false;
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
+  List<MusicAlbum> _artistAlbumResults = [];
+  bool _artistAlbumsLoading = false;
+  String? _artistAlbumsError;
+  String _catalogReturnQuery = '';
   int _catalogMode = 0;
   String _catalogSortMode = 'relevance';
   bool _catalogPlayableOnly = false;
@@ -2167,6 +2179,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
+    if (artist != null) {
+      _catalogReturnQuery = _searchController.text;
+      setState(() {
+        _artistAlbumsLoading = true;
+        _artistAlbumsError = null;
+        _artistAlbumResults = [];
+      });
+    }
     setState(() {
       _catalogLoading = true;
       _catalogError = null;
@@ -2174,8 +2194,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     try {
       final rows = await load();
+      List<MusicAlbum> artistAlbums = [];
+      String? artistAlbumsError;
+      if (artist != null) {
+        try {
+          artistAlbums = await _service.getArtistAlbums(artist.id);
+        } catch (error) {
+          artistAlbumsError = error.toString();
+        }
+      }
       if (!mounted || requestId != _catalogRequestId) return;
       setState(() {
+        _artistAlbumResults = artistAlbums;
+        _artistAlbumsError = artistAlbumsError;
+        _artistAlbumsLoading = false;
         _searchResults = rows;
         _searchError = null;
         _catalogError = null;
@@ -2189,8 +2221,31 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (rows.isEmpty) _showMessage('Для этого раздела пока нет доступных треков.');
     } catch (error) {
       if (!mounted || requestId != _catalogRequestId) return;
-      setState(() { _catalogLoading = false; _catalogError = error.toString(); });
+      setState(() {
+        _catalogLoading = false;
+        _artistAlbumsLoading = false;
+        _catalogError = error.toString();
+      });
       _showMessage('Не удалось загрузить треки: $error');
+    }
+  }
+
+  void _closeArtistPage() {
+    _catalogSearchDebounce?.cancel();
+    setState(() {
+      _catalogRequestId++;
+      _catalogDetailArtist = null;
+      _catalogDetailAlbum = null;
+      _catalogMode = 1;
+      _searchController.text = _catalogReturnQuery;
+      _searchResults = [];
+      _catalogLoading = false;
+      _artistAlbumsLoading = false;
+      _catalogError = null;
+      _artistAlbumsError = null;
+    });
+    if (_catalogReturnQuery.trim().length >= 2) {
+      _runCatalogSearch(_catalogReturnQuery);
     }
   }
 
@@ -3468,7 +3523,91 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         );
       });
 
-  Widget _searchPage() => ListView(
+  Widget _artistPage(MusicArtist artist) {
+    final followed = _preferredArtists.any((saved) => saved.id == artist.id);
+    final tracks = _searchResults;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      children: [
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: _closeArtistPage,
+          icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к поиску'))),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity, padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [_accent.withValues(alpha: .34), const Color(0xFF171512), const Color(0xFF171512)]),
+            border: Border.all(color: _accent.withValues(alpha: .3))),
+          child: Column(children: [
+            ClipRRect(borderRadius: BorderRadius.circular(100), child: SizedBox(
+              width: 154, height: 154,
+              child: artist.image.isNotEmpty
+                ? Image.network(artist.image, fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _coverPlaceholder())
+                : _coverPlaceholder())),
+            const SizedBox(height: 17),
+            Text('СТРАНИЦА ИСПОЛНИТЕЛЯ', style: TextStyle(
+              color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.7)),
+            const SizedBox(height: 7),
+            Text(artist.name, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            const Text('Музыкальный каталог · Jamendo', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            const SizedBox(height: 17),
+            Wrap(alignment: WrapAlignment.center, spacing: 9, runSpacing: 8, children: [
+              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
+                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать все')),
+              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
+              OutlinedButton.icon(onPressed: () => _togglePreferredArtist(artist),
+                icon: Icon(followed ? Icons.star_rounded : Icons.star_border_rounded),
+                label: Text(followed ? 'В любимых' : 'Следить')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 25),
+        Row(children: [
+          const Expanded(child: Text('ПОПУЛЯРНЫЕ ТРЕКИ', style: TextStyle(
+            fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+          Text('${tracks.length}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+        ]),
+        const SizedBox(height: 10),
+        if (_catalogLoading && tracks.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
+        else if (_catalogError != null && tracks.isEmpty)
+          _messageState('Не удалось загрузить треки', _catalogError!)
+        else if (tracks.isEmpty)
+          _messageState('Пока нет доступных треков', 'Для этого исполнителя каталог не вернул композиции.')
+        else
+          _trackContent(tracks, showCatalogHeader: false),
+        const SizedBox(height: 24),
+        const Text('АЛЬБОМЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        const SizedBox(height: 10),
+        if (_artistAlbumsLoading)
+          const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
+        else if (_artistAlbumsError != null)
+          _messageState('Не удалось загрузить альбомы', _artistAlbumsError!)
+        else if (_artistAlbumResults.isEmpty)
+          _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
+        else
+          ..._artistAlbumResults.map((album) => Card(color: const Color(0xFF171512), child: ListTile(
+            leading: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
+              child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+            title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+            trailing: Icon(Icons.chevron_right_rounded, color: _accent),
+            onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
+          ))),
+      ],
+    );
+  }
+
+  Widget _searchPage() => _catalogDetailArtist != null
+      ? _artistPage(_catalogDetailArtist!)
+      : ListView(
         padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
         children: [
           const Text('Поиск и каталог', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
@@ -5092,6 +5231,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _trackContent(
     List<MusicTrack> tracks, {
     String? reorderPlaylistName,
+    bool showCatalogHeader = true,
   }) {
     if (_loading && _selectedTab == 0 && tracks.isEmpty) {
       return const Center(child: Padding(padding: EdgeInsets.all(30), child: CircularProgressIndicator()));
@@ -5241,7 +5381,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_selectedTab == 1 && _catalogMode == 0) ...[
+          if (showCatalogHeader && _selectedTab == 1 && _catalogMode == 0) ...[
             _catalogDetailHeader(),
             _catalogBatchActions(tracks),
           ],
