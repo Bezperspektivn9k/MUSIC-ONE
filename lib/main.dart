@@ -1667,8 +1667,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final path = await FilePicker.platform.saveFile(
         dialogTitle: 'Сохранить резервную копию MUSIC ONE',
         fileName: 'music_one_backup.json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
         bytes: bytes,
       );
       if (path != null && mounted) _showMessage('Резервная копия MUSIC ONE сохранена.');
@@ -1717,6 +1715,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
       await _loadFavorites();
       await _loadSettings();
+      if (_playerState == PlayerState.playing || _playerState == PlayerState.paused) {
+        await _player.setPlaybackRate(_playbackRate);
+      }
       final restoredVolume = prefs.getInt('music_one_volume');
       if (restoredVolume != null && mounted) {
         setState(() => _volumePercent = restoredVolume.clamp(0, 100).toInt());
