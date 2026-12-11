@@ -175,6 +175,16 @@ List<MusicTrack> mergeMusicTracks({
   return result;
 }
 
+List<MusicTrack> appendTracksToPlaybackQueue({
+  required Iterable<MusicTrack> queue,
+  required Iterable<MusicTrack> incoming,
+  MusicTrack? currentTrack,
+}) {
+  final existing = queue.toList();
+  if (existing.isEmpty && currentTrack != null) existing.add(currentTrack);
+  return mergeMusicTracks(existing: existing, incoming: incoming);
+}
+
 ({List<MusicTrack> source, List<MusicTrack> destination}) moveMusicTracksBetweenPlaylists({
   required Iterable<MusicTrack> source,
   required Iterable<MusicTrack> destination,
@@ -1405,6 +1415,64 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ..addAll(updatedSelection);
       _playlistSelectionMode = _selectedPlaylistTrackIds.isNotEmpty;
     });
+  }
+
+  void _addSelectedTracksToQueue(String sourceName) {
+    final source = _playlists[sourceName];
+    if (source == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selected = source
+        .where((track) => _selectedPlaylistTrackIds.contains(track.id))
+        .toList();
+    if (selected.isEmpty) return;
+
+    final queueWasEmpty = _queue.isEmpty;
+    final queueSeededWithCurrent = queueWasEmpty && _currentTrack != null;
+    final nextQueue = appendTracksToPlaybackQueue(
+      queue: _queue,
+      incoming: selected,
+      currentTrack: _currentTrack,
+    );
+    final previousLength = _queue.length + (queueSeededWithCurrent ? 1 : 0);
+    final addedCount = nextQueue.length - previousLength;
+
+    setState(() {
+      _queue = nextQueue;
+      if (queueSeededWithCurrent) _queueIndex = 0;
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    _schedulePlaybackSessionSave();
+    _showMessage(addedCount > 0
+        ? 'В очередь добавлено: $addedCount.'
+        : 'Выбранные треки уже находятся в очереди.');
+  }
+
+  Future<void> _playSelectedPlaylistTracks(String sourceName) async {
+    final source = _playlists[sourceName];
+    if (source == null || _selectedPlaylistTrackIds.isEmpty) return;
+    final selected = source
+        .where((track) =>
+            _selectedPlaylistTrackIds.contains(track.id) &&
+            track.audio.trim().isNotEmpty)
+        .toList();
+    if (selected.isEmpty) {
+      _showMessage('Среди выбранных треков нет доступных для воспроизведения.');
+      return;
+    }
+
+    final playbackQueue = buildPlaybackQueue(
+      source: selected,
+      selected: selected.first,
+      shuffle: _shuffle,
+      random: _random,
+    );
+    setState(() {
+      _queue = playbackQueue;
+      _queueIndex = 0;
+      _selectedPlaylistTrackIds.clear();
+      _playlistSelectionMode = false;
+    });
+    await _playTrack(playbackQueue.first, resetQueue: false);
   }
 
   Future<void> _deleteSelectedPlaylistTracks(String name) async {
@@ -3387,12 +3455,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               PopupMenuButton<String>(
                 tooltip: 'Дополнительные действия с выбором',
                 onSelected: (action) {
+                  if (action == 'play') _playSelectedPlaylistTracks(activeName);
+                  if (action == 'queue') _addSelectedTracksToQueue(activeName);
                   if (action == 'copy') _copySelectedPlaylistTracks(activeName);
                   if (action == 'move') _moveSelectedPlaylistTracks(activeName);
                   if (action == 'favorites') _addSelectedTracksToFavorites(activeName);
                   if (action == 'invert') _invertVisiblePlaylistSelection(visibleActiveTracks);
                 },
                 itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'play', child: ListTile(
+                    dense: true, leading: Icon(Icons.play_arrow_rounded), title: Text('Слушать выбранные'))),
+                  PopupMenuItem(value: 'queue', child: ListTile(
+                    dense: true, leading: Icon(Icons.queue_music_rounded), title: Text('Добавить в очередь'))),
+                  PopupMenuDivider(),
                   PopupMenuItem(value: 'copy', child: ListTile(
                     dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Копировать в другой плейлист'))),
                   PopupMenuItem(value: 'move', child: ListTile(
