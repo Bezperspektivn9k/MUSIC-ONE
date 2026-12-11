@@ -3793,14 +3793,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.55)),
           ],
         )),
-        Container(width: 34, height: 34,
-          decoration: BoxDecoration(color: _accent.withValues(alpha: .09),
-            borderRadius: BorderRadius.circular(11), border: Border.all(color: _accent.withValues(alpha: .15))),
-          child: Icon(Icons.graphic_eq_rounded, color: _accent, size: 18)),
-        const SizedBox(width: 9),
-        IconButton(tooltip: 'Поиск музыки', onPressed: () => setState(() => _selectedTab = 1),
-          icon: const Icon(Icons.search_rounded, color: Color(0xFFB5B8AE), size: 20)),
-        const SizedBox(width: 3),
         InkWell(
           borderRadius: BorderRadius.circular(22),
           onTap: () => setState(() => _selectedTab = 3),
@@ -3818,52 +3810,67 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Widget _featuredHomeCard(MusicTrack track, {required bool wide}) {
+    final artworkSize = wide ? 176.0 : 142.0;
     return Container(
-      height: wide ? 224 : 196,
-      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(minHeight: 184),
+      padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B211A),
+        color: const Color(0xFF171D18),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _accent.withValues(alpha: .17)),
-        boxShadow: [BoxShadow(color: _accent.withValues(alpha: .055), blurRadius: 28, offset: const Offset(0, 10))],
+        border: Border.all(color: _accent.withValues(alpha: .15)),
+        boxShadow: [BoxShadow(color: _accent.withValues(alpha: .045), blurRadius: 24, offset: const Offset(0, 9))],
       ),
-      child: Stack(fit: StackFit.expand, children: [
-        if (track.image.isNotEmpty)
-          Image.network(track.image, fit: BoxFit.cover, cacheWidth: 1000, cacheHeight: 500,
-            errorBuilder: (_, _, _) => const SizedBox.shrink()),
-        DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.centerRight, end: Alignment.centerLeft,
-          colors: [const Color(0xFF101510).withValues(alpha: .48), const Color(0xFF101510).withValues(alpha: .96)],
-          stops: const [0, .78],
-        ))),
-        Positioned(right: -18, top: -35, child: Icon(Icons.graphic_eq_rounded,
-          size: wide ? 220 : 175, color: _accent.withValues(alpha: .10))),
-        Padding(
-          padding: EdgeInsets.all(wide ? 25 : 19),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: _accent, shape: BoxShape.circle)),
-              const SizedBox(width: 7),
-              Text('В ЦЕНТРЕ ВНИМАНИЯ', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.7)),
-            ]),
-            const SizedBox(height: 12),
-            Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: wide ? 27 : 21, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.7)),
-            const SizedBox(height: 5),
-            Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            const SizedBox(height: 15),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF10120D),
-                padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              onPressed: () => _playOrToggleTrack(track),
-              icon: const Icon(Icons.play_arrow_rounded, size: 19),
-              label: const Text('Слушать', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              width: artworkSize,
+              height: artworkSize,
+              child: track.image.isNotEmpty
+                  ? Image.network(track.image, fit: BoxFit.cover,
+                      cacheWidth: 420, cacheHeight: 420,
+                      errorBuilder: (_, _, _) => _coverPlaceholder())
+                  : _coverPlaceholder(),
             ),
-          ]),
-        ),
-      ]),
+          ),
+          SizedBox(width: wide ? 25 : 17),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 6, height: 6,
+                    decoration: BoxDecoration(color: _accent, shape: BoxShape.circle)),
+                  const SizedBox(width: 7),
+                  Text('В ЦЕНТРЕ ВНИМАНИЯ',
+                    style: TextStyle(color: _accent, fontSize: 9,
+                      fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                ]),
+                const SizedBox(height: 11),
+                Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: wide ? 25 : 19, height: 1.08,
+                    fontWeight: FontWeight.w900, letterSpacing: -.55)),
+                const SizedBox(height: 6),
+                Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: _accent,
+                    foregroundColor: const Color(0xFF10120D),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  onPressed: () => _playOrToggleTrack(track),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                  label: const Text('Слушать',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -7028,11 +7035,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
-          if (!_sidebarCollapsed)
-            const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
-              child: Text('ТВОЯ МУЗЫКА', style: TextStyle(
-                color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
-          _navigationItem(3, Icons.person_outline_rounded, 'Профиль'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
