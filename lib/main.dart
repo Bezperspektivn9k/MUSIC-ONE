@@ -3943,7 +3943,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.55)),
           ],
         )),
-        if (MediaQuery.sizeOf(context).width < 760)
+        if (defaultTargetPlatform == TargetPlatform.android)
           IconButton(
             tooltip: 'Настройки',
             onPressed: () => setState(() => _selectedTab = 4),
@@ -6302,7 +6302,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Widget _profilePage() {
-    final compact = MediaQuery.sizeOf(context).width < 600;
+    final compact = defaultTargetPlatform == TargetPlatform.android;
     return ListView(
         padding: EdgeInsets.fromLTRB(compact ? 15 : 22, 12, compact ? 15 : 22, 26),
         children: [
@@ -7338,7 +7338,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-        final desktop = constraints.maxWidth >= 760;
+        final desktop = defaultTargetPlatform != TargetPlatform.android && constraints.maxWidth >= 760;
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
           child: Scaffold(
