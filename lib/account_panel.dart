@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'account_service.dart';
@@ -109,15 +110,36 @@ class _AccountPanelState extends State<AccountPanel> {
     }
   }
 
+  Future<void> _showSetupInfo() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Облачный аккаунт не подключён'),
+        content: const Text(
+          'В этой Android-сборке не заданы параметры Supabase. Поэтому вход, регистрация и выход пока недоступны. '
+          'Чтобы включить аккаунты, нужно пересобрать APK с SUPABASE_URL и SUPABASE_PUBLISHABLE_KEY. '
+          'Музыка, избранное и остальные локальные данные продолжат работать.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Понятно'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AccountService.currentUser;
     final configured = AccountService.isAvailable;
+    final compact = defaultTargetPlatform == TargetPlatform.android;
     final accent = Theme.of(context).colorScheme.primary;
     return Material(
       color: Colors.transparent,
       child: Container(
-      padding: const EdgeInsets.all(17),
+      padding: EdgeInsets.all(compact ? 14 : 17),
       decoration: BoxDecoration(
         color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(19),
         border: Border.all(color: accent.withValues(alpha: .17)),
@@ -132,11 +154,28 @@ class _AccountPanelState extends State<AccountPanel> {
         ]),
         const SizedBox(height: 9),
         if (!configured) ...[
-          const Text('Облачные аккаунты пока не подключены. MUSIC ONE продолжает работать локально.',
-            style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),
+          Text(
+            defaultTargetPlatform == TargetPlatform.android
+                ? (AccountService.initializationError == null
+                    ? 'Облачный вход не включён в этой Android-сборке. MUSIC ONE продолжает работать локально.'
+                    : 'Не удалось подключить облачный аккаунт. Локальный режим продолжает работать.')
+                : 'Облачные аккаунты пока не подключены. MUSIC ONE продолжает работать локально.',
+            style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.45),
+          ),
           if (AccountService.initializationError != null)
             Text('Ошибка подключения: ${AccountService.initializationError}',
               style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+          if (defaultTargetPlatform == TargetPlatform.android) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showSetupInfo,
+                icon: const Icon(Icons.account_circle_outlined),
+                label: const Text('Подключить аккаунт'),
+              ),
+            ),
+          ],
         ] else if (user == null) ...[
           const Text('Создай аккаунт, чтобы переносить настройки и личную коллекцию между Windows и Android.',
             style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),

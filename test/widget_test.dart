@@ -864,7 +864,9 @@ void main() {
     await tester.pumpWidget(const MusicOneApp());
 
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('MUSIC ONE'), findsWidgets);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.title, 'MUSIC ONE');
+    expect(find.byType(Scaffold), findsWidgets);
   });
   test('smart mixes are derived locally and omit removed or empty collections', () {
     final mixes = buildSmartMixes(
