@@ -7281,13 +7281,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
-          _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
               child: Text('РАДИО', style: TextStyle(
                 color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
           _navigationItem(5, Icons.radio_outlined, 'Радио'),
           const Spacer(),
+          _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
         ]),
       );
