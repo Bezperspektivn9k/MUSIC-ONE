@@ -88,11 +88,13 @@ class _AccountPanelState extends State<AccountPanel> {
     try {
       await AccountService.updatePublicProfile(displayName: widget.displayName, bio: widget.bio);
       final restored = await AccountService.syncLocalData();
+      if (!mounted) return;
       _notify(restored
           ? 'Облачные данные загружены. Перезапусти приложение, чтобы обновить все экраны.'
           : 'Локальные данные сохранены в облаке. Их можно загрузить на другом устройстве.');
     } catch (error) {
       if (error is LocalDataMigrationRequiredException) {
+        if (!mounted) return;
         final migrate = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -114,10 +116,12 @@ class _AccountPanelState extends State<AccountPanel> {
             ],
           ),
         );
+        if (!mounted) return;
         if (migrate == true) {
           try {
             await AccountService.claimLocalDataForCurrentUser();
             final restored = await AccountService.syncLocalData();
+            if (!mounted) return;
             _notify(restored
                 ? 'Облачные данные синхронизированы.'
                 : 'Твои локальные данные перенесены в облако.');
