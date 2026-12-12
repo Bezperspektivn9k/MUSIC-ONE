@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'account_service.dart';
@@ -133,7 +134,7 @@ class _AccountPanelState extends State<AccountPanel> {
   Widget build(BuildContext context) {
     final user = AccountService.currentUser;
     final configured = AccountService.isAvailable;
-    final compact = MediaQuery.sizeOf(context).width < 600;
+    final compact = defaultTargetPlatform == TargetPlatform.android;
     final accent = Theme.of(context).colorScheme.primary;
     return Material(
       color: Colors.transparent,
@@ -154,23 +155,27 @@ class _AccountPanelState extends State<AccountPanel> {
         const SizedBox(height: 9),
         if (!configured) ...[
           Text(
-            AccountService.initializationError == null
-                ? 'Облачный вход не включён в этой Android-сборке. MUSIC ONE продолжает работать локально.'
-                : 'Не удалось подключить облачный аккаунт. Локальный режим продолжает работать.',
-            style: TextStyle(color: Colors.white60, fontSize: compact ? 12 : 12, height: 1.45),
+            defaultTargetPlatform == TargetPlatform.android
+                ? (AccountService.initializationError == null
+                    ? 'Облачный вход не включён в этой Android-сборке. MUSIC ONE продолжает работать локально.'
+                    : 'Не удалось подключить облачный аккаунт. Локальный режим продолжает работать.')
+                : 'Облачные аккаунты пока не подключены. MUSIC ONE продолжает работать локально.',
+            style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.45),
           ),
           if (AccountService.initializationError != null)
             Text('Ошибка подключения: ${AccountService.initializationError}',
               style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: _showSetupInfo,
-              icon: const Icon(Icons.account_circle_outlined),
-              label: const Text('Подключить аккаунт'),
+          if (defaultTargetPlatform == TargetPlatform.android) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _showSetupInfo,
+                icon: const Icon(Icons.account_circle_outlined),
+                label: const Text('Подключить аккаунт'),
+              ),
             ),
-          ),
+          ],
         ] else if (user == null) ...[
           const Text('Создай аккаунт, чтобы переносить настройки и личную коллекцию между Windows и Android.',
             style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.45)),
