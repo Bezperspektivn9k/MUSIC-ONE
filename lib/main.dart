@@ -6368,7 +6368,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 ),
                               Positioned(
                                 right: 10,
-                                bottom: 10,
+                                top: 10,
                                 child: Material(
                                   color: Colors.black.withValues(alpha: .62),
                                   borderRadius: BorderRadius.circular(20),
