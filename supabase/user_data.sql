@@ -14,4 +14,6 @@ drop policy if exists "Users can update their own MUSIC ONE data" on public.user
 create policy "Users can update their own MUSIC ONE data" on public.user_data
   for update to authenticated using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
-grant select, insert, update on public.user_data to authenticated;
+-- Remove inherited/default client grants before granting minimum access.
+revoke all on table public.user_data from anon, PUBLIC;
+grant select, insert, update on table public.user_data to authenticated;
