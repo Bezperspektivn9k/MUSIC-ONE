@@ -26,16 +26,9 @@ class AccountService {
     try {
       await Supabase.initialize(url: _url, publishableKey: _key);
       _initialized = true;
-      // Bind existing on-device data to the account whose persisted session
-      // was restored. This protects upgrades for users who are still signed in.
-      final user = Supabase.instance.client.auth.currentUser;
-      if (user != null) {
-        final prefs = await SharedPreferences.getInstance();
-        final owner = prefs.getString(_localDataOwnerKey);
-        if (owner == null) {
-          await prefs.setString(_localDataOwnerKey, user.id);
-        }
-      }
+      // Existing installs may contain data created before account ownership
+      // was tracked. syncLocalData will require explicit confirmation before
+      // migrating any such unowned data to an account.
       scheduleAutoSync(delay: Duration.zero);
     } catch (error) {
       initializationError = error.toString();
