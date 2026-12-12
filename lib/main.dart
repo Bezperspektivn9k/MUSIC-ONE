@@ -3944,13 +3944,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ],
         )),
         if (MediaQuery.sizeOf(context).width < 760)
-          PopupMenuButton<int>(
-            tooltip: 'Радио',
-            icon: const Icon(Icons.radio_outlined, color: Color(0xFFB5B8AE), size: 19),
-            onSelected: (index) => setState(() => _selectedTab = index),
-            itemBuilder: (context) => const [
-              PopupMenuItem(value: 5, child: ListTile(leading: Icon(Icons.radio_outlined), title: Text('Радио'))),
-            ],
+          IconButton(
+            tooltip: 'Настройки',
+            onPressed: () => setState(() => _selectedTab = 4),
+            icon: Icon(Icons.settings_outlined,
+              color: _selectedTab == 4 ? _accent : const Color(0xFFB5B8AE), size: 21),
           ),
         InkWell(
           borderRadius: BorderRadius.circular(22),
@@ -6303,15 +6301,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await prefs.setString('music_one_profile_bio', bio);
   }
 
-  Widget _profilePage() => ListView(
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
+  Widget _profilePage() {
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    return ListView(
+        padding: EdgeInsets.fromLTRB(compact ? 15 : 22, 12, compact ? 15 : 22, 26),
         children: [
-          const Text('Профиль', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
-          const SizedBox(height: 18),
-          AccountPanel(displayName: _displayName, bio: _profileBio),
+          Text('Профиль', style: TextStyle(fontSize: compact ? 24 : 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+            padding: EdgeInsets.fromLTRB(compact ? 14 : 20, compact ? 15 : 22, compact ? 14 : 20, compact ? 16 : 20),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -6323,7 +6321,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
             child: Column(children: [
               SizedBox(
-                height: 244,
+                height: compact ? 204 : 244,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -6331,8 +6329,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       left: 0,
                       right: 0,
                       top: 0,
-                      height: 244,
-                       child: Container(
+                      height: compact ? 204 : 244,
+                        child: Container(
                         decoration: BoxDecoration(
                           color: const Color(0xFF25251F),
                           borderRadius: BorderRadius.circular(18),
@@ -6377,12 +6375,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                   child: InkWell(
                                     onTap: _manageProfileImages,
                                     borderRadius: BorderRadius.circular(20),
-                                    child: const Padding(
-                                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12, vertical: 8),
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                                         Icon(Icons.tune_rounded, size: 15, color: Colors.white),
                                         SizedBox(width: 6),
-                                        Text('Изображения профиля',
+                                        Text(compact ? 'Изменить' : 'Изображения профиля',
                                           style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
                                       ]),
                                     ),
@@ -6410,13 +6408,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                               ],
                             ),
                             child: CircleAvatar(
-                              radius: 58,
+                              radius: compact ? 48 : 58,
                               backgroundColor: _accent.withValues(alpha: .14),
                               backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
                                   ? FileImage(File(_profileAvatarPath))
                                   : null,
                               child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
-                                  ? Icon(Icons.person_rounded, color: _accent, size: 48)
+                                  ? Icon(Icons.person_rounded, color: _accent, size: compact ? 40 : 48)
                                   : null,
                             ),
                           ),
@@ -6428,7 +6426,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const SizedBox(height: 13),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 Flexible(child: Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -.3))),
+                  style: TextStyle(fontSize: compact ? 19 : 21, fontWeight: FontWeight.w800, letterSpacing: -.3))),
                 const SizedBox(width: 5),
                 IconButton(
                   visualDensity: VisualDensity.compact,
@@ -6448,7 +6446,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: _profileBio.isEmpty ? Colors.white54 : Colors.white70,
-                          fontSize: 12,
+                          fontSize: compact ? 13 : 12,
                           height: 1.4,
                           letterSpacing: .1,
                         ),
@@ -6470,7 +6468,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 letterSpacing: 1.8, fontWeight: FontWeight.w800)),
             ]),
           ),
-          const SizedBox(height: 27),
+          const SizedBox(height: 14),
+          AccountPanel(displayName: _displayName, bio: _profileBio),
+          const SizedBox(height: 22),
           Row(children: [
             const Expanded(child: Text('Моя коллекция', style: TextStyle(
               fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -.4))),
@@ -6503,6 +6503,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
         ],
       );
+  }
 
   Widget _profileCollectionCard({
     required IconData icon,
@@ -7280,16 +7281,60 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _navigationItem(0, Icons.home_rounded, 'Главная'),
           _navigationItem(1, Icons.search_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
+          _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
               child: Text('РАДИО', style: TextStyle(
                 color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
           _navigationItem(5, Icons.radio_outlined, 'Радио'),
           const Spacer(),
-          _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
         ]),
       );
+
+  Widget _mobileNavigationItem(int index, IconData icon, String label) {
+    final selected = _selectedTab == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          if (index == 1 && (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
+            _closeArtistPage();
+            return;
+          }
+          setState(() {
+            _selectedTab = index;
+            if (index == 2) {
+              _activePlaylistName = null;
+              _playlistSelectionMode = false;
+              _selectedPlaylistTrackIds.clear();
+              _librarySearchQuery = '';
+              _librarySearchController.clear();
+            }
+          });
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected ? _accent.withValues(alpha: .15) : Colors.transparent,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, size: 21, color: selected ? _accent : const Color(0xFF9AA8B7)),
+            ),
+            const SizedBox(height: 3),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? Colors.white : const Color(0xFF9AA8B7))),
+          ]),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
@@ -7312,26 +7357,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]))),
           bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
             _miniPlayer(),
-            NavigationBar(
-              backgroundColor: const Color(0xFF0D141D),
-              surfaceTintColor: Colors.transparent,
-              indicatorColor: _accent.withValues(alpha: .16),
-              selectedIndex: _selectedTab > 4 ? 4 : _selectedTab,
-              onDestinationSelected: (index) {
-                if (index == 1 &&
-                    (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
-                  _closeArtistPage();
-                  return;
-                }
-                setState(() => _selectedTab = index);
-              },
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Главная'),
-                NavigationDestination(icon: Icon(Icons.search_rounded), label: 'Поиск'),
-                NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music_rounded), label: 'Медиатека'),
-                NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Профиль'),
-                NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Настройки'),
-              ],
+            SafeArea(
+              top: false,
+              child: Container(
+                height: 64,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0D141D),
+                  border: Border(top: BorderSide(color: Color(0xFF253140), width: .7)),
+                ),
+                child: Row(children: [
+                  _mobileNavigationItem(0, Icons.home_outlined, 'Главная'),
+                  _mobileNavigationItem(1, Icons.search_rounded, 'Поиск'),
+                  _mobileNavigationItem(2, Icons.library_music_outlined, 'Медиатека'),
+                  _mobileNavigationItem(3, Icons.person_outline_rounded, 'Профиль'),
+                  _mobileNavigationItem(5, Icons.radio_outlined, 'Радио'),
+                ]),
+              ),
             ),
           ]),
         ));
