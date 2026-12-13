@@ -1,48 +1,48 @@
-# MUSIC ONE visual design system
+# MUSIC ONE — OBSIDIAN / SIGNAL design system
 
-## Direction
+## Product direction
 
-A premium listening interface inspired by ShadeTube's clear hierarchy, confident typography, and generous spacing. The visual language combines deep graphite and midnight-blue surfaces, subtle gradients, crisp artwork, soft outlines, and the user's customizable accent color.
+A full interface reinvention, not a reskin of the previous Aurora, Cinematic, or After Hours concepts. OBSIDIAN / SIGNAL treats the app as a dark music instrument: precise editorial typography, high-contrast signal-lime accents, compact geometry, restrained motion, and artwork-first discovery.
 
 ## Core palette
 
 | Token | Value | Use |
 |---|---|---|
-| Canvas | `#080B10` | Main app background |
-| Sidebar | `#090F17` | Desktop navigation |
-| Surface low | `#0E141C` | Secondary surfaces |
-| Surface | `#151D27` | Cards and content panels |
-| Surface high | `#1D2733` | Elevated controls |
-| Accent | User preference (default `#D7FF3F`) | Primary actions and active states |
-| Text primary | `#F0F3F8` | Main content |
-| Text secondary | `#9AA8B8` | Supporting content |
-| Outline | `#2B3745` | Quiet borders |
+| Obsidian | `#090A0D` | App canvas |
+| Carbon | `#0D0F13` | Navigation and chrome |
+| Surface | `#14161B` | Main panels and cards |
+| Surface raised | `#171A20` | Inputs and secondary panels |
+| Surface active | `#20242C` | Selected states |
+| Border | `#292D35` | Quiet separators |
+| Border strong | `#343943` | Focused panel outlines |
+| Signal lime | `#D7FF45` | Primary action, active playback, focus |
+| Text primary | `#F3F4F6` | Main content |
+| Text secondary | `#858B95` | Supporting information |
+| Muted | `#686F7A` | Inactive metadata |
 
-## Component rules
+## Shape and composition
 
-- Use 15–20 px corner radii for interactive surfaces and artwork; reserve larger radii for featured content.
-- Prefer layered graphite/blue surfaces and subtle gradients over flat blocks.
-- Use thin, low-contrast outlines and restrained shadows; avoid heavy borders.
-- Keep the accent color for primary actions, active navigation, playback state, and small highlights.
-- Keep buttons at least 44 px high with comfortable horizontal padding.
-- Dialogs, menus, and bottom sheets share the elevated surface palette and rounded geometry.
-- The mini-player should feel like a floating playback surface and remain compact on narrow screens.
-- Preserve legible typography and avoid unnecessary all-caps labels.
+- Prefer compact 6–8 px corner radii for cards, panels, inputs, artwork frames, and navigation.
+- Use sharp editorial hierarchy: small tracked overlines, large display titles, concise metadata.
+- Avoid decorative gradients, glassmorphism, oversized rounded cards, and teal/blue atmospherics from previous concepts.
+- Use lime sparingly: primary actions, selected navigation, active playback, and key status indicators.
+- Keep artwork rectangular and dominant; use neutral placeholders when no artwork exists.
+- Use consistent 1 px outlines instead of heavy shadows.
 
-## Responsive behavior
+## Navigation and responsive behavior
 
-- Desktop uses the collapsible left navigation and full mini-player controls.
-- Narrow layouts use bottom navigation and compact player controls.
-- Preserve all navigation destinations and playback actions across breakpoints.
-- Keep content scrollable and avoid fixed-width layouts that overflow on mobile.
+- Desktop: fixed left rail, contextual top bar, content workspace, persistent playback strip.
+- Mobile: compact header, bottom navigation, reduced player controls, full-width scrollable content.
+- Main destinations: Overview, Discover, Collection, Profile, Control Room, and Radio.
+- The full player is a dedicated listening workspace with artwork, transport, queue, lyrics, and playback settings.
 
-## Accessibility
+## Interaction
 
-- Maintain readable contrast on all surfaces.
-- Preserve tooltips for icon-only controls.
-- Do not communicate selected or playing state through color alone; retain selected icons, labels, and control semantics.
-- Respect the user's appearance scale and accent-color preferences.
+- Preserve every existing action: playback, seek, queue reorder, shuffle/repeat, volume, sleep timer, lyrics, favorites, playlists, imports/exports, offline downloads, radio health checks, profile editing, authentication, and cloud sync.
+- Keep icon-only actions tooltipped.
+- Selected and playing states must remain understandable beyond color alone.
+- Respect the saved interface scale, language, and theme preferences where they are supported.
 
 ## Compatibility
 
-The visual refresh changes presentation only. It must not alter audio sources, radio availability checks, playback queues, saved library data, offline downloads, lyrics, recommendations, or account behavior.
+This branch changes presentation and screen composition while retaining existing data models, local persistence, audio sources, catalogue services, radio checks, offline downloads, and Supabase account behavior. Do not migrate or delete user data as part of the redesign.
