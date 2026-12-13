@@ -5050,206 +5050,93 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _profilePage() {
     final compact = defaultTargetPlatform == TargetPlatform.android;
-    return ListView(
-        padding: EdgeInsets.fromLTRB(compact ? 15 : 22, 12, compact ? 15 : 22, 26),
-        children: [
-          Text('Профиль', style: TextStyle(fontSize: compact ? 24 : 27, fontWeight: FontWeight.w800, letterSpacing: -.6)),
-          const SizedBox(height: 14),
-          Container(
-            padding: EdgeInsets.fromLTRB(compact ? 14 : 20, compact ? 15 : 22, compact ? 14 : 20, compact ? 16 : 20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_accent.withValues(alpha: .16), const Color(0xFF12303A), const Color(0xFF101217)],
-              ),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: _accent.withValues(alpha: .20)),
-            ),
-            child: Column(children: [
-              SizedBox(
-                height: compact ? 204 : 244,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      height: compact ? 204 : 244,
-                        child: Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF252A32),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Colors.white.withValues(alpha: .08)),
-                          image: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync()
-                              ? DecorationImage(
-                                  image: FileImage(File(_profileBannerPath)),
-                                  fit: BoxFit.cover,
-                                )
-                              : null,
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
-                          child: Stack(
-                            children: [
-                              if (_profileBannerPath.isEmpty || !File(_profileBannerPath).existsSync())
-                                Positioned.fill(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          _accent.withValues(alpha: .25),
-                                          const Color(0xFF252A32),
-                                          const Color(0xFF14161B),
-                                        ],
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Icon(Icons.landscape_rounded,
-                                        size: 38, color: Colors.white.withValues(alpha: .22)),
-                                    ),
-                                  ),
-                                ),
-                              Positioned(
-                                right: 10,
-                                top: 10,
-                                child: Material(
-                                  color: Colors.black.withValues(alpha: .62),
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: InkWell(
-                                    onTap: _manageProfileImages,
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Padding(
-                                      padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12, vertical: 8),
-                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        Icon(Icons.tune_rounded, size: 15, color: Colors.white),
-                                        SizedBox(width: 6),
-                                        Text(compact ? 'Изменить' : 'Изображения профиля',
-                                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-                                      ]),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 12,
-                       child: Center(
-                         child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF171A20),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF171A20), width: 2),
-                              boxShadow: [
-                                BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5)),
-                              ],
-                            ),
-                            child: CircleAvatar(
-                              radius: compact ? 48 : 58,
-                              backgroundColor: _accent.withValues(alpha: .14),
-                              backgroundImage: _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync()
-                                  ? FileImage(File(_profileAvatarPath))
-                                  : null,
-                              child: _profileAvatarPath.isEmpty || !File(_profileAvatarPath).existsSync()
-                                  ? Icon(Icons.person_rounded, color: _accent, size: compact ? 40 : 48)
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 13),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Flexible(child: Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: compact ? 19 : 21, fontWeight: FontWeight.w800, letterSpacing: -.3))),
-                const SizedBox(width: 5),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'Изменить имя',
-                  onPressed: _editDisplayName,
-                  icon: Icon(Icons.edit_rounded, color: _accent, size: 17),
-                ),
-              ]),
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _profileBio.isEmpty ? 'Твоя музыка. Твоя коллекция.' : _profileBio,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: _profileBio.isEmpty ? Colors.white54 : Colors.white70,
-                          fontSize: compact ? 13 : 12,
-                          height: 1.4,
-                          letterSpacing: .1,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Изменить текст «О себе»',
-                      onPressed: _editProfileBio,
-                      icon: Icon(Icons.edit_rounded, color: _accent, size: 14),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text('ЛИЧНОЕ ПРОСТРАНСТВО', style: TextStyle(
-                color: _accent.withValues(alpha: .8), fontSize: 9,
-                letterSpacing: 1.8, fontWeight: FontWeight.w800)),
+    final avatarExists = _profileAvatarPath.isNotEmpty && File(_profileAvatarPath).existsSync();
+    final bannerExists = _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync();
+    final totalPlaylistTracks = _playlists.values.fold<int>(0, (sum, tracks) => sum + tracks.length);
+    final stats = <(String, String, IconData)>[
+      ('TRACKS SAVED', '${_favorites.length}', Icons.favorite_rounded),
+      ('PLAYLISTS', '${_playlists.length}', Icons.queue_music_rounded),
+      ('LISTENING LOG', '${_listeningHistory.length}', Icons.graphic_eq_rounded),
+    ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      final horizontal = wide ? 36.0 : compact ? 15.0 : 22.0;
+      return ListView(padding: EdgeInsets.fromLTRB(horizontal, 25, horizontal, 42), children: [
+        const Text('IDENTITY / MUSIC ONE', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        const Text('Твоё пространство.', style: TextStyle(fontSize: 34, height: 1, letterSpacing: -1.5, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 22),
+        Container(
+          decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(9), border: Border.all(color: const Color(0xFF343943))),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: wide ? 185 : 140, child: Stack(fit: StackFit.expand, children: [
+              if (bannerExists) Image.file(File(_profileBannerPath), fit: BoxFit.cover)
+              else const ColoredBox(color: Color(0xFF20242C)),
+              DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Colors.black.withValues(alpha: .05), const Color(0xFF14161B)]))),
+              Positioned(right: 12, top: 12, child: TextButton.icon(
+                onPressed: _manageProfileImages, icon: const Icon(Icons.photo_camera_back_rounded, size: 15),
+                label: const Text('ОБЛОЖКА', style: TextStyle(fontSize: 8, letterSpacing: 1)),
+                style: TextButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: .55), foregroundColor: Colors.white),
+              )),
+            ])),
+            Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Transform.translate(offset: const Offset(0, -25), child: Container(
+                padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8)),
+                child: ClipRRect(borderRadius: BorderRadius.circular(5), child: SizedBox(width: 76, height: 76,
+                  child: avatarExists ? Image.file(File(_profileAvatarPath), fit: BoxFit.cover)
+                    : const ColoredBox(color: Color(0xFF252A32), child: Icon(Icons.person_rounded, size: 42, color: Color(0xFFD7FF45))))),
+              )),
+              const SizedBox(width: 13),
+              Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 2), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+                const SizedBox(height: 4),
+                Text(_profileBio.isEmpty ? 'Твоя музыка. Твои правила.' : _profileBio, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF858B95), fontSize: 10)),
+              ]))),
+              IconButton(tooltip: 'Изменить профиль', onPressed: _editDisplayName, icon: const Icon(Icons.edit_rounded, color: Color(0xFFD7FF45))),
+            ])),
+            Padding(padding: const EdgeInsets.fromLTRB(18, 0, 18, 18), child: Row(children: [
+              Expanded(child: OutlinedButton.icon(onPressed: _editDisplayName, icon: const Icon(Icons.badge_outlined, size: 16), label: const Text('ИМЯ'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: _editProfileBio, icon: const Icon(Icons.notes_rounded, size: 16), label: const Text('О СЕБЕ'))),
+              const SizedBox(width: 8),
+              Expanded(child: OutlinedButton.icon(onPressed: _manageProfileImages, icon: const Icon(Icons.image_outlined, size: 16), label: const Text('ФОТО'))),
+            ])),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        GridView.count(crossAxisCount: 3, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8, childAspectRatio: wide ? 2.5 : 1.15,
+          children: stats.map((item) => Container(padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Icon(item.$3, color: const Color(0xFFD7FF45), size: 17),
+              Text(item.$2, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              Text(item.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF858B95), fontSize: 7, letterSpacing: .8, fontWeight: FontWeight.w800)),
             ]),
-          ),
-          const SizedBox(height: 14),
-          AccountPanel(displayName: _displayName, bio: _profileBio),
-          const SizedBox(height: 22),
-          Row(children: [
-            const Expanded(child: Text('Моя коллекция', style: TextStyle(
-              fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -.4))),
-            Text('${_favorites.length + _playlists.values.fold<int>(0, (sum, tracks) => sum + tracks.length)} элементов',
-              style: const TextStyle(color: Colors.white38, fontSize: 10)),
+          )).toList()),
+        const SizedBox(height: 24),
+        const Text('ACCOUNT / CLOUD', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        AccountPanel(displayName: _displayName, bio: _profileBio),
+        const SizedBox(height: 24),
+        Row(children: [
+          const Expanded(child: Text('Твоя библиотека', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.5))),
+          Text('${_favorites.length + totalPlaylistTracks} объектов', style: const TextStyle(color: Color(0xFF858B95), fontSize: 9)),
+        ]),
+        const SizedBox(height: 10),
+        GridView.count(crossAxisCount: wide ? 2 : 1, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: wide ? 4.5 : 4.0,
+          children: [
+            _profileCollectionCard(icon: Icons.favorite_rounded, title: 'Избранное', subtitle: '${_favorites.length} треков',
+              accent: const Color(0xFFD7FF45), onTap: () { setState(() { _selectedTab = 2; _activePlaylistName = '__favorites__'; }); }),
+            _profileCollectionCard(icon: Icons.queue_music_rounded, title: 'Плейлисты', subtitle: '${_playlists.length} подборок',
+              accent: const Color(0xFF8FA8FF), onTap: () { setState(() { _selectedTab = 2; _activePlaylistName = null; }); }),
           ]),
-          const SizedBox(height: 12),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _profileCollectionCard(
-              icon: Icons.favorite_rounded,
-              title: 'Избранное',
-              subtitle: '${_favorites.length} треков',
-              accent: _accent,
-              onTap: () => setState(() {
-                _selectedTab = 2;
-                _activePlaylistName = '__favorites__';
-              }),
-            )),
-            const SizedBox(width: 11),
-            Expanded(child: _profileCollectionCard(
-              icon: Icons.queue_music_rounded,
-              title: 'Плейлисты',
-              subtitle: '${_playlists.length} подборок',
-              accent: _accent,
-              onTap: () => setState(() {
-                _selectedTab = 2;
-                _activePlaylistName = null;
-              }),
-            )),
-          ]),
-        ],
-      );
+      ]);
+    });
   }
 
   Widget _profileCollectionCard({
