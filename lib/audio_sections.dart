@@ -602,7 +602,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   }
 
   Widget _fallbackCover() => Container(
-    color: const Color(0xFF173945),
+    color: const Color(0xFF20242C),
     alignment: Alignment.center,
     child: Icon(Icons.radio_rounded, color: widget.accent, size: 24),
   );
@@ -644,7 +644,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             borderRadius: BorderRadius.circular(22),
             gradient: LinearGradient(
               begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [widget.accent.withValues(alpha: .19), const Color(0xFF0D2029), const Color(0xFF07131B)],
+              colors: [widget.accent.withValues(alpha: .19), const Color(0xFF14161B), const Color(0xFF090A0D)],
             ),
             border: Border.all(color: widget.accent.withValues(alpha: .17)),
           ),
@@ -671,7 +671,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            decoration: BoxDecoration(color: const Color(0xFF10242D),borderRadius: BorderRadius.circular(14),border: Border.all(color: Colors.white.withValues(alpha: .07))),
+            decoration: BoxDecoration(color: const Color(0xFF171A20),borderRadius: BorderRadius.circular(14),border: Border.all(color: Colors.white.withValues(alpha: .07))),
             child: Row(children: [
               Icon(Icons.public_rounded,color: widget.accent,size: 19),
               const SizedBox(width: 10),
@@ -687,7 +687,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
             label: Text(entry.value), selected: selected,
             onSelected: (_) => _selectSection(entry.key),
             selectedColor: widget.accent.withValues(alpha: .18),
-            backgroundColor: const Color(0xFF10242D),
+            backgroundColor: const Color(0xFF171A20),
             side: BorderSide(color: selected ? widget.accent.withValues(alpha: .55) : Colors.white.withValues(alpha: .07)),
             labelStyle: TextStyle(color: selected ? widget.accent : Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
             showCheckmark: false,
@@ -696,7 +696,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         if (_section == 'country' && _countryCode.isEmpty)
           Container(
             margin: const EdgeInsets.only(top: 14), padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF10242D), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(14)),
             child: const Text('Выбери страну выше. MUSIC ONE покажет станции, которые указали эту страну в каталоге.',
               style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
           ),
@@ -705,7 +705,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           children: [
             Expanded(
               child: Material(
-                color: const Color(0xFF10242D),
+                color: const Color(0xFF171A20),
                 borderRadius: BorderRadius.circular(14),
                 child: TextField(
                   controller: _search,
@@ -808,7 +808,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Material(
-              color: const Color(0xFF10242D), borderRadius: BorderRadius.circular(15),
+              color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(15),
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 leading: ClipRRect(
@@ -824,7 +824,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                   child: Text('$subtitle · $statusText', maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 10, color: health == true
-                        ? const Color(0xFF42D6E8)
+                        ? const Color(0xFFD7FF45)
                         : health == false ? Colors.orangeAccent : Colors.white54)),
                 ),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -834,7 +834,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                       health == null ? Icons.help_outline_rounded
                           : health ? Icons.check_circle_rounded : Icons.error_outline_rounded,
                       color: health == null ? Colors.white30
-                          : health ? const Color(0xFF42D6E8) : Colors.orangeAccent,
+                          : health ? const Color(0xFFD7FF45) : Colors.orangeAccent,
                       size: 17,
                     ),
                   ),
