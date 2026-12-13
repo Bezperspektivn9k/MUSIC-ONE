@@ -852,7 +852,7 @@ class MusicOneApp extends StatelessWidget {
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Color(0xFF242832),
+        backgroundColor: Color(0xFF20242C),
       ),
     ),
     home: const MusicHomePage(),
@@ -3730,7 +3730,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 color: active
                                     ? _accent.withValues(alpha: 0.10)
                                     : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(6),
                                 child: ListTile(
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                                   leading: ReorderableDragStartListener(
@@ -3867,7 +3867,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 760 ? 18 : 34),
       decoration: BoxDecoration(
         color: const Color(0xFF0D0F13).withValues(alpha: .97),
-        border: Border(bottom: BorderSide(color: const Color(0xFF263342).withValues(alpha: .72))),
+        border: Border(bottom: BorderSide(color: const Color(0xFF171A20).withValues(alpha: .72))),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, 6))],
       ),
       child: Row(children: [
@@ -3893,10 +3893,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             tooltip: 'Настройки',
             onPressed: () => setState(() => _selectedTab = 4),
             icon: Icon(Icons.settings_outlined,
-              color: _selectedTab == 4 ? _accent : const Color(0xFF9AB7BE), size: 21),
+              color: _selectedTab == 4 ? _accent : const Color(0xFF858B95), size: 21),
           ),
         InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(8),
           onTap: () => setState(() => _selectedTab = 3),
           child: CircleAvatar(
             radius: 17,
@@ -3917,7 +3917,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       constraints: const BoxConstraints(minHeight: 206),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123F4B), Color(0xFF0D2834), Color(0xFF090A0D)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF20242C), Color(0xFF14161B), Color(0xFF090A0D)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .30), blurRadius: 34, offset: const Offset(0, 14)), BoxShadow(color: _accent.withValues(alpha: .10), blurRadius: 34, spreadRadius: -8, offset: const Offset(0, 2))],
@@ -3925,7 +3925,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(7),
             child: SizedBox(
               width: artworkSize,
               height: artworkSize,
@@ -3962,7 +3962,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   style: FilledButton.styleFrom(backgroundColor: _accent,
                     foregroundColor: const Color(0xFF10120D),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
                   onPressed: () => _playOrToggleTrack(track),
                   icon: const Icon(Icons.play_arrow_rounded, size: 19),
                   label: const Text('Слушать',
@@ -4970,7 +4970,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: .045),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(color: Colors.white.withValues(alpha: .07)),
         ),
         child: Column(
@@ -5192,7 +5192,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
   Widget _coverPlaceholder() => Container(
-        color: const Color(0xFF292722),
+        color: const Color(0xFF171A20),
         child: const Icon(Icons.music_note_rounded, color: defaultAccent),
       );
 
@@ -5200,7 +5200,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final icon = Icon(Icons.person_rounded, color: _accent, size: size * 0.58);
     return CircleAvatar(
       radius: size / 2,
-      backgroundColor: const Color(0xFF292722),
+      backgroundColor: const Color(0xFF171A20),
       child: image.trim().isEmpty
           ? icon
           : ClipOval(
@@ -5266,7 +5266,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF171A20),
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(color: Colors.white12),
       ),
       child: Column(
@@ -5340,7 +5340,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(8),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -5448,7 +5448,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           key: ValueKey('playlist-track-${track.id}'),
           margin: const EdgeInsets.only(bottom: 9),
           child: Material(
-            color: current ? const Color(0xFF292722) : const Color(0xFF171A20),
+            color: current ? const Color(0xFF171A20) : const Color(0xFF171A20),
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
@@ -5700,13 +5700,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 7 : 9, vertical: 2),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(7),
           clipBehavior: Clip.antiAlias,
           child: ListTile(
             dense: true,
             minLeadingWidth: 22,
             contentPadding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 14 : 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
             selected: selected,
             selectedTileColor: _accent.withValues(alpha: .14),
             leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF7FA5B0)),
@@ -5830,7 +5830,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             }
           });
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -5839,15 +5839,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
               decoration: BoxDecoration(
                 color: selected ? _accent.withValues(alpha: .15) : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, size: 21, color: selected ? _accent : const Color(0xFF9AA8B7)),
+              child: Icon(icon, size: 21, color: selected ? _accent : const Color(0xFF858B95)),
             ),
             const SizedBox(height: 3),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 10,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-                color: selected ? Colors.white : const Color(0xFF9AA8B7))),
+                color: selected ? Colors.white : const Color(0xFF858B95))),
           ]),
         ),
       ),
@@ -6442,7 +6442,7 @@ class _SongScreenState extends State<SongScreen> {
     final minutes = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF20231F),
+        backgroundColor: const Color(0xFF14161B),
         title: const Text('Свой таймер сна'),
         content: TextField(
           controller: controller,
@@ -6485,7 +6485,7 @@ class _SongScreenState extends State<SongScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF20231F),
+        backgroundColor: const Color(0xFF14161B),
         title: const Text('Таймер сна'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
