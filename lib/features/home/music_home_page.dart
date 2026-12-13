@@ -13,7 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../account_panel.dart';
 import '../../account_service.dart';
-import '../../app/navigation/music_navigation.dart';
+import '../../app/shell/music_one_shell.dart';
 import '../../audio_player.dart';
 import '../../audio_sections.dart';
 import '../../catalogue_tools.dart';
@@ -5356,138 +5356,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final desktop = defaultTargetPlatform != TargetPlatform.android &&
-            constraints.maxWidth >= 820;
-        final pageTitle = _catalogDetailArtist?.name ??
-            _catalogDetailAlbum?.name ??
-            const ['Главное', 'Поиск', 'Коллекция', 'Профиль', 'Настройки', 'Радио']
-                .elementAt(_selectedTab.clamp(0, 5).toInt());
+    final pageTitle = _catalogDetailArtist?.name ??
+        _catalogDetailAlbum?.name ??
+        const ['Главное', 'Поиск', 'Коллекция', 'Профиль', 'Настройки', 'Радио']
+            .elementAt(_selectedTab.clamp(0, 5).toInt());
 
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(_uiScale),
-          ),
-          child: Scaffold(
-            backgroundColor: const Color(0xFF101014),
-            body: SafeArea(
-              child: Row(
-                children: [
-                  if (desktop) _reinventionSidebar(),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Container(
-                          height: desktop ? 76 : 66,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: desktop ? 34 : 18,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF101014),
-                            border: Border(
-                              bottom: BorderSide(color: Color(0xFF292D35)),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              if (!desktop) ...[
-                                Container(
-                                  width: 29,
-                                  height: 29,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFD34E),
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                  child: const Icon(
-                                    Icons.equalizer_rounded,
-                                    color: Color(0xFF171717),
-                                    size: 20,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                              ],
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      pageTitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: desktop ? 21 : 18,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -.6,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    const Text(
-                                      'МУЗЫКА ДЛЯ ТЕБЯ',
-                                      style: TextStyle(
-                                        color: Color(0xFF858B95),
-                                        fontSize: 8,
-                                        letterSpacing: 1.8,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (!desktop)
-                                IconButton(
-                                  onPressed: () => _reinventionSelectTab(4),
-                                  icon: const Icon(
-                                    Icons.tune_rounded,
-                                    color: Color(0xFFB8BEC8),
-                                  ),
-                                ),
-                              IconButton(
-                                tooltip: 'Открыть профиль',
-                                onPressed: () => _reinventionSelectTab(3),
-                                icon: CircleAvatar(
-                                  radius: 15,
-                                  backgroundColor: const Color(0xFFFFD34E),
-                                  child: Text(
-                                    _displayName.trim().isEmpty
-                                        ? 'M'
-                                        : _displayName.trim().characters.first
-                                            .toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Color(0xFF171717),
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: ClipRect(child: _currentPage()),
-                        ),
-                        if (desktop) _miniPlayer(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            bottomNavigationBar: desktop
-                ? null
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _miniPlayer(),
-                      _reinventionMobileNav(),
-                    ],
-                  ),
-          ),
-        );
-      },
+    return MusicOneShell(
+      selectedIndex: _selectedTab,
+      pageTitle: pageTitle,
+      displayName: _displayName,
+      uiScale: _uiScale,
+      onSelect: _reinventionSelectTab,
+      child: _currentPage(),
+      miniPlayer: _miniPlayer(),
     );
   }
-
 }
