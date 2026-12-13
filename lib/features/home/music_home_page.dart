@@ -34,20 +34,6 @@ import '../../recommendation_service.dart';
 
 const Color defaultAccent = Color(0xFFFFD34E);
 
-class MusicOneApp extends StatelessWidget {
-  const MusicOneApp({super.key});
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'MUSIC ONE',
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    supportedLocales: const [Locale('en'), Locale('ru')],
-    theme: MusicOneTheme.dark,
-    home: const MusicHomePage(),
-  );
-}
-
 class MusicHomePage extends StatefulWidget {
   const MusicHomePage({super.key});
 
