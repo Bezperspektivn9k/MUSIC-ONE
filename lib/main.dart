@@ -932,7 +932,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Timer? _catalogSearchDebounce;
   String? _catalogError;
   int _playCount = 0;
-  String _themePreset = 'Graphite';
+  String _themePreset = 'Signal';
   String _appLanguage = 'system';
   bool _compactMode = false;
   bool _showPopularShelf = true;
@@ -1097,13 +1097,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedAccent = prefs.getInt('music_one_accent');
-      final savedTheme = prefs.getString('music_one_theme') ?? 'Graphite';
+      final savedTheme = prefs.getString('music_one_theme') ?? 'Signal';
       if (!mounted) return;
       setState(() {
         // Migrate the previous default Nordic look to the new MUSIC ONE brand.
         final wasPreviousDefault = (savedTheme == 'Nordic' && savedAccent == const Color(0xFF91B8C8).toARGB32()) || (savedTheme == 'After Hours' && savedAccent == const Color(0xFFE54868).toARGB32());
         _accent = wasPreviousDefault ? defaultAccent : (savedAccent != null ? Color(savedAccent) : defaultAccent);
-        _themePreset = wasPreviousDefault ? 'Aurora' : savedTheme;
+        _themePreset = wasPreviousDefault || !const ['Signal', 'Violet', 'Ice', 'Amber', 'Rose', 'Emerald', 'Silver'].contains(savedTheme) ? 'Signal' : savedTheme;
         _appLanguage = prefs.getString('music_one_language') ?? 'system';
         _compactMode = prefs.getBool('music_one_compact') ?? false;
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
@@ -4649,16 +4649,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
             Wrap(spacing: 9, runSpacing: 9, children: [
               for (final entry in <String, Color>{
-                'Aurora': const Color(0xFFD7FF45),
-                'After Hours': const Color(0xFFE54868),
-                'XO Violet': const Color(0xFFB56CFF),
-                'Graphite': const Color(0xFFD7FF45),
-                'Nordic': const Color(0xFF91B8C8),
-                'Sepia': const Color(0xFFE5C07B),
+                'Signal': const Color(0xFFD7FF45),
+                'Violet': const Color(0xFFB56CFF),
+                'Ice': const Color(0xFF91B8C8),
+                'Amber': const Color(0xFFE5C07B),
                 'Rose': const Color(0xFFD98C9B),
-                'Lavender': const Color(0xFFB9A3E3),
-                'Snow': const Color(0xFFE5E5E5),
                 'Emerald': const Color(0xFF75D6A1),
+                'Silver': const Color(0xFFE5E5E5),
               }.entries)
                 InkWell(onTap: () { setState(() { _themePreset = entry.key; _accent = entry.value; }); _setAccent(entry.value); _saveAppearance(); },
                   borderRadius: BorderRadius.circular(8),
