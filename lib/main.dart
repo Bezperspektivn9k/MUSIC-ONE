@@ -4077,8 +4077,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       FilledButton.icon(onPressed: () => _playOrToggleTrack(featured), icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('СЛУШАТЬ')),
                     ]),
                   )),
-                  if (wide) Expanded(flex: 4, child: SizedBox.expand(
-                    child: featured.image.isEmpty
+                  if (wide) Expanded(flex: 4, child: AspectRatio(aspectRatio: 1.15, child:
+                    featured.image.isEmpty
                       ? Container(color: const Color(0xFF252A32), child: const Icon(Icons.album_rounded, size: 70, color: Color(0xFFD7FF45)))
                       : Image.network(featured.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF252A32), child: Icon(Icons.album_rounded, size: 70))),
                   )),
