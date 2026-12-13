@@ -14,7 +14,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../account_panel.dart';
 import '../../account_service.dart';
-import '../../app/design_system/music_one_theme.dart';
 import '../../app/navigation/music_navigation.dart';
 import '../../audio_player.dart';
 import '../../audio_sections.dart';
@@ -27,10 +26,8 @@ import '../../domain/entities/catalog_entities.dart';
 import '../../features/player/song_screen.dart';
 import '../../library_experience.dart';
 import '../../listening_history.dart';
-import '../../lyrics_service.dart';
 import '../../music_track.dart';
 import '../../offline_downloads.dart';
-import '../../recommendation_service.dart';
 
 const Color defaultAccent = Color(0xFFFF6B35);
 
