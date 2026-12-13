@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
 import 'account_service.dart';
@@ -3878,7 +3879,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               const SizedBox(height: 6), const Text('Музыка, которая подстраивается под тебя', style: TextStyle(color: Colors.white70, fontSize: 11)),
               const SizedBox(height: 18),
               FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF32143D)),
-                onPressed: () { final source = picks.isNotEmpty ? picks : _popular; if (source.isNotEmpty) _playOrToggleTrack(source.first); else _loadPopular(); },
+                onPressed: () {
+                  final source = picks.isNotEmpty ? picks : _popular;
+                  if (source.isNotEmpty) {
+                    _playOrToggleTrack(source.first);
+                  } else {
+                    _loadPopular();
+                  }
+                },
                 icon: const Icon(Icons.play_arrow), label: const Text('Слушать')),
             ])),
             Positioned(right: 12, bottom: 8, child: TextButton.icon(onPressed: _showMoodGenrePicker,
@@ -3914,7 +3922,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: wide ? 3.7 : 5.2,
           children: [
             _homeQuickCard('Премьера', 'Новые релизы и открытия', Icons.auto_awesome, const Color(0xFFFF7E9D), () => _reinventionSelectTab(1)),
-            _homeQuickCard('Плейлист дня', 'Подборка для тебя', Icons.today, const Color(0xFFB78BFF), () {\n              if (picks.isNotEmpty) {\n                _playOrToggleTrack(picks.first);\n              }\n            }),
+            _homeQuickCard('Плейлист дня', 'Подборка для тебя', Icons.today, const Color(0xFFB78BFF), () {
+              if (picks.isNotEmpty) {
+                _playOrToggleTrack(picks.first);
+              }
+            }),
             _homeQuickCard('Мне нравится', '${_favorites.length} треков', Icons.favorite, const Color(0xFFFF6A87), () => _reinventionSelectTab(2)),
           ]),
         title('Новые релизы', action: 'Все', onTap: () => _reinventionSelectTab(1)),
@@ -4846,7 +4858,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 tooltip: 'Действия с выбранными треками',
                 onSelected: (action) {
                   if (action == 'play') {
-                _playSelectedPlaylistTracks(activeName!);
+                _playSelectedPlaylistTracks(activeName);
               }
                   if (action == 'queue') {
                 _addSelectedTracksToQueue(activeName!);
@@ -6112,11 +6124,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ]),
           ),
           ValueListenableBuilder<Duration>(valueListenable: _positionNotifier, builder: (context, position, _) {
-            if (radio) return Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 5), child: Row(children: [
+            if (radio) {
+              return Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 5), child: Row(children: [
               const Icon(Icons.radio_rounded, size: 11, color: Color(0xFFFFD34E)),
               const SizedBox(width: 5), const Text('LIVE', style: TextStyle(color: Color(0xFFFFD34E), fontSize: 7, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
               const Spacer(), Text(_formatDuration(position), style: const TextStyle(color: Color(0xFF858B95), fontSize: 8)),
             ]));
+            }
             final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
             final progress = (position.inMilliseconds / max).clamp(0.0, 1.0);
             return Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 1), child: Row(children: [
@@ -6161,50 +6175,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Widget _navigationItem(int index, IconData icon, String label) {
-    final selected = _selectedTab == index;
-    return Tooltip(
-      message: _sidebarCollapsed ? label : '',
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 7 : 9, vertical: 2),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(7),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            dense: true,
-            minLeadingWidth: 22,
-            contentPadding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed ? 14 : 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-            selected: selected,
-            selectedTileColor: _accent.withValues(alpha: .14),
-            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF7FA5B0)),
-            title: _sidebarCollapsed ? null : Text(label, style: TextStyle(
-              fontSize: 12,
-              color: selected ? Colors.white : const Color(0xFFB2BECC),
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            )),
-            onTap: () {
-              if (index == 1 &&
-                  (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
-                _closeArtistPage();
-                return;
-              }
-              setState(() {
-               _selectedTab = index;
-               if (index == 2) {
-                 _activePlaylistName = null;
-                 _playlistSelectionMode = false;
-                 _selectedPlaylistTrackIds.clear();
-                 _librarySearchQuery = '';
-                 _librarySearchController.clear();
-               }
-              });
-            },
-          ),
-        ),
-      ),
-    );
+  void _reinventionSelectTab(int index) {
+    if (index < 0 || index > 5) return;
+    setState(() {
+      _selectedTab = index;
+      if (index != 1) {
+        _searchController.clear();
+      }
+      if (index != 2) {
+        _librarySearchController.clear();
+      }
+    });
   }
 
   Widget _reinventionNav(int index, IconData icon, String label, {bool compact = false}) {
