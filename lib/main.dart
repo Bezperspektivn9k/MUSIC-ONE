@@ -4128,6 +4128,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
   }
 
+  Future<void> _showProfileImage(String url) async {
+    if (url.trim().isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF151410),
+        insetPadding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 760),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 8), child: Row(children: [
+              const Expanded(child: Text('Просмотр изображения', style: TextStyle(fontWeight: FontWeight.w800))),
+              IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
+            ])),
+            Flexible(child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => _coverPlaceholder()))),
+            const SizedBox(height: 14),
+          ]),
+        ),
+      ),
+    );
+  }
+
   bool _isArtistCollaboration(MusicTrack track, MusicArtist artist) {
     final credit = track.artist.toLowerCase();
     final name = artist.name.toLowerCase();
@@ -6558,67 +6581,138 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   );
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-    final desktop = defaultTargetPlatform != TargetPlatform.android && constraints.maxWidth >= 820;
-    final pageTitle = _catalogDetailArtist?.name ?? _catalogDetailAlbum?.name ??
-      const ['Обзор', 'Открытия', 'Коллекция', 'Твой профиль', 'Настройки', 'Радио']
-        .elementAt(_selectedTab.clamp(0, 5).toInt());
-    return MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
-      child: Scaffold(
-        backgroundColor: const Color(0xFF090A0D),
-        body: SafeArea(child: Row(children: [
-          if (desktop) _reinventionSidebar(),
-          Expanded(child: Column(children: [
-            Container(
-              height: desktop ? 76 : 66,
-              padding: EdgeInsets.symmetric(horizontal: desktop ? 34 : 18),
-              decoration: const BoxDecoration(
-                color: Color(0xFF090A0D),
-                border: Border(bottom: BorderSide(color: Color(0xFF292D35))),
-              ),
-              child: Row(children: [
-                if (!desktop) ...[
-                  Container(
-                    width: 29, height: 29,
-                    decoration: BoxDecoration(color: const Color(0xFFD7FF45), borderRadius: BorderRadius.circular(6)),
-                    child: const Icon(Icons.equalizer_rounded, color: Color(0xFF11130B), size: 20),
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = defaultTargetPlatform != TargetPlatform.android &&
+            constraints.maxWidth >= 820;
+        final pageTitle = _catalogDetailArtist?.name ??
+            _catalogDetailAlbum?.name ??
+            const ['Обзор', 'Открытия', 'Коллекция', 'Твой профиль', 'Настройки', 'Радио']
+                .elementAt(_selectedTab.clamp(0, 5).toInt());
+
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(_uiScale),
+          ),
+          child: Scaffold(
+            backgroundColor: const Color(0xFF090A0D),
+            body: SafeArea(
+              child: Row(
+                children: [
+                  if (desktop) _reinventionSidebar(),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          height: desktop ? 76 : 66,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: desktop ? 34 : 18,
+                          ),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF090A0D),
+                            border: Border(
+                              bottom: BorderSide(color: Color(0xFF292D35)),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              if (!desktop) ...[
+                                Container(
+                                  width: 29,
+                                  height: 29,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD7FF45),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Icon(
+                                    Icons.equalizer_rounded,
+                                    color: Color(0xFF11130B),
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      pageTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: desktop ? 21 : 18,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: -.6,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    const Text(
+                                      'YOUR SOUND. YOUR WORLD.',
+                                      style: TextStyle(
+                                        color: Color(0xFF858B95),
+                                        fontSize: 8,
+                                        letterSpacing: 1.8,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!desktop)
+                                IconButton(
+                                  onPressed: () => _reinventionSelectTab(4),
+                                  icon: const Icon(
+                                    Icons.tune_rounded,
+                                    color: Color(0xFFB8BEC8),
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: 'Открыть профиль',
+                                onPressed: () => _reinventionSelectTab(3),
+                                icon: CircleAvatar(
+                                  radius: 15,
+                                  backgroundColor: const Color(0xFFD7FF45),
+                                  child: Text(
+                                    _displayName.trim().isEmpty
+                                        ? 'M'
+                                        : _displayName.trim().characters.first
+                                            .toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Color(0xFF11130B),
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: ClipRect(child: _currentPage()),
+                        ),
+                        if (desktop) _miniPlayer(),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 10),
                 ],
-                Expanded(child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: desktop ? 21 : 18, fontWeight: FontWeight.w900, letterSpacing: -.6)),
-                    const SizedBox(height: 3),
-                    const Text('YOUR SOUND. YOUR WORLD.', style: TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
-                  ],
-                )),
-                if (!desktop)
-                  IconButton(onPressed: () => _reinventionSelectTab(4), icon: const Icon(Icons.tune_rounded, color: Color(0xFFB8BEC8))),
-                IconButton(
-                  tooltip: 'Открыть профиль',
-                  onPressed: () => _reinventionSelectTab(3),
-                  icon: CircleAvatar(
-                    radius: 15,
-                    backgroundColor: const Color(0xFFD7FF45),
-                    child: Text(_displayName.trim().isEmpty ? 'M' : _displayName.trim().characters.first.toUpperCase(),
-                      style: const TextStyle(color: Color(0xFF11130B), fontWeight: FontWeight.w900, fontSize: 11)),
-                  ),
-                ),
-              ]),
+              ),
             ),
-            Expanded(child: ClipRect(child: _currentPage())),
-            if (desktop) _miniPlayer(),
-          ])),
-        ])),
-        bottomNavigationBar: desktop ? null : Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [_miniPlayer(), _reinventionMobileNav()],
-        ),
-      ),
+            bottomNavigationBar: desktop
+                ? null
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _miniPlayer(),
+                      _reinventionMobileNav(),
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 
