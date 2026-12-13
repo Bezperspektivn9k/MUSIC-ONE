@@ -4050,12 +4050,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _homePage() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 1050;
         final tracks = _popular.take(wide ? 10 : 6).toList();
-        final greeting = DateTime.now().hour < 12
-            ? 'Доброе утро'
-            : DateTime.now().hour < 18
-                ? 'Добрый день'
-                : 'Добрый вечер';
-
         Widget trackCard(MusicTrack track, {double width = 170}) => SizedBox(
               width: width,
               child: InkWell(
