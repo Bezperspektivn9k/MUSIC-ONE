@@ -1098,12 +1098,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final prefs = await SharedPreferences.getInstance();
       final savedAccent = prefs.getInt('music_one_accent');
       final savedTheme = prefs.getString('music_one_theme') ?? 'Signal';
+      final savedThemeSupported = const <String>['Signal', 'Violet', 'Ice', 'Amber', 'Rose', 'Emerald', 'Silver'].contains(savedTheme);
       if (!mounted) return;
       setState(() {
         // Migrate the previous default Nordic look to the new MUSIC ONE brand.
         final wasPreviousDefault = (savedTheme == 'Nordic' && savedAccent == const Color(0xFF91B8C8).toARGB32()) || (savedTheme == 'After Hours' && savedAccent == const Color(0xFFE54868).toARGB32());
         _accent = wasPreviousDefault ? defaultAccent : (savedAccent != null ? Color(savedAccent) : defaultAccent);
-        _themePreset = wasPreviousDefault || !const ['Signal', 'Violet', 'Ice', 'Amber', 'Rose', 'Emerald', 'Silver'].contains(savedTheme) ? 'Signal' : savedTheme;
+        _themePreset = wasPreviousDefault || !savedThemeSupported ? 'Signal' : savedTheme;
         _appLanguage = prefs.getString('music_one_language') ?? 'system';
         _compactMode = prefs.getBool('music_one_compact') ?? false;
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
