@@ -35,7 +35,7 @@ Future<void> main() async {
 }
 
 const String jamendoClientId = '426dc8d5';
-const Color defaultAccent = Color(0xFFE54868);
+const Color defaultAccent = Color(0xFF42D6E8);
 
 List<MusicTrack> buildPlaybackQueue({
   required Iterable<MusicTrack> source,
@@ -795,21 +795,21 @@ class MusicOneApp extends StatelessWidget {
           useMaterial3: true,
           brightness: Brightness.dark,
           fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF09070C),
+          scaffoldBackgroundColor: const Color(0xFF07131B),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
             brightness: Brightness.dark,
-            surface: const Color(0xFF130E18),
+            surface: const Color(0xFF0D2029),
           ).copyWith(
-            surfaceContainerLowest: const Color(0xFF09070C),
-            surfaceContainerLow: const Color(0xFF100B14),
-            surfaceContainer: const Color(0xFF19111D),
-            surfaceContainerHigh: const Color(0xFF241729),
-            outline: const Color(0xFF3A2638),
+            surfaceContainerLowest: const Color(0xFF07131B),
+            surfaceContainerLow: const Color(0xFF0A1A23),
+            surfaceContainer: const Color(0xFF102A34),
+            surfaceContainerHigh: const Color(0xFF173945),
+            outline: const Color(0xFF24505A),
           ),
-          dividerColor: const Color(0xFF392536).withValues(alpha: .72),
+          dividerColor: const Color(0xFF1E3E48).withValues(alpha: .72),
           cardTheme: CardThemeData(
-            color: const Color(0xFF17101B),
+            color: const Color(0xFF10242D),
             elevation: 0,
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
@@ -823,19 +823,19 @@ class MusicOneApp extends StatelessWidget {
             minVerticalPadding: 9,
           ),
           chipTheme: ChipThemeData(
-            backgroundColor: const Color(0xFF1B2531),
+            backgroundColor: const Color(0xFF122E39),
             selectedColor: defaultAccent.withValues(alpha: .17),
             side: BorderSide(color: Colors.white.withValues(alpha: .075)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
             labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
           ),
           dialogTheme: DialogThemeData(
-            backgroundColor: const Color(0xFF17212D),
+            backgroundColor: const Color(0xFF102A35),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           ),
           bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: Color(0xFF141E2A),
+            backgroundColor: Color(0xFF0E2630),
             surfaceTintColor: Colors.transparent,
             showDragHandle: true,
             dragHandleColor: Color(0xFF657487),
@@ -882,7 +882,7 @@ class MusicOneApp extends StatelessWidget {
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: const Color(0xFF111923),
+            fillColor: const Color(0xFF0E2933),
             contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
             hintStyle: const TextStyle(color: Color(0xFF8391A1), fontSize: 13),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
@@ -900,7 +900,7 @@ class MusicOneApp extends StatelessWidget {
           ),
           navigationBarTheme: NavigationBarThemeData(
             height: 74,
-            backgroundColor: const Color(0xFF0D141D),
+            backgroundColor: const Color(0xFF091D27),
             surfaceTintColor: Colors.transparent,
             indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
             labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
@@ -3975,7 +3975,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       constraints: const BoxConstraints(minHeight: 206),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF401525), Color(0xFF21101F), Color(0xFF100B16)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123F4B), Color(0xFF0D2834), Color(0xFF071923)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .30), blurRadius: 34, offset: const Offset(0, 14)), BoxShadow(color: _accent.withValues(alpha: .10), blurRadius: 34, spreadRadius: -8, offset: const Offset(0, 2))],
@@ -4319,7 +4319,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
               Material(
-                color: const Color(0xFF171512),
+                color: const Color(0xFF10242D),
                 borderRadius: BorderRadius.circular(5),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -4907,7 +4907,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: Icon(Icons.arrow_forward_rounded, color: _accent, size: 19),
               ),
               filled: true,
-              fillColor: const Color(0xFF171512),
+              fillColor: const Color(0xFF0E2933),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -4940,7 +4940,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   _searchController.text = query;
                   _runCatalogSearch(query);
                 },
-                backgroundColor: const Color(0xFF211F1B),
+                backgroundColor: const Color(0xFF14313B),
                 side: const BorderSide(color: Colors.white12),
               )).toList(),
             ),
@@ -5404,7 +5404,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           padding: const EdgeInsets.fromLTRB(17, 15, 12, 15),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [const Color(0xFF20251D), const Color(0xFF151713).withValues(alpha: .92)],
+              colors: [const Color(0xFF123B47), const Color(0xFF0A202A).withValues(alpha: .96)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -5857,6 +5857,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
             Wrap(spacing: 9, runSpacing: 9, children: [
               for (final entry in <String, Color>{
+                'Aurora': const Color(0xFF42D6E8),
                 'After Hours': const Color(0xFFE54868),
                 'XO Violet': const Color(0xFFB56CFF),
                 'Graphite': const Color(0xFFD7FF3F),
@@ -7001,7 +7002,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Container(
         margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF24111F), Color(0xFF120E18)]),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123B47), Color(0xFF0A202A)]),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _accent.withValues(alpha: .28), width: .9),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
@@ -7296,8 +7297,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 letterSpacing: 1.6, fontWeight: FontWeight.w800,
               )),
             ),
-          _navigationItem(0, Icons.home_rounded, 'Главная'),
-          _navigationItem(1, Icons.search_rounded, 'Поиск'),
+          _navigationItem(0, Icons.grid_view_rounded, 'Главная'),
+          _navigationItem(1, Icons.explore_rounded, 'Поиск'),
           _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
