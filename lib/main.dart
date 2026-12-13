@@ -3989,808 +3989,142 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
-  Widget _homePage() => LayoutBuilder(builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 1050;
-        final tracks = _popular.take(wide ? 10 : 6).toList();
-        final greeting = DateTime.now().hour < 12
-            ? 'Доброе утро'
-            : DateTime.now().hour < 18
-                ? 'Добрый день'
-                : 'Добрый вечер';
+  Widget _homePage() {
+    final featured = _popular.isNotEmpty ? _popular.first : (_newReleases.isNotEmpty ? _newReleases.first : null);
+    final recent = _recentTracks.take(6).toList();
+    final discovery = (_personalRecommendations.isNotEmpty ? _personalRecommendations : _newReleases).take(8).toList();
 
-        Widget trackCard(MusicTrack track, {double width = 170}) => SizedBox(
-              width: width,
-              child: InkWell(
-                onTap: () => _openAlbumFromTrack(track),
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _openAlbumFromTrack(track),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: Stack(fit: StackFit.expand, children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(15),
-                          child: track.image.isNotEmpty
-                              ? Image.network(track.image, fit: BoxFit.cover,
-                    cacheWidth: 320,
-                    cacheHeight: 320,
-                                  errorBuilder: (context, error, stack) => _coverPlaceholder())
-                              : _coverPlaceholder(),
-                        ),
-                        Positioned(
-                          right: 8,
-                          bottom: 8,
-                          child: Material(
-                            color: _accent,
-                            shape: const CircleBorder(),
-                            elevation: 5,
-                            child: IconButton(
-                              tooltip: _currentTrack?.id == track.id && _isPlaying
-                                  ? 'Пауза'
-                                  : 'Воспроизвести',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(width: 38, height: 38),
-                              iconSize: 23,
-                              color: Colors.black,
-                              onPressed: () => _playOrToggleTrack(track),
-                              icon: Icon(
-                                _currentTrack?.id == track.id && _isPlaying
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          top: 5,
-                          right: 5,
-                          child: Material(
-                            color: Colors.black.withValues(alpha: .62),
-                            shape: const CircleBorder(),
-                            child: IconButton(
-                              tooltip: 'Действия с треком',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-                              icon: const Icon(Icons.more_horiz_rounded, color: Colors.white, size: 19),
-                              onPressed: () => _showTrackActions(track),
-                            ),
-                          ),
-                        ),
-                        ]),
-                      ),
-                    ),
-                    const SizedBox(height: 11),
-                    Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.15,
-                        )),
-                    const SizedBox(height: 3),
-                    InkWell(
-                      onTap: () => _openArtistFromTrack(track),
-                      child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: _accent,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.05,
-                        )),
-                    ),
-                    const SizedBox(height: 2),
-                    InkWell(
-                      onTap: () => _openAlbumFromTrack(track),
-                      child: Text(track.album.trim().isNotEmpty ? track.album : 'Открыть релиз',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white60,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0.05,
-                        )),
-                    ),
-                  ]),
-                ),
-              ),
-            );
-
-        Widget shelfTitle(
-          String title, {
-          String? trailing,
-          VoidCallback? onTap,
-          VoidCallback? onPlayAll,
-          VoidCallback? onShuffle,
-          VoidCallback? onRefresh,
-        }) => Padding(
-              padding: const EdgeInsets.only(bottom: 13),
-              child: Row(children: [
-                Flexible(child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.65),
-                )),
-                const SizedBox(width: 7),
-                if (trailing != null)
-                  Expanded(child: Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFF71929A), fontSize: 10))),
-                if (onRefresh != null)
-                  IconButton(
-                    tooltip: 'Обновить подборку',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onRefresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 17),
-                  ),
-                const Spacer(),
-                if (onTap != null)
-                  IconButton(
-                    tooltip: 'Показать все',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: onTap,
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                  ),
-              ]),
-            );
-
-        return ListView(
-          padding: EdgeInsets.fromLTRB(wide ? 38 : 18, 28, wide ? 38 : 18, 42),
-          children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                 Text('MUSIC ONE  /  YOUR SOUND', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
-                 const SizedBox(height: 8),
-                 Text('$greeting, $_displayName.', style: TextStyle(fontSize: wide ? 35 : 28, height: 1.04, fontWeight: FontWeight.w900, letterSpacing: -1.25)),
-                 const SizedBox(height: 5),
-                 const Text('Музыка под твой сегодняшний ритм', style: TextStyle(color: Color(0xFF969188), fontSize: 12)),
-               ])),
-              if (_loading)
-                SizedBox(width: 18, height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: _accent))
-              else
-                IconButton(tooltip: 'Обновить каталог', onPressed: _loadPopular,
-                  icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
-            ]),
-            if (_popular.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              _featuredHomeCard(_popular.first, wide: wide),
-            ],
-            const SizedBox(height: 17),
-            Material(
-              color: const Color(0xFF17101B),
-               borderRadius: BorderRadius.circular(15),
-               child: InkWell(
-                 onTap: () => setState(() => _selectedTab = 1),
-                 borderRadius: BorderRadius.circular(15),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
-                   child: Row(children: [
-                     Container(width: 34, height: 34, decoration: BoxDecoration(color: _accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.search_rounded, color: _accent, size: 19)),
-                    const SizedBox(width: 11),
-                    const Expanded(child: Text('Что хочешь послушать?', style: TextStyle(
-                      color: Color(0xFFAAA49A), fontSize: 13))),
-                    const Icon(Icons.arrow_forward_rounded, color: Colors.white38, size: 17),
-                  ]),
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            Row(children: [
-              const Expanded(child: Text('СЛУШАЙ ПО НАСТРОЕНИЮ',
-                style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
-                  fontWeight: FontWeight.w800, letterSpacing: 1.6))),
-              TextButton.icon(
-                onPressed: _showMoodGenrePicker,
-                icon: Icon(Icons.tune_rounded, color: _accent, size: 14),
-                label: Text('ВЫБЕРИ СВОЁ', style: TextStyle(color: _accent,
-                  fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7)),
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              ),
-            ]),
-            const SizedBox(height: 11),
-            SizedBox(
-              height: 82,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final genre in <({String label, String query, IconData icon, Color color})>[
-                    (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded, color: Color(0xFF9B7048)),
-                    (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded, color: Color(0xFF914C4C)),
-                    (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded, color: Color(0xFF526E9A)),
-                    (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded, color: Color(0xFF80639A)),
-                    (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded, color: Color(0xFF8A7948)),
-                    (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded, color: Color(0xFF4F827D)),
-                    (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded, color: Color(0xFF637C65)),
-                    (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded, color: Color(0xFF777777)),
-                    (label: 'Метал', query: 'metal', icon: Icons.flash_on_rounded, color: Color(0xFF795B65)),
-                    (label: 'Инди', query: 'indie', icon: Icons.explore_rounded, color: Color(0xFF657D91)),
-                    (label: 'Альтернатива', query: 'alternative', icon: Icons.alt_route_rounded, color: Color(0xFF7D6650)),
-                    (label: 'R&B', query: 'r&b', icon: Icons.favorite_rounded, color: Color(0xFF98647B)),
-                    (label: 'Рэп', query: 'rap', icon: Icons.record_voice_over_rounded, color: Color(0xFF79669A)),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 9),
-                      child: Material(
-                        color: const Color(0xFF1A111C),
-                        borderRadius: BorderRadius.circular(13),
-                         clipBehavior: Clip.antiAlias,
-                         child: InkWell(
-                           borderRadius: BorderRadius.circular(13),
-                           onTap: () => _openGenre(genre.query),
-                          child: SizedBox(
-                            width: 116,
-                            child: Stack(children: [
-                              Positioned(right: -7, bottom: -13,
-                                child: Icon(genre.icon, size: 58,
-                                  color: _accent.withValues(alpha: .16))),
-                              Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Icon(genre.icon, size: 19, color: _accent),
-                                    Text(genre.label, maxLines: 1,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                  ],
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 21),
-            if (_newReleases.isNotEmpty) ...[
-              const SizedBox(height: 25),
-              shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
-                onPlayAll: () => _playCollection(_newReleases),
-                onShuffle: () => _playCollection(_newReleases, shuffle: true)),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: _newReleases.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_newReleases[index], width: wide ? 186 : 166))),
-            ],
-            if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
-              const SizedBox(height: 24),
-              Material(
-                color: const Color(0xFF171A20),
-                borderRadius: BorderRadius.circular(5),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(children: [
-                    Container(
-                      width: 52,
-              height: 52,
-                      decoration: BoxDecoration(
-                        color: _accent.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Icon(Icons.auto_awesome_rounded, color: _accent),
-                    ),
-                    const SizedBox(width: 13),
-                    const Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Собери свою музыкальную волну',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                        SizedBox(height: 4),
-                        Text('Выбери любимые жанры и исполнителей — главная станет персональнее.',
-                          style: TextStyle(color: Color(0xFF9A958B), fontSize: 11, height: 1.35)),
-                      ],
-                    )),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Настроить музыкальные вкусы',
-                      onPressed: () => setState(() => _selectedTab = 4),
-                      icon: Icon(Icons.arrow_forward_rounded, color: _accent),
-                    ),
-                  ]),
-                ),
-              ),
-            ],
-            if (_recentTracks.isNotEmpty) ...[
-              const SizedBox(height: 23),
-              shelfTitle(
-                'Недавно прослушано',
-                trailing: '${_recentTracks.length} ТРЕКОВ',
-                onPlayAll: () => _playCollection(_recentTracks),
-                onShuffle: () => _playCollection(_recentTracks, shuffle: true),
-              ),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _recentTracks.take(12).length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_recentTracks[index], width: wide ? 160 : 144),
-              )),
-            ],
-            if (_personalRecommendations.isNotEmpty) ...[
-              const SizedBox(height: 25),
-              shelfTitle(
-                'Подобрано для тебя',
-                trailing: 'ТВОИ МУЗЫКАЛЬНЫЕ ВКУСЫ',
-                onPlayAll: () => _playCollection(_personalRecommendations),
-                onShuffle: () => _playCollection(_personalRecommendations, shuffle: true),
-              ),
-              SizedBox(
-                height: 270,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _personalRecommendations.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) => trackCard(
-                    _personalRecommendations[index],
-                    width: wide ? 160 : 144,
-                  ),
-                ),
-              ),
-            ],
-            if (_dailyMix.isNotEmpty) ...[
-              const SizedBox(height: 25),
-              shelfTitle('Микс на сегодня', trailing: 'ОБНОВЛЯЕТСЯ КАЖДЫЙ ДЕНЬ',
-                onPlayAll: () => _playCollection(_dailyMix),
-                onShuffle: () => _playCollection(_dailyMix, shuffle: true)),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: _dailyMix.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_dailyMix[index], width: wide ? 160 : 144))),
-            ],
-            if (_monthlyMix.isNotEmpty) ...[
-              const SizedBox(height: 25),
-              shelfTitle('Подборка месяца', trailing: 'ОБНОВЛЯЕТСЯ РАЗ В МЕСЯЦ',
-                onPlayAll: () => _playCollection(_monthlyMix),
-                onShuffle: () => _playCollection(_monthlyMix, shuffle: true)),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal, itemCount: _monthlyMix.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_monthlyMix[index], width: wide ? 160 : 144))),
-            ],
-            for (final entry in _genreDiscoveries.entries)
-              if (entry.value.isNotEmpty) ...[
-                const SizedBox(height: 25),
-                shelfTitle('Больше из жанра «${_genreLabel(entry.key)}»',
-                  trailing: 'НОВОЕ ДЛЯ ТЕБЯ',
-                  onPlayAll: () => _playCollection(entry.value),
-                  onShuffle: () => _playCollection(entry.value, shuffle: true)),
-                SizedBox(height: 270, child: ListView.separated(
-                  scrollDirection: Axis.horizontal, itemCount: entry.value.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) => trackCard(entry.value[index], width: wide ? 160 : 144))),
-              ],
-            if (_showPopularShelf && _popular.isNotEmpty) ...[
-              const SizedBox(height: 27),
-              shelfTitle(
-                'Популярное сейчас',
-                trailing: 'JAMENDO',
-                onTap: () => setState(() => _selectedTab = 1),
-                onPlayAll: () => _playCollection(tracks),
-                onShuffle: () => _playCollection(tracks, shuffle: true),
-              ),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: tracks.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(tracks[index], width: wide ? 160 : 144),
-              )),
-            ],
-            if (_showFavoritesShelf && _favorites.isNotEmpty) ...[
-              const SizedBox(height: 13),
-              shelfTitle(
-                'Твоя коллекция',
-                trailing: '${_favorites.length} ТРЕКОВ',
-                onTap: () => setState(() => _selectedTab = 2),
-                onPlayAll: () => _playCollection(_favorites),
-                onShuffle: () => _playCollection(_favorites, shuffle: true),
-              ),
-              SizedBox(height: 270, child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _favorites.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 13),
-                itemBuilder: (context, index) => trackCard(_favorites[index], width: wide ? 160 : 144),
-              )),
-            ],
-          ],
-        );
-      });
-
-  Future<void> _showProfileImage(String url) async {
-    if (url.trim().isEmpty) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => Dialog(
-        backgroundColor: const Color(0xFF151410),
-        insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760, maxHeight: 760),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(18, 12, 8, 8), child: Row(children: [
-              const Expanded(child: Text('Просмотр изображения', style: TextStyle(fontWeight: FontWeight.w800))),
-              IconButton(onPressed: () => Navigator.pop(dialogContext), icon: const Icon(Icons.close_rounded)),
-            ])),
-            Flexible(child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => _coverPlaceholder()))),
-            const SizedBox(height: 14),
-          ]),
-        ),
-      ),
+    Widget cover(MusicTrack track, {double size = 54}) => ClipRRect(
+      borderRadius: BorderRadius.circular(7),
+      child: SizedBox(width: size, height: size,
+        child: track.image.isEmpty
+          ? Container(color: const Color(0xFF252A32), child: const Icon(Icons.music_note_rounded, color: Color(0xFFD7FF45)))
+          : Image.network(track.image, fit: BoxFit.cover, errorBuilder: (_, _, _) =>
+              Container(color: const Color(0xFF252A32), child: const Icon(Icons.music_note_rounded, color: Color(0xFFD7FF45))))),
     );
-  }
 
-  bool _isArtistCollaboration(MusicTrack track, MusicArtist artist) {
-    final credit = track.artist.toLowerCase();
-    final name = artist.name.toLowerCase();
-    return credit.contains(' feat') || credit.contains(' ft.') || credit.contains(' featuring ') ||
-        credit.contains(' & ') || credit.contains(' x ') || credit.contains(',') ||
-        (name.isNotEmpty && credit.contains(name) && credit.trim() != name);
-  }
-
-  Widget _profileTabButton(String label, int index) => Expanded(
-    child: InkWell(
-      onTap: () => setState(() => _artistProfileTab = index),
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        decoration: BoxDecoration(
-          color: _artistProfileTab == index ? _accent.withValues(alpha: .16) : Colors.white.withValues(alpha: .035),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _artistProfileTab == index ? _accent.withValues(alpha: .65) : Colors.white12)),
-        child: Center(child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800,
-          color: _artistProfileTab == index ? _accent : Colors.white70))),
-      ),
-    ),
-  );
-
-  Widget _artistPage(MusicArtist artist) {
-    final followed = _preferredArtists.any((saved) => saved.id == artist.id);
-    final tracks = _searchResults;
-    final addedTracks = _favorites.where((track) => track.artistId == artist.id ||
-      (track.artistId.isEmpty && track.artist.toLowerCase().contains(artist.name.toLowerCase()))).toList();
-    final filteredTracks = tracks.where((track) {
-      final collaboration = _isArtistCollaboration(track, artist);
-      if (_artistTrackFilter == 'solo') return !collaboration;
-      if (_artistTrackFilter == 'featured') return collaboration;
-      return true;
-    }).toList();
-    final newAlbums = _artistAlbumResults.where((album) {
-      final date = DateTime.tryParse(album.releaseDate);
-      return date != null && DateTime.now().difference(date).inDays >= 0 &&
-        DateTime.now().difference(date).inDays <= 7;
-    }).take(2).toList();
-    final visibleAlbums = _artistAlbumResults.take(_artistAlbumsVisibleLimit).toList();
-    final visibleSimilarArtists = _similarArtistResults.take(_similarArtistsVisibleLimit).toList();
-    final isWide = MediaQuery.sizeOf(context).width >= 1000;
-    Widget releasePanel() => Container(
-      width: isWide ? 290 : double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _accent.withValues(alpha: .09),
-        borderRadius: BorderRadius.circular(18), border: Border.all(color: _accent.withValues(alpha: .35))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(Icons.fiber_new_rounded, color: _accent), const SizedBox(width: 8),
-          const Expanded(child: Text('НОВЫЙ РЕЛИЗ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1)))]),
-        const SizedBox(height: 12),
-        if (newAlbums.isEmpty)
-          const Text('Новых релизов за последние 7 дней пока нет.',
-            style: TextStyle(color: Colors.white60, fontSize: 12))
-        else
-          ...newAlbums.map((album) => InkWell(
-            onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
-            child: Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 64, height: 64,
-                child: album.image.isNotEmpty ? GestureDetector(
-                  onTap: () => _showProfileImage(album.image),
-                  child: Image.network(album.image, fit: BoxFit.cover,
-                    cacheWidth: 160,
-                    cacheHeight: 160,
-                    errorBuilder: (_, _, _) => _coverPlaceholder()))
-                  : _coverPlaceholder())),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(album.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(album.releaseDate, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-              ])),
-            ])),
-          )),
+    Widget sectionHeading(String eyebrow, String title, {VoidCallback? action}) => Padding(
+      padding: const EdgeInsets.only(bottom: 16, top: 30),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(eyebrow.toUpperCase(), style: const TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 5),
+          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+        ])),
+        if (action != null) TextButton(onPressed: action, child: const Text('СМОТРЕТЬ ВСЁ', style: TextStyle(fontSize: 9, letterSpacing: 1.1))),
       ]),
     );
-    Widget tracksSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Expanded(child: Text('ТРЕКИ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-        Text('${filteredTracks.length}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
-      ]),
-      const SizedBox(height: 10),
-      Wrap(spacing: 7, children: [
-        for (final option in [('all', 'Все'), ('solo', 'Сольные'), ('featured', 'С участием')])
-          ChoiceChip(label: Text(option.$2), selected: _artistTrackFilter == option.$1,
-            onSelected: (_) => setState(() => _artistTrackFilter = option.$1)),
-      ]),
-      const SizedBox(height: 10),
-      if (_catalogLoading && tracks.isEmpty)
-        const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
-      else if (_catalogError != null && tracks.isEmpty)
-        _messageState('Не удалось загрузить треки', _catalogError!)
-      else if (filteredTracks.isEmpty)
-        _messageState('Нет композиций в этом фильтре', 'Попробуй выбрать другой вариант.')
-      else
-        _trackContent(filteredTracks, showCatalogHeader: false),
-    ]);
-    Widget albumsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('АЛЬБОМЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      const SizedBox(height: 10),
-      if (_artistAlbumsLoading)
-        const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
-      else if (_artistAlbumsError != null)
-        _messageState('Не удалось загрузить альбомы', _artistAlbumsError!)
-      else if (_artistAlbumResults.isEmpty)
-        _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
-      else ...[
-        ...visibleAlbums.map((album) => Card(color: const Color(0xFF171A20), child: ListTile(
-          leading: GestureDetector(
-            onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
-            child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
-              child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover,
-                    cacheWidth: 144,
-                    cacheHeight: 144,
-                errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
-          ),
-          title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(album.releaseDate.isEmpty ? album.artist : '${album.artist} · ${album.releaseDate}',
-            maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: 'Воспроизвести альбом по порядку',
-              onPressed: () => _playAlbum(album),
-              icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 29),
-            ),
-            Icon(Icons.chevron_right_rounded, color: _accent),
-          ]),
-          onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
-        ))),
-        if (_artistAlbumResults.length > visibleAlbums.length)
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: () => setState(() => _artistAlbumsVisibleLimit = (_artistAlbumsVisibleLimit + 6).clamp(0, _artistAlbumResults.length).toInt()),
-            icon: const Icon(Icons.expand_more_rounded),
-            label: Text('Показать ещё альбомы (${_artistAlbumResults.length - visibleAlbums.length})'),
-          )),
-      ],
-    ]);
-    Widget clipsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('КЛИПЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      const SizedBox(height: 12),
-      _messageState('Видеоклипы пока не индексируются', 'Jamendo предоставляет аудиокаталог, но не отдаёт проверенный список официальных клипов.'),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/results?search_query=${Uri.encodeComponent(artist.name)}+official+channel&sp=EgIQAg%253D%253D'), mode: LaunchMode.externalApplication),
-        icon: const Icon(Icons.ondemand_video_rounded), label: const Text('Найти клипы на YouTube')),
-    ]);
-    Widget addedSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('ДОБАВЛЕННОЕ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      const SizedBox(height: 10),
-      if (addedTracks.isEmpty)
-        _messageState('Пока ничего не добавлено', 'Треки этого исполнителя, добавленные в избранное, появятся здесь.')
-      else
-        _trackContent(addedTracks, showCatalogHeader: false),
-    ]);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-      children: [
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: _closeArtistPage, icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к поиску'))),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity, padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .34), const Color(0xFF171A20), const Color(0xFF171A20)]),
-            border: Border.all(color: _accent.withValues(alpha: .3))),
-          child: Column(children: [
-            GestureDetector(
-              onTap: artist.image.isEmpty ? null : () => _showProfileImage(artist.image),
-              child: Stack(alignment: Alignment.bottomRight, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(100), child: SizedBox(width: 154, height: 154,
-                  child: artist.image.isNotEmpty ? Image.network(artist.image, fit: BoxFit.cover,
-                    cacheWidth: 320,
-                    cacheHeight: 320,
-                    errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
-                if (artist.image.isNotEmpty) CircleAvatar(radius: 17, backgroundColor: _accent,
-                  child: const Icon(Icons.zoom_in_rounded, color: Colors.black, size: 19)),
-              ]),
-            ),
-            const SizedBox(height: 17),
-            Text('СТРАНИЦА ИСПОЛНИТЕЛЯ', style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.7)),
-            const SizedBox(height: 7),
-            Text(artist.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 5),
-            const Text('Музыкальный каталог · Jamendo', style: TextStyle(color: Colors.white54, fontSize: 12)),
-            if (artist.website.trim().isNotEmpty || artist.shareUrl.trim().isNotEmpty || artist.shortUrl.trim().isNotEmpty) ...[
-              const SizedBox(height: 13),
-              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-                if (artist.website.trim().isNotEmpty) _artistExternalLink('Официальный сайт', artist.website),
-                if (artist.shareUrl.trim().isNotEmpty) _artistExternalLink('Страница Jamendo', artist.shareUrl),
-                if (artist.shortUrl.trim().isNotEmpty) _artistExternalLink('Профиль артиста', artist.shortUrl),
-              ]),
-            ],
-            const SizedBox(height: 17),
-            Wrap(alignment: WrapAlignment.center, spacing: 9, runSpacing: 8, children: [
-              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
-                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать все')),
-              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
-                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
-              OutlinedButton.icon(onPressed: () => _togglePreferredArtist(artist),
-                icon: Icon(followed ? Icons.star_rounded : Icons.star_border_rounded),
-                label: Text(followed ? 'В любимых' : 'Следить')),
-            ]),
-          ]),
-        ),
-        const SizedBox(height: 20),
-        Row(children: [
-          _profileTabButton('Треки', 0), const SizedBox(width: 8),
-          _profileTabButton('Клипы', 1), const SizedBox(width: 8),
-          _profileTabButton('Добавленное', 2),
+
+    Widget trackRow(MusicTrack track, int index) => InkWell(
+      onTap: () => _playOrToggleTrack(track),
+      borderRadius: BorderRadius.circular(7),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 7),
+        child: Row(children: [
+          SizedBox(width: 22, child: Text('\${index + 1}'.padLeft(2, '0'), style: const TextStyle(color: Color(0xFF686F7A), fontSize: 10, fontFeatures: [FontFeature.tabularFigures()]))),
+          cover(track, size: 44),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF858B95))),
+          ])),
+          if (_currentTrack?.id == track.id && _isPlaying)
+            const Icon(Icons.graphic_eq_rounded, color: Color(0xFFD7FF45), size: 17)
+          else
+            IconButton(tooltip: 'Воспроизвести', onPressed: () => _playOrToggleTrack(track), icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFFD7FF45), size: 20)),
+          IconButton(tooltip: 'Ещё', onPressed: () => _showTrackActions(track), icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF858B95), size: 18)),
         ]),
-        const SizedBox(height: 16),
-        if (_artistProfileTab == 0)
-          LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth >= 760) {
-              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Column(children: [tracksSection(), const SizedBox(height: 22), albumsSection()])),
-                const SizedBox(width: 18),
-                releasePanel(),
-              ]);
-            }
-            return Column(children: [releasePanel(), const SizedBox(height: 18), tracksSection(), const SizedBox(height: 22), albumsSection()]);
-          })
-        else if (_artistProfileTab == 1) clipsSection()
-        else addedSection(),
-        const SizedBox(height: 24),
-        const Text('ПОХОЖИЕ ИСПОЛНИТЕЛИ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-        const SizedBox(height: 10),
-        if (_similarArtistsLoading)
-          const Center(child: CircularProgressIndicator())
-        else if (_similarArtistResults.isEmpty)
-          _messageState('Похожие исполнители не найдены', 'Каталог пока не вернул совпадения по жанровым тегам.')
-        else ...[
-          Wrap(spacing: 12, runSpacing: 12, children: visibleSimilarArtists.map((similar) => SizedBox(width: 150,
-            child: InkWell(
-              onTap: () => _openCatalogTracks(() => _service.getArtistTracks(similar.id, artistName: similar.name), similar.name, artist: similar),
-              borderRadius: BorderRadius.circular(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 150, height: 150,
-                  child: similar.image.isNotEmpty ? Image.network(similar.image, fit: BoxFit.cover,
-                    cacheWidth: 320,
-                    cacheHeight: 320,
-                    errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
-                const SizedBox(height: 6),
-                Text(similar.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-              ]),
-            ))).toList()),
-          if (_similarArtistResults.length > visibleSimilarArtists.length)
-            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-              onPressed: () => setState(() => _similarArtistsVisibleLimit = (_similarArtistsVisibleLimit + 4).clamp(0, _similarArtistResults.length).toInt()),
-              icon: const Icon(Icons.expand_more_rounded),
-              label: Text('Показать ещё (${_similarArtistResults.length - visibleSimilarArtists.length})'),
-            )),
-        ],
-      ],
+      ),
     );
-  }
 
-  Widget _artistExternalLink(String label, String url) => OutlinedButton.icon(
-    onPressed: () async {
-      final uri = Uri.tryParse(url.trim());
-      if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
-        await Clipboard.setData(ClipboardData(text: url));
-        if (mounted) _showMessage('Ссылка скопирована: $label');
-        return;
-      }
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) _showMessage('Не удалось открыть ссылку. Она скопирована.');
-      if (!opened) await Clipboard.setData(ClipboardData(text: url));
-    },
-    icon: const Icon(Icons.open_in_new_rounded, size: 15),
-    label: Text(label),
-  );
-
-  Widget _albumPage(MusicAlbum album) {
-    final tracks = _searchResults;
-    final date = album.releaseDate.trim();
-    final artist = album.artist.trim();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-      children: [
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: _closeArtistPage,
-          icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к каталогу'))),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .28), const Color(0xFF171A20)]),
-            border: Border.all(color: _accent.withValues(alpha: .24))),
-          child: Column(children: [
-            GestureDetector(
-              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
-              child: ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
-                width: 190, height: 190,
-                child: album.image.isNotEmpty
-                  ? Image.network(album.image, fit: BoxFit.cover,
-                    cacheWidth: 384,
-                    cacheHeight: 384,
-                      errorBuilder: (_, _, _) => _coverPlaceholder())
-                  : _coverPlaceholder())),
-            ),
-            const SizedBox(height: 17),
-            Text(album.id.isEmpty ? 'СИНГЛ / ОТДЕЛЬНЫЙ РЕЛИЗ' : 'АЛЬБОМ',
-              style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
-            const SizedBox(height: 8),
-            Text(album.name, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-            if (artist.isNotEmpty) ...[
-              const SizedBox(height: 7),
-              InkWell(
-                onTap: () {
-                  final matching = tracks.isNotEmpty ? tracks.first : null;
-                  if (matching != null) {
-                    _openArtistFromTrack(matching);
-                  } else if (album.artistId.isNotEmpty) {
-                    final artistInfo = MusicArtist(
-                      id: album.artistId,
-                      name: artist,
-                      image: '',
-                    );
-                    unawaited(_openCatalogTracks(
-                      () => _service.getArtistTracks(album.artistId, artistName: artist),
-                      artist,
-                      artist: artistInfo,
-                    ));
-                  }
-                },
-                child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(date.isNotEmpty ? 'Дата релиза: $date' : 'Дата релиза не указана в каталоге',
-              style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            const SizedBox(height: 15),
-            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
-                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать')),
-              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
-                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
-            ]),
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 980;
+      final horizontal = wide ? 38.0 : 18.0;
+      return ListView(
+        padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 48),
+        children: [
+          Row(children: [
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('MONDAY / SUNDAY / EVERYWHERE', style: TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w800)),
+              SizedBox(height: 9),
+              Text('Твой звук.\nБез границ.', style: TextStyle(fontSize: 42, height: .98, fontWeight: FontWeight.w900, letterSpacing: -2.1)),
+            ])),
+            if (wide) Container(width: 120, height: 120,
+              decoration: BoxDecoration(border: Border.all(color: const Color(0xFF343943)), borderRadius: BorderRadius.circular(60)),
+              child: const Center(child: Icon(Icons.graphic_eq_rounded, color: Color(0xFFD7FF45), size: 48))),
           ]),
-        ),
-        const SizedBox(height: 22),
-        Text('ТРЕКИ РЕЛИЗА · ${tracks.length}',
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-        const SizedBox(height: 10),
-        if (_catalogLoading && tracks.isEmpty)
-          const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
-        else if (_catalogError != null && tracks.isEmpty)
-          _messageState('Не удалось загрузить релиз', _catalogError!)
-        else if (tracks.isEmpty)
-          _messageState('Треков пока нет', 'Каталог не вернул композиции этого релиза.')
-        else
-          _trackContent(tracks, showCatalogHeader: false),
-        if (album.shareUrl.trim().isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _artistExternalLink('Открыть страницу релиза', album.shareUrl),
+          const SizedBox(height: 28),
+          if (featured != null)
+            InkWell(
+              onTap: () => _playOrToggleTrack(featured),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 210),
+                decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(10), border: Border.all(color: const Color(0xFF343943))),
+                clipBehavior: Clip.antiAlias,
+                child: Row(children: [
+                  Expanded(flex: 5, child: Padding(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Text('ВЫБОР РЕДАКЦИИ / 001', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 14),
+                      Text(featured.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 25, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -.9)),
+                      const SizedBox(height: 7),
+                      Text(featured.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF9BA1AB), fontSize: 12)),
+                      const SizedBox(height: 18),
+                      FilledButton.icon(onPressed: () => _playOrToggleTrack(featured), icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('СЛУШАТЬ')),
+                    ]),
+                  )),
+                  if (wide) Expanded(flex: 4, child: SizedBox.expand(
+                    child: featured.image.isEmpty
+                      ? Container(color: const Color(0xFF252A32), child: const Icon(Icons.album_rounded, size: 70, color: Color(0xFFD7FF45)))
+                      : Image.network(featured.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF252A32), child: Icon(Icons.album_rounded, size: 70))),
+                  )),
+                ]),
+              ),
+            )
+          else if (_loading)
+            const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))
+          else if (_error != null)
+            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+          sectionHeading('Твоя история', 'Продолжить прослушивание', action: () => _reinventionSelectTab(2)),
+          if (recent.isEmpty)
+            const Text('Здесь появятся композиции после первого прослушивания.', style: TextStyle(color: Color(0xFF858B95), fontSize: 12))
+          else
+            ...recent.asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
+          sectionHeading('Подобрано для тебя', 'Найди следующий трек', action: () => _reinventionSelectTab(1)),
+          if (discovery.isEmpty)
+            const Text('Подборка появится, когда загрузится музыкальный каталог.', style: TextStyle(color: Color(0xFF858B95), fontSize: 12))
+          else
+            SizedBox(height: 190, child: ListView.separated(
+              scrollDirection: Axis.horizontal, itemCount: discovery.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final track = discovery[index];
+                return SizedBox(width: 138, child: InkWell(onTap: () => _playOrToggleTrack(track),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: SizedBox.expand(child: cover(track, size: 138))),
+                    const SizedBox(height: 9),
+                    Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                  ])),
+                );
+              },
+            )),
+          sectionHeading('Сейчас в ротации', 'Популярное'),
+          if (_popular.isEmpty && _loading)
+            const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+          else
+            ..._popular.take(10).toList().asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
+          if (_favorites.isNotEmpty) ...[
+            sectionHeading('Твоя коллекция', 'Избранное', action: () => _reinventionSelectTab(2)),
+            ..._favorites.take(4).toList().asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
+          ],
         ],
-      ],
-    );
+      );
+    });
   }
 
   Widget _searchPage() => _catalogDetailArtist != null
