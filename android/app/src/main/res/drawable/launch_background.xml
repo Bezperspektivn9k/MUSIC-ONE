@@ -3,4 +3,7 @@
     <item>
         <color android:color="#090A0D" />
     </item>
+    <item>
+        <bitmap android:gravity="center" android:src="@mipmap/ic_launcher" />
+    </item>
 </layer-list>
