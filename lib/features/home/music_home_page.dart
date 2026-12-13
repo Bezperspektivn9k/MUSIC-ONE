@@ -32,7 +32,7 @@ import '../../music_track.dart';
 import '../../offline_downloads.dart';
 import '../../recommendation_service.dart';
 
-const Color defaultAccent = Color(0xFFFFD34E);
+const Color defaultAccent = Color(0xFFFF6B35);
 
 class MusicHomePage extends StatefulWidget {
   const MusicHomePage({super.key});
