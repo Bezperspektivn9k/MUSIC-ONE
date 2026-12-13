@@ -3867,7 +3867,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       height: 82,
       padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 760 ? 18 : 34),
       decoration: BoxDecoration(
-        color: const Color(0xFF130910).withValues(alpha: .97),
+        color: const Color(0xFF0B0B0E).withValues(alpha: .97),
         border: Border(bottom: BorderSide(color: const Color(0xFF21101A).withValues(alpha: .72))),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, 6))],
       ),
@@ -6442,35 +6442,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _reinventionNav(int index, IconData icon, String label, {bool compact = false}) {
     final active = _selectedTab == index;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 12, vertical: 3),
-      child: InkWell(
-        onTap: () => _reinventionSelectTab(index),
-        borderRadius: BorderRadius.circular(8),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 48,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFFFF315B) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
-            children: [
-              Icon(icon, size: 19, color: active ? const Color(0xFF12070C) : const Color(0xFF8D929C)),
-              if (!compact) ...[
-                const SizedBox(width: 13),
-                Expanded(child: Text(label, style: TextStyle(
-                  color: active ? const Color(0xFF12070C) : const Color(0xFFB9BDC5),
-                  fontSize: 12, fontWeight: active ? FontWeight.w900 : FontWeight.w600,
-                  letterSpacing: .15,
-                ))),
-                if (active) const Icon(Icons.arrow_outward_rounded, size: 14, color: Color(0xFF12070C)),
-              ],
+      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 12, vertical: 2),
+      child: InkWell(onTap: () => _reinventionSelectTab(index), borderRadius: BorderRadius.circular(9),
+        child: AnimatedContainer(duration: const Duration(milliseconds: 160), height: compact ? 44 : 43,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 13),
+          decoration: BoxDecoration(color: active ? const Color(0xFFFFD34E).withValues(alpha: .13) : Colors.transparent,
+            borderRadius: BorderRadius.circular(9)),
+          child: Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
+            Icon(icon, size: 19, color: active ? const Color(0xFFFFD34E) : const Color(0xFF9A9AA3)),
+            if (!compact) ...[
+              const SizedBox(width: 13),
+              Expanded(child: Text(label, style: TextStyle(color: active ? Colors.white : const Color(0xFFB8B8C0),
+                fontSize: 12, fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
+              if (active) Container(width: 5, height: 5, decoration: const BoxDecoration(color: Color(0xFFFFD34E), shape: BoxShape.circle)),
             ],
-          ),
-        ),
-      ),
+          ]))),
     );
   }
 
@@ -6510,10 +6496,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     color: const Color(0xFF130910),
     padding: const EdgeInsets.fromLTRB(7, 8, 7, 7),
     child: SafeArea(top: false, child: Row(children: [
-      Expanded(child: _reinventionNav(0, Icons.dashboard_rounded, 'Обзор', compact: true)),
-      Expanded(child: _reinventionNav(1, Icons.travel_explore_rounded, 'Поиск', compact: true)),
-      Expanded(child: _reinventionNav(2, Icons.library_music_rounded, 'Коллекция', compact: true)),
-      Expanded(child: _reinventionNav(5, Icons.radar_rounded, 'Радио', compact: true)),
+      Expanded(child: _reinventionNav(0, Icons.home_filled, 'Главное', compact: true)),
+      Expanded(child: _reinventionNav(1, Icons.search_rounded, 'Поиск', compact: true)),
+      Expanded(child: _reinventionNav(2, Icons.favorite_rounded, 'Коллекция', compact: true)),
+      Expanded(child: _reinventionNav(5, Icons.radio_rounded, 'Радио', compact: true)),
       Expanded(child: _reinventionNav(3, Icons.person_rounded, 'Профиль', compact: true)),
     ])),
   );
@@ -6526,7 +6512,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             constraints.maxWidth >= 820;
         final pageTitle = _catalogDetailArtist?.name ??
             _catalogDetailAlbum?.name ??
-            const ['Обзор', 'Открытия', 'Коллекция', 'Твой профиль', 'Настройки', 'Радио']
+            const ['Главное', 'Поиск', 'Коллекция', 'Профиль', 'Настройки', 'Радио']
                 .elementAt(_selectedTab.clamp(0, 5).toInt());
 
         return MediaQuery(
@@ -6560,12 +6546,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                   width: 29,
                                   height: 29,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFF315B),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: const Color(0xFFFFD34E),
+                                    borderRadius: BorderRadius.circular(9),
                                   ),
                                   child: const Icon(
                                     Icons.equalizer_rounded,
-                                    color: Color(0xFF12070C),
+                                    color: Color(0xFF171717),
                                     size: 20,
                                   ),
                                 ),
@@ -6588,7 +6574,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                     ),
                                     const SizedBox(height: 3),
                                     const Text(
-                                      'YOUR SOUND. YOUR WORLD.',
+                                      'МУЗЫКА ДЛЯ ТЕБЯ',
                                       style: TextStyle(
                                         color: Color(0xFF858B95),
                                         fontSize: 8,
@@ -6612,14 +6598,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                 onPressed: () => _reinventionSelectTab(3),
                                 icon: CircleAvatar(
                                   radius: 15,
-                                  backgroundColor: const Color(0xFFFF315B),
+                                  backgroundColor: const Color(0xFFFFD34E),
                                   child: Text(
                                     _displayName.trim().isEmpty
                                         ? 'M'
                                         : _displayName.trim().characters.first
                                             .toUpperCase(),
                                     style: const TextStyle(
-                                      color: Color(0xFF12070C),
+                                      color: Color(0xFF171717),
                                       fontWeight: FontWeight.w900,
                                       fontSize: 11,
                                     ),
