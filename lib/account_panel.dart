@@ -139,17 +139,17 @@ class _AccountPanelState extends State<AccountPanel> {
     return Material(
       color: Colors.transparent,
       child: Container(
-      padding: EdgeInsets.all(compact ? 14 : 17),
+      padding: EdgeInsets.all(compact ? 13 : 17),
       decoration: BoxDecoration(
-        color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: accent.withValues(alpha: .17)),
+        color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF343943)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.cloud_done_rounded, color: accent, size: 22),
+          Icon(Icons.cloud_sync_rounded, color: const Color(0xFFD7FF45), size: 22),
           const SizedBox(width: 9),
           const Expanded(child: Text('АККАУНТ И СИНХРОНИЗАЦИЯ',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.5))),
           if (user != null) const Icon(Icons.verified_rounded, color: Color(0xFFD7FF45), size: 18),
         ]),
         const SizedBox(height: 9),
