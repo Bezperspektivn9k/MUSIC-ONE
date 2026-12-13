@@ -3628,7 +3628,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF0A202A),
+      backgroundColor: const Color(0xFF14161B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3866,7 +3866,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       height: 82,
       padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 760 ? 18 : 34),
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1119).withValues(alpha: .97),
+        color: const Color(0xFF0D0F13).withValues(alpha: .97),
         border: Border(bottom: BorderSide(color: const Color(0xFF263342).withValues(alpha: .72))),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .22), blurRadius: 22, offset: const Offset(0, 6))],
       ),
@@ -4332,7 +4332,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           padding: const EdgeInsets.fromLTRB(17, 15, 12, 15),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [const Color(0xFF123B47), const Color(0xFF0A202A).withValues(alpha: .96)],
+              colors: [const Color(0xFF20242C), const Color(0xFF14161B).withValues(alpha: .96)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -4799,7 +4799,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 InkWell(onTap: () { setState(() { _themePreset = entry.key; _accent = entry.value; }); _setAccent(entry.value); _saveAppearance(); },
                   borderRadius: BorderRadius.circular(8),
                   child: Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-                    decoration: BoxDecoration(color: const Color(0xFF211F1B), borderRadius: BorderRadius.circular(8),
+                    decoration: BoxDecoration(color: const Color(0xFF20242C), borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: _themePreset == entry.key ? entry.value : Colors.white12)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [CircleAvatar(radius: 6, backgroundColor: entry.value), const SizedBox(width: 7), Text(entry.key, style: const TextStyle(fontSize: 11))]))),
             ]),
@@ -5261,7 +5261,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [_accent.withValues(alpha: .16), const Color(0xFF12303A), const Color(0xFF151411)],
+                colors: [_accent.withValues(alpha: .16), const Color(0xFF12303A), const Color(0xFF101217)],
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: _accent.withValues(alpha: .20)),
@@ -5279,7 +5279,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       height: compact ? 204 : 244,
                         child: Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFF25251F),
+                          color: const Color(0xFF252A32),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: Colors.white.withValues(alpha: .08)),
                           image: _profileBannerPath.isNotEmpty && File(_profileBannerPath).existsSync()
@@ -5302,8 +5302,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                                         end: Alignment.bottomRight,
                                         colors: [
                                           _accent.withValues(alpha: .25),
-                                          const Color(0xFF25251F),
-                                          const Color(0xFF171A17),
+                                          const Color(0xFF252A32),
+                                          const Color(0xFF14161B),
                                         ],
                                       ),
                                     ),
@@ -5930,7 +5930,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Container(
         margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123B47), Color(0xFF0A202A)]),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF20242C), Color(0xFF14161B)]),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _accent.withValues(alpha: .28), width: .9),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
@@ -6170,7 +6170,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _desktopSidebar() => Container(
         width: _sidebarCollapsed ? 66 : _sidebarWidth,
         decoration: const BoxDecoration(
-          color: Color(0xFF090F17),
+          color: Color(0xFF0D0F13),
           border: Border(right: BorderSide(color: Color(0xFF253140), width: .8)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
