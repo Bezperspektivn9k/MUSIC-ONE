@@ -5344,16 +5344,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
   }
 
-  Widget _reinventionSidebar() => MusicDesktopSidebar(
-    selectedIndex: _selectedTab,
-    onSelect: _reinventionSelectTab,
-  );
-
-  Widget _reinventionMobileNav() => MusicMobileNavigation(
-    selectedIndex: _selectedTab,
-    onSelect: _reinventionSelectTab,
-  );
-
   @override
   Widget build(BuildContext context) {
     final pageTitle = _catalogDetailArtist?.name ??
