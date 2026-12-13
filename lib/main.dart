@@ -4293,7 +4293,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             Icon(Icons.play_circle_fill_rounded, color: _accent, size: 23),
                           ]),
                         )),
-                    const Spacer(),
                     SizedBox(width: double.infinity, child: OutlinedButton(
                       onPressed: () => setState(() => _selectedTab = 2),
                       style: OutlinedButton.styleFrom(foregroundColor: _accent, side: BorderSide(color: _accent.withValues(alpha: .4)),
