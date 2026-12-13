@@ -35,7 +35,7 @@ Future<void> main() async {
 }
 
 const String jamendoClientId = '426dc8d5';
-const Color defaultAccent = Color(0xFFFF315B);
+const Color defaultAccent = Color(0xFFFFD34E);
 
 List<MusicTrack> buildPlaybackQueue({
   required Iterable<MusicTrack> source,
@@ -794,21 +794,21 @@ class MusicOneApp extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF090609),
+      scaffoldBackgroundColor: const Color(0xFF101014),
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFFFF315B),
+        seedColor: const Color(0xFFFFD34E),
         brightness: Brightness.dark,
-        surface: const Color(0xFF1A0D15),
+        surface: const Color(0xFF1B1B21),
       ).copyWith(
-        primary: const Color(0xFFFF315B),
-        onPrimary: const Color(0xFF12070C),
+        primary: const Color(0xFFFFD34E),
+        onPrimary: const Color(0xFF1A1710),
         secondary: const Color(0xFFB6A4FF),
         surface: const Color(0xFF1A0D15),
-        surfaceContainerLowest: const Color(0xFF090609),
-        surfaceContainerLow: const Color(0xFF101217),
-        surfaceContainer: const Color(0xFF21101A),
-        surfaceContainerHigh: const Color(0xFF20242C),
-        outline: const Color(0xFF552033),
+        surfaceContainerLowest: const Color(0xFF101014),
+        surfaceContainerLow: const Color(0xFF17171D),
+        surfaceContainer: const Color(0xFF1B1B21),
+        surfaceContainerHigh: const Color(0xFF26262E),
+        outline: const Color(0xFF34343D),
       ),
       dividerColor: const Color(0xFF292D35),
       cardTheme: CardThemeData(
@@ -827,19 +827,19 @@ class MusicOneApp extends StatelessWidget {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFF315B),
-          foregroundColor: const Color(0xFF12070C),
+          backgroundColor: const Color(0xFFFFD34E),
+          foregroundColor: const Color(0xFF1A1710),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
           textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .2),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF21101A),
+        fillColor: const Color(0xFF1B1B21),
         hintStyle: const TextStyle(color: Color(0xFF777E89)),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFF552033)),
+          borderSide: const BorderSide(color: Color(0xFF34343D)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
@@ -847,7 +847,7 @@ class MusicOneApp extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFFFF315B), width: 1.4),
+          borderSide: const BorderSide(color: Color(0xFFFFD34E), width: 1.4),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
@@ -6474,57 +6474,39 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
-  Widget _reinventionSidebar() => AnimatedContainer(
-    duration: const Duration(milliseconds: 180),
-    width: _sidebarCollapsed ? 76 : _sidebarWidth,
-    color: const Color(0xFF130910),
+  Widget _reinventionSidebar() => Container(
+    width: 238,
+    color: const Color(0xFF0B0B0E),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 22),
-      Padding(
-        padding: EdgeInsets.fromLTRB(_sidebarCollapsed ? 12 : 20, 0, _sidebarCollapsed ? 8 : 12, 28),
-        child: Row(children: [
-          Container(width: 34, height: 34,
-            decoration: BoxDecoration(color: const Color(0xFFFF315B), borderRadius: BorderRadius.circular(7)),
-            child: const Icon(Icons.equalizer_rounded, color: Color(0xFF12070C), size: 23)),
-          if (!_sidebarCollapsed) ...[
-            const SizedBox(width: 10),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('MUSIC ONE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-              Text('OBSIDIAN / SIGNAL', style: TextStyle(fontSize: 7, color: Color(0xFF777E89), letterSpacing: 1.1, fontWeight: FontWeight.w800)),
-            ])),
-          ] else const Spacer(),
-          IconButton(
-            tooltip: _sidebarCollapsed ? 'Развернуть панель' : 'Свернуть панель',
-            visualDensity: VisualDensity.compact,
-            onPressed: () { setState(() => _sidebarCollapsed = !_sidebarCollapsed); _saveAppearance(); },
-            icon: Icon(_sidebarCollapsed ? Icons.keyboard_double_arrow_right_rounded : Icons.keyboard_double_arrow_left_rounded,
-              color: const Color(0xFF858B95), size: 18),
-          ),
+      const SizedBox(height: 24),
+      Padding(padding: const EdgeInsets.fromLTRB(22, 0, 18, 30), child: Row(children: [
+        Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFFFD34E), borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF171717), size: 23)),
+        const SizedBox(width: 11),
+        const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('MUSIC ONE', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .4)),
+          Text('МУЗЫКА ДЛЯ ТЕБЯ', style: TextStyle(fontSize: 8, color: Color(0xFF92929B), letterSpacing: 1.3, fontWeight: FontWeight.w700)),
         ]),
-      ),
-      if (!_sidebarCollapsed) const Padding(
-        padding: EdgeInsets.fromLTRB(24, 0, 18, 10),
-        child: Text('YOUR SPACE', style: TextStyle(color: Color(0xFF686F7A), fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
-      ),
-      _reinventionNav(0, Icons.dashboard_rounded, 'Обзор', compact: _sidebarCollapsed),
-      _reinventionNav(1, Icons.travel_explore_rounded, 'Открытия', compact: _sidebarCollapsed),
-      _reinventionNav(2, Icons.library_music_rounded, 'Коллекция', compact: _sidebarCollapsed),
-      _reinventionNav(5, Icons.radar_rounded, 'Радио', compact: _sidebarCollapsed),
+      ])),
+      const Padding(padding: EdgeInsets.fromLTRB(22, 0, 18, 10),
+        child: Text('МУЗЫКА', style: TextStyle(color: Color(0xFF777780), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w900))),
+      _reinventionNav(0, Icons.home_filled, 'Главное'),
+      _reinventionNav(1, Icons.search_rounded, 'Поиск'),
+      _reinventionNav(2, Icons.favorite_rounded, 'Коллекция'),
+      _reinventionNav(5, Icons.radio_rounded, 'Радио'),
+      const SizedBox(height: 20),
+      const Padding(padding: EdgeInsets.fromLTRB(22, 0, 18, 10),
+        child: Text('ТВОЯ МУЗЫКА', style: TextStyle(color: Color(0xFF777780), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w900))),
+      _reinventionNav(2, Icons.favorite_border_rounded, 'Мне нравится'),
       const Spacer(),
-      if (!_sidebarCollapsed) const Padding(
-        padding: EdgeInsets.fromLTRB(24, 0, 18, 10),
-        child: Text('ACCOUNT', style: TextStyle(color: Color(0xFF686F7A), fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
-      ),
-      _reinventionNav(3, Icons.person_rounded, 'Профиль', compact: _sidebarCollapsed),
-      _reinventionNav(4, Icons.tune_rounded, 'Настройки', compact: _sidebarCollapsed),
-      if (!_sidebarCollapsed) Padding(
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
-        child: Text('MUSIC ONE  /  REBUILT', style: TextStyle(color: Colors.white.withValues(alpha: .28), fontSize: 8, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
-      ),
+      _reinventionNav(3, Icons.person_outline_rounded, 'Профиль'),
+      _reinventionNav(4, Icons.settings_outlined, 'Настройки'),
+      Padding(padding: const EdgeInsets.fromLTRB(22, 18, 18, 20),
+        child: Text('MUSIC ONE', style: TextStyle(color: Colors.white.withValues(alpha: .24), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
     ]),
   );
 
-    Widget _reinventionMobileNav() => Container(
+  Widget _reinventionMobileNav() => Container(
     color: const Color(0xFF130910),
     padding: const EdgeInsets.fromLTRB(7, 8, 7, 7),
     child: SafeArea(top: false, child: Row(children: [
@@ -6552,7 +6534,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             textScaler: TextScaler.linear(_uiScale),
           ),
           child: Scaffold(
-            backgroundColor: const Color(0xFF090609),
+            backgroundColor: const Color(0xFF101014),
             body: SafeArea(
               child: Row(
                 children: [
