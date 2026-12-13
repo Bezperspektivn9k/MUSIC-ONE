@@ -3991,143 +3991,99 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Widget _homePage() {
-    final featured = _popular.isNotEmpty ? _popular.first : (_newReleases.isNotEmpty ? _newReleases.first : null);
-    final recent = _recentTracks.take(6).toList();
-    final discovery = (_personalRecommendations.isNotEmpty ? _personalRecommendations : _newReleases).take(8).toList();
-
-    Widget cover(MusicTrack track, {double size = 54}) => ClipRRect(
-      borderRadius: BorderRadius.circular(7),
-      child: SizedBox(width: size, height: size,
-        child: track.image.isEmpty
-          ? Container(color: const Color(0xFF351522), child: const Icon(Icons.music_note_rounded, color: Color(0xFFFF315B)))
-          : Image.network(track.image, fit: BoxFit.cover, errorBuilder: (_, _, _) =>
-              Container(color: const Color(0xFF351522), child: const Icon(Icons.music_note_rounded, color: Color(0xFFFF315B))))),
-    );
-
-    Widget sectionHeading(String eyebrow, String title, {VoidCallback? action}) => Padding(
-      padding: const EdgeInsets.only(bottom: 16, top: 30),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(eyebrow.toUpperCase(), style: const TextStyle(color: Color(0xFFFF6681), fontSize: 9, letterSpacing: 2.2, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.8)),
-        ])),
-        if (action != null) TextButton(onPressed: action, child: const Text('СМОТРЕТЬ ВСЁ', style: TextStyle(fontSize: 9, letterSpacing: 1.1))),
-      ]),
-    );
-
-    Widget trackRow(MusicTrack track, int index) => InkWell(
-      onTap: () => _playOrToggleTrack(track),
-      borderRadius: BorderRadius.circular(7),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 7),
-        child: Row(children: [
-          SizedBox(width: 22, child: Text('${index + 1}'.padLeft(2, '0'), style: const TextStyle(color: Color(0xFF686F7A), fontSize: 10, fontFeatures: [FontFeature.tabularFigures()]))),
-          cover(track, size: 44),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF858B95))),
-          ])),
-          if (_currentTrack?.id == track.id && _isPlaying)
-            const Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF315B), size: 17)
-          else
-            IconButton(tooltip: 'Воспроизвести', onPressed: () => _playOrToggleTrack(track), icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFFFF315B), size: 20)),
-          IconButton(tooltip: 'Ещё', onPressed: () => _showTrackActions(track), icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF858B95), size: 18)),
-        ]),
-      ),
-    );
-
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 980;
-      final horizontal = wide ? 38.0 : 18.0;
-      return ListView(
-        padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 48),
-        children: [
-          Row(children: [
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('MUSIC ONE  /  XO EDITION', style: TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w800)),
-              SizedBox(height: 9),
-              Text('Музыка после\nполуночи.', style: TextStyle(fontSize: 42, height: .98, fontWeight: FontWeight.w900, letterSpacing: -2.1)),
+    final recent = _recentTracks.take(8).toList();
+    final picks = (_personalRecommendations.isNotEmpty ? _personalRecommendations : (_newReleases.isNotEmpty ? _newReleases : _popular)).take(10).toList();
+    final popular = _popular.take(10).toList();
+    Widget cover(MusicTrack t, double size) => ClipRRect(borderRadius: BorderRadius.circular(9),
+      child: SizedBox(width: size, height: size, child: t.image.isEmpty
+        ? const ColoredBox(color: Color(0xFF29202F), child: Icon(Icons.music_note, color: Color(0xFFFFD34E)))
+        : Image.network(t.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF29202F), child: Icon(Icons.music_note, color: Color(0xFFFFD34E))))));
+    Widget title(String value, {String? action, VoidCallback? onTap}) => Padding(
+      padding: const EdgeInsets.only(top: 28, bottom: 12),
+      child: Row(children: [Expanded(child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
+        if (action != null) TextButton(onPressed: onTap, child: Text(action, style: const TextStyle(color: Color(0xFFFFD34E))))]));
+    Widget rowTrack(MusicTrack t) => ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1), leading: cover(t, 50),
+      title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF9999A2))),
+      trailing: IconButton(onPressed: () => _showTrackActions(t), icon: const Icon(Icons.more_vert, color: Color(0xFF9999A2))),
+      onTap: () => _playOrToggleTrack(t));
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth > 1000;
+      return ListView(padding: EdgeInsets.fromLTRB(wide ? 32 : 18, 22, wide ? 32 : 18, 40), children: [
+        Row(children: [const Expanded(child: Text('Главное', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900))),
+          IconButton(onPressed: () => _reinventionSelectTab(1), icon: const Icon(Icons.search, size: 25)),
+          IconButton(onPressed: _showMoodGenrePicker, icon: const Icon(Icons.tune, color: Color(0xFFAAAAAF)))]),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, children: [_homePill('Для вас', true, () {}), _homePill('Тренды', false, () => _reinventionSelectTab(1))]),
+        const SizedBox(height: 18),
+        Container(height: wide ? 285 : 245, clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF35185E), Color(0xFF9C245F), Color(0xFFE77A36), Color(0xFFFFCC45)])),
+          child: Stack(children: [
+            Positioned(right: -45, top: -95, child: Container(width: 320, height: 320,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white24, width: 36)))),
+            Positioned(right: 80, bottom: -155, child: Container(width: 350, height: 350,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white24, width: 42)))),
+            const Positioned(left: 22, top: 20, child: Text('ПЕРСОНАЛЬНАЯ МУЗЫКА', style: TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 2, fontWeight: FontWeight.w900))),
+            Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.graphic_eq, size: 36, color: Colors.white),
+              const SizedBox(height: 8), const Text('Моя волна', style: TextStyle(fontSize: 35, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(height: 6), const Text('Музыка, которая подстраивается под тебя', style: TextStyle(color: Colors.white70, fontSize: 11)),
+              const SizedBox(height: 18),
+              FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF32143D)),
+                onPressed: () { final source = picks.isNotEmpty ? picks : _popular; if (source.isNotEmpty) _playOrToggleTrack(source.first); else _loadPopular(); },
+                icon: const Icon(Icons.play_arrow), label: const Text('Слушать')),
             ])),
-            if (wide) Container(width: 120, height: 120,
-              decoration: BoxDecoration(border: Border.all(color: const Color(0xFF552033)), borderRadius: BorderRadius.circular(60)),
-              child: const Center(child: Icon(Icons.graphic_eq_rounded, color: Color(0xFFFF315B), size: 48))),
-          ]),
-          const SizedBox(height: 28),
-          if (featured != null)
-            InkWell(
-              onTap: () => _playOrToggleTrack(featured),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 210),
-                decoration: BoxDecoration(color: const Color(0xFF21101A), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF552033))),
-                clipBehavior: Clip.antiAlias,
-                child: Row(children: [
-                  Expanded(flex: 5, child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const Text('FEATURED TONIGHT / 001', style: TextStyle(color: Color(0xFFFF315B), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
-                      const SizedBox(height: 14),
-                      Text(featured.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 25, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -.9)),
-                      const SizedBox(height: 7),
-                      Text(featured.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF9BA1AB), fontSize: 12)),
-                      const SizedBox(height: 18),
-                      FilledButton.icon(onPressed: () => _playOrToggleTrack(featured), icon: const Icon(Icons.play_arrow_rounded, size: 18), label: const Text('СЛУШАТЬ СЕЙЧАС')),
-                    ]),
-                  )),
-                  if (wide) Expanded(flex: 4, child: AspectRatio(aspectRatio: 1.15, child:
-                    featured.image.isEmpty
-                      ? Container(color: const Color(0xFF351522), child: const Icon(Icons.album_rounded, size: 70, color: Color(0xFFFF315B)))
-                      : Image.network(featured.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const ColoredBox(color: Color(0xFF351522), child: Icon(Icons.album_rounded, size: 70))),
-                  )),
-                ]),
-              ),
-            )
-          else if (_loading)
-            const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))
-          else if (_error != null)
-            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
-          sectionHeading('Твоя история', 'Недавно слушал', action: () => _reinventionSelectTab(2)),
-          if (recent.isEmpty)
-            const Text('Здесь появятся композиции после первого прослушивания.', style: TextStyle(color: Color(0xFF858B95), fontSize: 12))
-          else
-            ...recent.asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
-          sectionHeading('CURATED FOR YOU', 'Твоя следующая зависимость', action: () => _reinventionSelectTab(1)),
-          if (discovery.isEmpty)
-            const Text('Подборка появится, когда загрузится музыкальный каталог.', style: TextStyle(color: Color(0xFF858B95), fontSize: 12))
-          else
-            SizedBox(height: 190, child: ListView.separated(
-              scrollDirection: Axis.horizontal, itemCount: discovery.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final track = discovery[index];
-                return SizedBox(width: 138, child: InkWell(onTap: () => _playOrToggleTrack(track),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(child: SizedBox.expand(child: cover(track, size: 138))),
-                    const SizedBox(height: 9),
-                    Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 3),
-                    Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
-                  ])),
-                );
-              },
-            )),
-          sectionHeading('THE CITY NEVER SLEEPS', 'Популярное'),
-          if (_popular.isEmpty && _loading)
-            const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
-          else
-            ..._popular.take(10).toList().asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
-          if (_favorites.isNotEmpty) ...[
-            sectionHeading('Твоя коллекция', 'Избранное', action: () => _reinventionSelectTab(2)),
-            ..._favorites.take(4).toList().asMap().entries.map((entry) => trackRow(entry.value, entry.key)),
-          ],
+            Positioned(right: 12, bottom: 8, child: TextButton.icon(onPressed: _showMoodGenrePicker,
+              style: TextButton.styleFrom(foregroundColor: Colors.white), icon: const Icon(Icons.tune, size: 16), label: const Text('Настроить'))),
+          ])),
+        if (recent.isNotEmpty) ...[
+          title('Недавно слушали', action: 'История', onTap: () => _reinventionSelectTab(2)),
+          SizedBox(height: 78, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: recent.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, i) => SizedBox(width: 220, child: InkWell(onTap: () => _playOrToggleTrack(recent[i]),
+              child: Row(children: [cover(recent[i], 54), const SizedBox(width: 10), Expanded(child: Text(recent[i].title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)))]))))),
         ],
-      );
+        title('Подборки музыки'),
+        GridView.count(crossAxisCount: wide ? 3 : 1, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: wide ? 3.7 : 5.2,
+          children: [
+            _homeQuickCard('Премьера', 'Новые релизы и открытия', Icons.auto_awesome, const Color(0xFFFF7E9D), () => _reinventionSelectTab(1)),
+            _homeQuickCard('Плейлист дня', 'Подборка для тебя', Icons.today, const Color(0xFFB78BFF), () { if (picks.isNotEmpty) _playOrToggleTrack(picks.first); }),
+            _homeQuickCard('Мне нравится', _favorites.length.toString() + ' треков', Icons.favorite, const Color(0xFFFF6A87), () => _reinventionSelectTab(2)),
+          ]),
+        title('Новые релизы', action: 'Все', onTap: () => _reinventionSelectTab(1)),
+        if (picks.isEmpty && _loading) const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+        else if (picks.isEmpty) _messageState('Пока нет рекомендаций', _error ?? 'Открой поиск или обнови каталог.')
+        else SizedBox(height: 205, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: picks.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 14),
+          itemBuilder: (context, i) => SizedBox(width: 148, child: InkWell(onTap: () => _playOrToggleTrack(picks[i]),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [cover(picks[i], 148), const SizedBox(height: 8),
+              Text(picks[i].title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              Text(picks[i].artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF9999A2)))]))))),
+        title('Популярное', action: 'Весь каталог', onTap: () => _reinventionSelectTab(1)),
+        if (popular.isEmpty && _loading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+        else if (popular.isEmpty) _messageState('Каталог пока не загрузился', _error ?? 'Проверь подключение и попробуй ещё раз.')
+        else ...popular.map(rowTrack),
+        if (_favorites.isNotEmpty) ...[title('Мне нравится', action: 'Открыть', onTap: () => _reinventionSelectTab(2)), ..._favorites.take(4).map(rowTrack)],
+      ]);
     });
   }
 
+  Widget _homePill(String label, bool active, VoidCallback tap) => InkWell(onTap: tap, borderRadius: BorderRadius.circular(20),
+    child: Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(color: active ? const Color(0xFFFFD34E) : const Color(0xFF24242B), borderRadius: BorderRadius.circular(20)),
+      child: Text(label, style: TextStyle(color: active ? const Color(0xFF191919) : Colors.white, fontWeight: FontWeight.w800, fontSize: 11))));
+
+  Widget _homeQuickCard(String name, String subtitle, IconData icon, Color color, VoidCallback tap) => InkWell(
+    onTap: tap, borderRadius: BorderRadius.circular(10),
+    child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFF1B1B21), borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: color.withValues(alpha: .18), borderRadius: BorderRadius.circular(8)), child: Icon(icon, color: color)),
+        const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+          const SizedBox(height: 3), Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF9999A2), fontSize: 10))]))])));
   Future<void> _showProfileImage(String url) async {
     if (url.trim().isEmpty) return;
     await showDialog<void>(
