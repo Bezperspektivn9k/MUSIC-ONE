@@ -35,7 +35,7 @@ Future<void> main() async {
 }
 
 const String jamendoClientId = '426dc8d5';
-const Color defaultAccent = Color(0xFFD7FF3F);
+const Color defaultAccent = Color(0xFFE54868);
 
 List<MusicTrack> buildPlaybackQueue({
   required Iterable<MusicTrack> source,
@@ -795,21 +795,21 @@ class MusicOneApp extends StatelessWidget {
           useMaterial3: true,
           brightness: Brightness.dark,
           fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF080B10),
+          scaffoldBackgroundColor: const Color(0xFF09070C),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
             brightness: Brightness.dark,
-            surface: const Color(0xFF111720),
+            surface: const Color(0xFF130E18),
           ).copyWith(
-            surfaceContainerLowest: const Color(0xFF080B10),
-            surfaceContainerLow: const Color(0xFF0E141C),
-            surfaceContainer: const Color(0xFF151D27),
-            surfaceContainerHigh: const Color(0xFF1D2733),
-            outline: const Color(0xFF2B3745),
+            surfaceContainerLowest: const Color(0xFF09070C),
+            surfaceContainerLow: const Color(0xFF100B14),
+            surfaceContainer: const Color(0xFF19111D),
+            surfaceContainerHigh: const Color(0xFF241729),
+            outline: const Color(0xFF3A2638),
           ),
-          dividerColor: const Color(0xFF293544).withValues(alpha: .72),
+          dividerColor: const Color(0xFF392536).withValues(alpha: .72),
           cardTheme: CardThemeData(
-            color: const Color(0xFF141C26),
+            color: const Color(0xFF17101B),
             elevation: 0,
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
@@ -1155,10 +1155,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedAccent = prefs.getInt('music_one_accent');
+      final savedTheme = prefs.getString('music_one_theme') ?? 'Graphite';
       if (!mounted) return;
       setState(() {
-        if (savedAccent != null) _accent = Color(savedAccent);
-        _themePreset = prefs.getString('music_one_theme') ?? 'Graphite';
+        // Migrate the previous default Nordic look to the new MUSIC ONE brand.
+        final wasDefaultNordic = savedTheme == 'Nordic' && savedAccent == const Color(0xFF91B8C8).toARGB32();
+        _accent = wasDefaultNordic ? defaultAccent : (savedAccent != null ? Color(savedAccent) : defaultAccent);
+        _themePreset = wasDefaultNordic ? 'After Hours' : savedTheme;
         _appLanguage = prefs.getString('music_one_language') ?? 'system';
         _compactMode = prefs.getBool('music_one_compact') ?? false;
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
@@ -3972,7 +3975,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       constraints: const BoxConstraints(minHeight: 184),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A2632), Color(0xFF111923), Color(0xFF101720)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF321522), Color(0xFF1D1120), Color(0xFF100D16)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 30, offset: const Offset(0, 12)), BoxShadow(color: _accent.withValues(alpha: .035), blurRadius: 28, offset: const Offset(0, 4))],
@@ -5841,6 +5844,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
             Wrap(spacing: 9, runSpacing: 9, children: [
               for (final entry in <String, Color>{
+                'After Hours': const Color(0xFFE54868),
+                'XO Violet': const Color(0xFFB56CFF),
                 'Graphite': const Color(0xFFD7FF3F),
                 'Nordic': const Color(0xFF91B8C8),
                 'Sepia': const Color(0xFFE5C07B),
