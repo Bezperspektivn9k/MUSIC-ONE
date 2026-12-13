@@ -6535,7 +6535,7 @@ class _SongScreenState extends State<SongScreen> {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
             color: widget.accent.withValues(alpha: 0.13),
@@ -6553,7 +6553,7 @@ class _SongScreenState extends State<SongScreen> {
         fit: StackFit.expand,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(8),
             child: widget.getCurrentTrack().image.isNotEmpty
             ? Image.network(
                 widget.getCurrentTrack().image,
@@ -6576,7 +6576,7 @@ class _SongScreenState extends State<SongScreen> {
                   if (mounted) setState(() {});
                 },
                 icon: Icon(widget.isFavorite(widget.getCurrentTrack()) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: widget.isFavorite(widget.getCurrentTrack()) ? const Color(0xFFFF759D) : Colors.white, size: 25),
+                  color: widget.isFavorite(widget.getCurrentTrack()) ? const Color(0xFFD7FF45) : Colors.white, size: 25),
               ),
             ),
           ),
@@ -6586,7 +6586,7 @@ class _SongScreenState extends State<SongScreen> {
   }
 
   Widget _coverFallback() => Container(
-        color: const Color(0xFF252B28),
+        color: const Color(0xFF252A32),
         child: Icon(Icons.music_note_rounded, color: widget.accent, size: 82),
       );
 
@@ -6622,7 +6622,7 @@ class _SongScreenState extends State<SongScreen> {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 29, height: 1.18, fontWeight: FontWeight.w900),
+          style: const TextStyle(fontSize: 30, height: 1.05, letterSpacing: -1.0, fontWeight: FontWeight.w900),
         )),
             IconButton(
               tooltip: 'Действия с треком',
@@ -6644,7 +6644,7 @@ class _SongScreenState extends State<SongScreen> {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: widget.accent, fontSize: 17, fontWeight: FontWeight.w700),
+              style: TextStyle(color: widget.accent, fontSize: 13, letterSpacing: .3, fontWeight: FontWeight.w900),
             ),
           ),
           if (widget.getCurrentTrack().album.trim().isNotEmpty) ...[
@@ -6829,7 +6829,7 @@ class _SongScreenState extends State<SongScreen> {
         return Material(
           key: ValueKey(item.id),
           color: active ? widget.accent.withValues(alpha: 0.09) : Colors.transparent,
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(7),
           child: ListTile(
             dense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -6868,8 +6868,8 @@ class _SongScreenState extends State<SongScreen> {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: const Color(0xFF151E29).withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFF14161B),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.white.withValues(alpha: 0.055)),
       ),
       child: child,
@@ -6926,9 +6926,9 @@ class _SongScreenState extends State<SongScreen> {
                       const Spacer(),
                       Column(
                         children: [
-                          const Text('СЕЙЧАС ИГРАЕТ', style: TextStyle(fontSize: 10, color: Color(0xFF858B95), letterSpacing: 2, fontWeight: FontWeight.w800)),
+                          const Text('NOW PLAYING / 001', style: TextStyle(fontSize: 10, color: Color(0xFF858B95), letterSpacing: 2, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 3),
-                          Text('MUSIC ONE', style: TextStyle(fontSize: 11, color: widget.accent, letterSpacing: 2, fontWeight: FontWeight.w900)),
+                          Text('SIGNAL PLAYER', style: TextStyle(fontSize: 10, color: widget.accent, letterSpacing: 2.4, fontWeight: FontWeight.w900)),
                         ],
                       ),
                       const Spacer(),
@@ -6947,7 +6947,7 @@ class _SongScreenState extends State<SongScreen> {
                       final artwork = _showCover ? _cover(size: wide ? 390 : 320) : const SizedBox.shrink();
                       final controls = _playerControls();
                       return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 36),
                         child: Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 1180),
