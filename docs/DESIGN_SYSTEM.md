@@ -1,48 +1,34 @@
-# MUSIC ONE — OBSIDIAN / SIGNAL design system
+# MUSIC ONE — new music-first product experience
 
 ## Product direction
 
-A full interface reinvention, not a reskin of the previous Aurora, Cinematic, or After Hours concepts. OBSIDIAN / SIGNAL treats the app as a dark music instrument: precise editorial typography, high-contrast signal-lime accents, compact geometry, restrained motion, and artwork-first discovery.
+The interface is being rebuilt around the information architecture and listening patterns of a modern music streaming service, using Yandex Music as the product reference: a recommendation-led home, a prominent personalized radio entry point ("Моя волна"), clear discovery and collection destinations, artwork-first shelves, compact track rows, and a persistent player. This is a structural product redesign, not a color reskin.
 
-## Core palette
+## Visual language
 
-| Token | Value | Use |
-|---|---|---|
-| Obsidian | `#090A0D` | App canvas |
-| Carbon | `#0D0F13` | Navigation and chrome |
-| Surface | `#14161B` | Main panels and cards |
-| Surface raised | `#171A20` | Inputs and secondary panels |
-| Surface active | `#20242C` | Selected states |
-| Border | `#292D35` | Quiet separators |
-| Border strong | `#343943` | Focused panel outlines |
-| Signal lime | `#D7FF45` | Primary action, active playback, focus |
-| Text primary | `#F3F4F6` | Main content |
-| Text secondary | `#858B95` | Supporting information |
-| Muted | `#686F7A` | Inactive metadata |
+- Deep neutral charcoal surfaces; no burgundy/black editorial or neon-lime brand language.
+- Warm yellow accent for selected navigation and playback actions.
+- Large, colorful personalized-wave feature artwork; music artwork remains the primary visual content.
+- Rounded artwork, compact dark cards, quiet separators, readable metadata and restrained motion.
+- Russian-first navigation and labels.
 
-## Shape and composition
+## Information architecture
 
-- Prefer compact 6–8 px corner radii for cards, panels, inputs, artwork frames, and navigation.
-- Use sharp editorial hierarchy: small tracked overlines, large display titles, concise metadata.
-- Avoid decorative gradients, glassmorphism, oversized rounded cards, and teal/blue atmospherics from previous concepts.
-- Use lime sparingly: primary actions, selected navigation, active playback, and key status indicators.
-- Keep artwork rectangular and dominant; use neutral placeholders when no artwork exists.
-- Use consistent 1 px outlines instead of heavy shadows.
+- Главная: personalized wave, recently played, curated shelves, new releases and popular tracks.
+- Поиск: global search for tracks, artists and albums, with search history and clear result states.
+- Коллекция: liked tracks, listening history, offline tracks, excluded tracks, smart mixes and user playlists.
+- Радио: internet radio directory and saved stations.
+- Профиль: profile identity, listening statistics, account and cloud sync.
+- Настройки: language, appearance, playback and application preferences.
 
-## Navigation and responsive behavior
+## Playback
 
-- Desktop: fixed left rail, contextual top bar, content workspace, persistent playback strip.
-- Mobile: compact header, bottom navigation, reduced player controls, full-width scrollable content.
-- Main destinations: Overview, Discover, Collection, Profile, Control Room, and Radio.
-- The full player is a dedicated listening workspace with artwork, transport, queue, lyrics, and playback settings.
+A persistent mini-player remains available across the app. The expanded player retains transport, seeking, shuffle/repeat, volume, queue, lyrics and track actions.
 
-## Interaction
+## Preservation requirements
 
-- Preserve every existing action: playback, seek, queue reorder, shuffle/repeat, volume, sleep timer, lyrics, favorites, playlists, imports/exports, offline downloads, radio health checks, profile editing, authentication, and cloud sync.
-- Keep icon-only actions tooltipped.
-- Selected and playing states must remain understandable beyond color alone.
-- Respect the saved interface scale, language, and theme preferences where they are supported.
+Do not delete or migrate existing user data as part of the redesign. Preserve local persistence, playlists, favorites, listening history, offline downloads, radio favorites, playback session, account authentication and cloud sync. All existing playlist management, import/export and multi-select operations remain available.
 
-## Compatibility
+## Validation
 
-This branch changes presentation and screen composition while retaining existing data models, local persistence, audio sources, catalogue services, radio checks, offline downloads, and Supabase account behavior. Do not migrate or delete user data as part of the redesign.
+This branch is a work-in-progress redesign. Run Flutter analysis, tests, Windows and Android builds before considering it release-ready.
