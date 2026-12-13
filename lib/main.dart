@@ -3972,13 +3972,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Widget _featuredHomeCard(MusicTrack track, {required bool wide}) {
     final artworkSize = wide ? 176.0 : 142.0;
     return Container(
-      constraints: const BoxConstraints(minHeight: 184),
+      constraints: const BoxConstraints(minHeight: 206),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF321522), Color(0xFF1D1120), Color(0xFF100D16)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF401525), Color(0xFF21101F), Color(0xFF100B16)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 30, offset: const Offset(0, 12)), BoxShadow(color: _accent.withValues(alpha: .035), blurRadius: 28, offset: const Offset(0, 4))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .30), blurRadius: 34, offset: const Offset(0, 14)), BoxShadow(color: _accent.withValues(alpha: .10), blurRadius: 34, spreadRadius: -8, offset: const Offset(0, 2))],
       ),
       child: Row(
         children: [
@@ -4029,6 +4029,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ],
             ),
           ),
+          if (wide) ...[
+            const SizedBox(width: 16),
+            SizedBox(width: 170, child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('AFTER', style: TextStyle(color: _accent.withValues(alpha: .18), fontSize: 42, height: .9, fontWeight: FontWeight.w900, letterSpacing: -2.5)),
+                Text('HOURS', style: TextStyle(color: _accent.withValues(alpha: .30), fontSize: 42, height: .9, fontWeight: FontWeight.w900, letterSpacing: -2.5)),
+                const SizedBox(height: 10),
+                Text('MUSIC ONE  /  XO EDITION', textAlign: TextAlign.right, style: TextStyle(color: _accent.withValues(alpha: .72), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+              ],
+            )),
+          ],
         ],
       ),
     );
@@ -4205,7 +4218,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ],
             const SizedBox(height: 17),
             Material(
-              color: const Color(0xFF171512),
+              color: const Color(0xFF17101B),
                borderRadius: BorderRadius.circular(15),
                child: InkWell(
                  onTap: () => setState(() => _selectedTab = 1),
@@ -4260,7 +4273,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     Padding(
                       padding: const EdgeInsets.only(right: 9),
                       child: Material(
-                        color: genre.color.withValues(alpha: .18),
+                        color: const Color(0xFF1A111C),
                         borderRadius: BorderRadius.circular(13),
                          clipBehavior: Clip.antiAlias,
                          child: InkWell(
@@ -4271,7 +4284,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                             child: Stack(children: [
                               Positioned(right: -7, bottom: -13,
                                 child: Icon(genre.icon, size: 58,
-                                  color: genre.color.withValues(alpha: .35))),
+                                  color: _accent.withValues(alpha: .16))),
                               Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: Column(
@@ -6988,9 +7001,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Container(
         margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF182330), Color(0xFF111923)]),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF24111F), Color(0xFF120E18)]),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFF344457).withValues(alpha: .7), width: .9),
+          border: Border.all(color: _accent.withValues(alpha: .28), width: .9),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
         ),
         padding: EdgeInsets.fromLTRB(compact ? 8 : 18, 10, compact ? 8 : 18, 7),
