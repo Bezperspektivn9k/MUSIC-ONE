@@ -610,255 +610,137 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final country = _countries.firstWhere(
-      (item) => _value(item, ['iso_3166_1']) == _countryCode,
-      orElse: () => <String, dynamic>{},
-    );
+    final country = _countries.firstWhere((item) => _value(item, ['iso_3166_1']) == _countryCode, orElse: () => <String, dynamic>{});
     final countryName = _countryLabel(country);
     final sortedStations = List<Map<String, dynamic>>.from(_stations)
       ..sort((a, b) {
         int rank(Map<String, dynamic> station) {
           final health = _stationHealth[_id(station)];
-          if (health == true) return 0; // доступные — наверху
-          if (health == null) return 1; // ещё не проверенные — следом
-          return 2; // недоступные — внизу
+          if (health == true) return 0;
+          if (health == null) return 1;
+          return 2;
         }
-
-        int popularity(Map<String, dynamic> station) {
-          final value = station['clickcount'];
-          if (value is num) return value.toInt();
-          return int.tryParse(value?.toString() ?? '') ?? 0;
-        }
-
-        // Popularity is the primary order; health only breaks popularity ties.
-        final popularityOrder = popularity(b).compareTo(popularity(a));
-        if (popularityOrder != 0) return popularityOrder;
-        return rank(a).compareTo(rank(b));
+        final popularityA = int.tryParse(a['clickcount']?.toString() ?? '') ?? 0;
+        final popularityB = int.tryParse(b['clickcount']?.toString() ?? '') ?? 0;
+        final byPopularity = popularityB.compareTo(popularityA);
+        return byPopularity != 0 ? byPopularity : rank(a).compareTo(rank(b));
       });
-    return ListView(
-      padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 26, wide ? 34 : 18, 38),
-      children: [
-        Container(
-          padding: EdgeInsets.all(wide ? 26 : 20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [widget.accent.withValues(alpha: .19), const Color(0xFF14161B), const Color(0xFF090A0D)],
-            ),
-            border: Border.all(color: widget.accent.withValues(alpha: .17)),
-          ),
-          child: Row(children: [
-            Container(
-              width: wide ? 66 : 54, height: wide ? 66 : 54,
-              decoration: BoxDecoration(color: widget.accent.withValues(alpha: .14), borderRadius: BorderRadius.circular(18)),
-              child: Icon(Icons.radio_rounded, color: widget.accent, size: wide ? 31 : 26),
-            ),
-            const SizedBox(width: 17),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Радио', style: TextStyle(fontSize: wide ? 29 : 24, fontWeight: FontWeight.w900, letterSpacing: -.7)),
-              const SizedBox(height: 5),
-              Text('РАДИОСТАНЦИИ СО ВСЕГО МИРА', style: TextStyle(color: widget.accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.35)),
-            ])),
-          ]),
-        ),
-        const SizedBox(height: 18),
-        const Text('Подбирай станции по стране, открывай мировой каталог и сохраняй любимые эфиры.',
-          style: TextStyle(color: Color(0xFF9AB7BE), fontSize: 12, height: 1.5)),
-        const SizedBox(height: 16),
-        InkWell(
-          onTap: _loadingCountries ? null : _chooseCountry,
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            decoration: BoxDecoration(color: const Color(0xFF171A20),borderRadius: BorderRadius.circular(14),border: Border.all(color: Colors.white.withValues(alpha: .07))),
+
+    Widget stationTile(Map<String, dynamic> station) {
+      final id = _id(station);
+      final name = _value(station, ['name'], 'Радиостанция');
+      final countryCode = _value(station, ['countrycode']).toUpperCase();
+      final countryEntry = _countries.where((item) => _value(item, ['iso_3166_1']).toUpperCase() == countryCode).firstOrNull;
+      final stationCountry = countryEntry == null ? _value(station, ['country'], 'Страна не указана') : _countryLabel(countryEntry);
+      final image = _value(station, ['favicon']);
+      final favorite = _favorites.containsKey(id);
+      final health = _stationHealth[id];
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+        child: InkWell(
+          onTap: _loading || _playing ? null : () => _playStation(station),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
             child: Row(children: [
-              Icon(Icons.public_rounded,color: widget.accent,size: 19),
-              const SizedBox(width: 10),
-              Expanded(child: Text(countryName.isEmpty ? 'Выбрать страну' : countryName,style: const TextStyle(fontWeight: FontWeight.w700))),
-              if (_loadingCountries) SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2,color: widget.accent)) else const Icon(Icons.search_rounded,color: Colors.white54),
+              ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 48, height: 48,
+                child: image.isEmpty ? _fallbackCover() : Image.network(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallbackCover()))),
+              const SizedBox(width: 13),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text('$stationCountry  /  \${_value(station, ['codec'], 'LIVE AUDIO')}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                const SizedBox(height: 5),
+                Text(health == true ? 'В ЭФИРЕ' : health == false ? 'НЕТ ОТВЕТА' : 'СТАТУС НЕ ПРОВЕРЕН',
+                  style: TextStyle(fontSize: 7, letterSpacing: 1.1, fontWeight: FontWeight.w900,
+                    color: health == true ? const Color(0xFFD7FF45) : health == false ? Colors.orangeAccent : const Color(0xFF686F7A))),
+              ])),
+              IconButton(tooltip: favorite ? 'Убрать из избранного' : 'В избранное', onPressed: () => _toggleFavorite(station),
+                icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? const Color(0xFFD7FF45) : const Color(0xFF858B95))),
+              IconButton(tooltip: 'Слушать эфир', onPressed: _loading || _playing ? null : () => _playStation(station),
+                icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFD7FF45), size: 27)),
             ]),
           ),
         ),
-        const SizedBox(height: 16),
-        Wrap(spacing: 8, runSpacing: 8, children: _sections.entries.map((entry) {
+      );
+    }
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(wide ? 36 : 18, 25, wide ? 36 : 18, 40),
+      children: [
+        const Text('LIVE / WORLDWIDE', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        const Text('Радио без\nгеографии.', style: TextStyle(fontSize: 36, height: 1, letterSpacing: -1.5, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        const Text('Тысячи эфиров. Один выбор — нажать play.', style: TextStyle(color: Color(0xFF858B95), fontSize: 11)),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF343943))),
+          child: Row(children: [
+            const Icon(Icons.public_rounded, color: Color(0xFFD7FF45), size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('ЛОКАЦИЯ ЭФИРА', style: TextStyle(color: Color(0xFF858B95), fontSize: 7, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(countryName.isEmpty ? 'Весь мир' : countryName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            ])),
+            TextButton(onPressed: _loadingCountries ? null : _chooseCountry, child: const Text('ИЗМЕНИТЬ')),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Wrap(spacing: 7, runSpacing: 7, children: _sections.entries.map((entry) {
           final selected = _section == entry.key;
-          return ChoiceChip(
-            label: Text(entry.value), selected: selected,
-            onSelected: (_) => _selectSection(entry.key),
-            selectedColor: widget.accent.withValues(alpha: .18),
-            backgroundColor: const Color(0xFF171A20),
-            side: BorderSide(color: selected ? widget.accent.withValues(alpha: .55) : Colors.white.withValues(alpha: .07)),
-            labelStyle: TextStyle(color: selected ? widget.accent : Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
-            showCheckmark: false,
+          return InkWell(onTap: () => _selectSection(entry.key), borderRadius: BorderRadius.circular(6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(color: selected ? const Color(0xFFD7FF45) : const Color(0xFF171A20),
+                borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? const Color(0xFFD7FF45) : const Color(0xFF343943))),
+              child: Text(entry.value, style: TextStyle(color: selected ? const Color(0xFF11130B) : const Color(0xFFB9BDC5), fontSize: 10, fontWeight: FontWeight.w900)),
+            ),
           );
         }).toList()),
-        if (_section == 'country' && _countryCode.isEmpty)
-          Container(
-            margin: const EdgeInsets.only(top: 14), padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(14)),
-            child: const Text('Выбери страну выше. MUSIC ONE покажет станции, которые указали эту страну в каталоге.',
-              style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5)),
-          ),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: Material(
-                color: const Color(0xFF171A20),
-                borderRadius: BorderRadius.circular(14),
-                child: TextField(
-                  controller: _search,
-                  textInputAction: TextInputAction.search,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => _load(refresh: true),
-                  decoration: InputDecoration(
-                    hintText: 'Поиск по названию радиостанции…',
-                    prefixIcon: Icon(Icons.search_rounded, color: widget.accent),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Очистить поиск',
-                            onPressed: () {
-                              _search.clear();
-                              _load(refresh: true);
-                            },
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 9),
-            FilledButton.icon(
-              onPressed: _loading ? null : () => _load(refresh: true),
-              icon: const Icon(Icons.search_rounded, size: 17),
-              label: const Text('Найти'),
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.accent,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 17),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-              ),
-            ),
-          ],
+        TextField(controller: _search, textInputAction: TextInputAction.search,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _load(refresh: true),
+          decoration: InputDecoration(
+            hintText: 'Название станции или город',
+            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFD7FF45)),
+            suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); _load(refresh: true); }, icon: const Icon(Icons.close_rounded)),
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Row(children: [
           Expanded(child: Text(
-            _section == 'favorites' ? 'ИЗБРАННЫЕ СТАНЦИИ'
-              : _section == 'country' ? (countryName.isEmpty ? 'РАДИО ПО СТРАНЕ' : 'РАДИО · ${countryName.toUpperCase()}')
-              : _section == 'world' ? 'РАДИО СО ВСЕГО МИРА'
-              : _search.text.trim().isEmpty ? 'ПОПУЛЯРНЫЕ СТАНЦИИ' : 'РЕЗУЛЬТАТЫ ПОИСКА',
-            style: const TextStyle(color: Color(0xFF8BA6AD), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+            _section == 'favorites' ? 'ИЗБРАННЫЕ ЭФИРЫ'
+              : _section == 'country' ? 'СТАНЦИИ / \${countryName.toUpperCase()}'
+              : _section == 'world' ? 'ПО ВСЕМУ МИРУ'
+              : _search.text.trim().isEmpty ? 'ПОПУЛЯРНЫЕ СЕЙЧАС' : 'РЕЗУЛЬТАТЫ ПОИСКА',
+            style: const TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w900),
           )),
-          if (_loading) SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: widget.accent)),
-          OutlinedButton.icon(
-            onPressed: _loading || _stations.isEmpty
-                ? null
-                : _checkingStations
-                    ? () => setState(() => _cancelScanRequested = true)
-                    : _checkAllStations,
-            icon: _checkingStations
-                ? const Icon(Icons.stop_circle_outlined, size: 16)
-                : const Icon(Icons.wifi_tethering_rounded, size: 16),
-            label: Text(_checkingStations ? 'Отменить' : 'Проверить'),
+          if (_loading) const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)),
+          IconButton(tooltip: 'Обновить', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
+          TextButton(
+            onPressed: _loading || _stations.isEmpty ? null : _checkingStations ? () => setState(() => _cancelScanRequested = true) : _checkAllStations,
+            child: Text(_checkingStations ? 'СТОП' : 'ПРОВЕРИТЬ', style: const TextStyle(fontSize: 8, letterSpacing: 1)),
           ),
-
-          IconButton(tooltip: 'Обновить каталог', onPressed: _loading || _checkingStations ? null : () => _load(refresh: true), icon: const Icon(Icons.refresh_rounded, size: 18)),
         ]),
         if (_checkingStations) ...[
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: _stations.isEmpty ? null : _checkedStations / _stations.length,
-            color: widget.accent,
-            backgroundColor: Colors.white12,
-          ),
+          const SizedBox(height: 5),
+          LinearProgressIndicator(value: _stations.isEmpty ? null : _checkedStations / _stations.length, color: const Color(0xFFD7FF45), backgroundColor: const Color(0xFF343943)),
           const SizedBox(height: 6),
-          Text(
-            'Проверено $_checkedStations из ${_stations.length} · '
-            'доступно $_reachableStations · недоступно $_unreachableStations',
-            style: const TextStyle(color: Colors.white54, fontSize: 10),
-          ),
+          Text('Проверено $_checkedStations / \${_stations.length}   ·   доступно $_reachableStations   ·   нет ответа $_unreachableStations',
+            style: const TextStyle(color: Color(0xFF858B95), fontSize: 9)),
         ],
-        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
-        if (!_loading && _error == null && _stations.isEmpty && !(_section == 'country' && _countryCode.isEmpty))
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(_section == 'favorites'
-              ? 'Здесь пока пусто. Добавляй станции в избранное с помощью звезды.'
-              : 'Пока ничего не найдено. Попробуй другой запрос.',
-              style: const TextStyle(color: Colors.white54, fontSize: 12)),
-          ),
-        ...sortedStations.map((station) {
-          final name = _value(station, ['name'], 'Радиостанция');
-          final countryCode = _value(station, ['countrycode']).toUpperCase();
-          final countryEntry = _countries.where((item) => _value(item, ['iso_3166_1']).toUpperCase() == countryCode).firstOrNull;
-          final countryName = countryEntry == null ? _value(station, ['country'], 'Страна не указана') : _countryLabel(countryEntry);
-          final subtitle = '$countryName · ${_value(station, ['codec'], 'Аудио')}';
-          final image = _value(station, ['favicon']);
-          final favorite = _favorites.containsKey(_id(station));
-          final health = _stationHealth[_id(station)];
-          final healthLabel = health == null
-              ? 'Ещё не проверено'
-              : health ? 'Работает из этой сети' : 'Не удалось подключиться';
-          final statusText = health == null
-              ? 'ЕЩЁ НЕ ПРОВЕРЕНА'
-              : health ? 'РАБОТАЕТ' : 'НЕ ОТВЕЧАЕТ';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 9),
-            child: Material(
-              color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(15),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
-                  child: SizedBox(width: 54, height: 54,
-                    child: image.isNotEmpty
-                      ? Image.network(image, fit: BoxFit.cover, cacheWidth: 162, cacheHeight: 162, errorBuilder: (_, _, _) => _fallbackCover())
-                      : _fallbackCover()),
-                ),
-                title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('$subtitle · $statusText', maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10, color: health == true
-                        ? const Color(0xFFD7FF45)
-                        : health == false ? Colors.orangeAccent : Colors.white54)),
-                ),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Tooltip(
-                    message: healthLabel,
-                    child: Icon(
-                      health == null ? Icons.help_outline_rounded
-                          : health ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                      color: health == null ? Colors.white30
-                          : health ? const Color(0xFFD7FF45) : Colors.orangeAccent,
-                      size: 17,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: favorite ? 'Убрать из избранного' : 'В избранное',
-                    onPressed: () => _toggleFavorite(station),
-                    icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? widget.accent : Colors.white54, size: 21),
-                  ),
-                  IconButton(
-                    tooltip: 'Воспроизвести',
-                    onPressed: _loading || _playing ? null : () => _playStation(station),
-                    icon: Icon(Icons.play_circle_fill_rounded, color: widget.accent, size: 25),
-                  ),
-                ]),
-                onTap: _loading || _playing ? null : () => _playStation(station),
-              ),
-            ),
-          );
-        }),
-        const Padding(
-          padding: EdgeInsets.only(top: 12),
-          child: Text('Страна станции указана вещателем в каталоге. Реальная доступность также зависит от региона, сети и самого радиосервера.',
-            style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
-        ),
+        if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
+        if (!_loading && _error == null && sortedStations.isEmpty && !(_section == 'country' && _countryCode.isEmpty))
+          const Padding(padding: EdgeInsets.symmetric(vertical: 28), child: Text('Ничего не найдено. Попробуй другой запрос.', style: TextStyle(color: Color(0xFF858B95), fontSize: 11))),
+        ...sortedStations.map(stationTile),
+        const SizedBox(height: 12),
+        const Text('Доступность эфира зависит от вещателя, региона и сети.', style: TextStyle(color: Color(0xFF686F7A), fontSize: 9)),
       ],
     );
   }
