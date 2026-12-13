@@ -6,7 +6,6 @@ import 'dart:math';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,7 +19,6 @@ import '../../audio_sections.dart';
 import '../../catalogue_tools.dart';
 import '../../core/audio/volume_preference_store.dart';
 import '../../core/collections/music_collection_utils.dart';
-import '../../core/utils/sleep_timer.dart';
 import '../../data/catalogue/jamendo_service.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../../features/player/song_screen.dart';
@@ -28,6 +26,7 @@ import '../../library_experience.dart';
 import '../../listening_history.dart';
 import '../../music_track.dart';
 import '../../offline_downloads.dart';
+import '../../recommendation_service.dart';
 
 const Color defaultAccent = Color(0xFFFF6B35);
 
