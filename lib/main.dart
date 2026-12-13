@@ -4021,7 +4021,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 7),
         child: Row(children: [
-          SizedBox(width: 22, child: Text('\${index + 1}'.padLeft(2, '0'), style: const TextStyle(color: Color(0xFF686F7A), fontSize: 10, fontFeatures: [FontFeature.tabularFigures()]))),
+          SizedBox(width: 22, child: Text('${index + 1}'.padLeft(2, '0'), style: const TextStyle(color: Color(0xFF686F7A), fontSize: 10, fontFeatures: [FontFeature.tabularFigures()]))),
           cover(track, size: 44),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
