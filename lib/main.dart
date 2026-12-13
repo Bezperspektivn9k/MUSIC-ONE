@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'app/navigation/music_navigation.dart';
+import 'core/audio/volume_preference_store.dart';
 import 'app/design_system/music_one_theme.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -940,14 +942,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _loadSettings();
     _loadPlaybackSession();
     _loadPopular();
-    SharedPreferences.getInstance().then((prefs) {
-      final savedVolume = prefs.getInt('music_one_volume');
-      if (savedVolume != null && mounted) {
-        setState(() => _volumePercent = savedVolume.clamp(0, 100).toInt());
-        _player.setVolume(_volumePercent / 100);
-      } else {
-        _player.setVolume(_volumePercent / 100);
+    VolumePreferenceStore.load().then((savedVolume) {
+      if (!mounted) return;
+      if (savedVolume != null) {
+        setState(() => _volumePercent = savedVolume);
       }
+      _player.setVolume(_volumePercent / 100.0);
     });
 
     _stateSubscription = _player.onPlayerStateChanged.listen((state) {
@@ -3191,8 +3191,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final exact = value.clamp(0, 100).toInt();
     setState(() => _volumePercent = exact);
     await _player.setVolume(exact / 100.0);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('music_one_volume', exact);
+    await VolumePreferenceStore.save(exact);
   }
 
   Future<void> _loadBlacklist() async {
@@ -6114,69 +6113,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
   }
 
-  Widget _reinventionNav(int index, IconData icon, String label, {bool compact = false}) {
-    final active = _selectedTab == index;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 12, vertical: 2),
-      child: InkWell(onTap: () => _reinventionSelectTab(index), borderRadius: BorderRadius.circular(9),
-        child: AnimatedContainer(duration: const Duration(milliseconds: 160), height: compact ? 44 : 43,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 13),
-          decoration: BoxDecoration(color: active ? const Color(0xFFFFD34E).withValues(alpha: .13) : Colors.transparent,
-            borderRadius: BorderRadius.circular(9)),
-          child: Row(mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start, children: [
-            Icon(icon, size: 19, color: active ? const Color(0xFFFFD34E) : const Color(0xFF9A9AA3)),
-            if (!compact) ...[
-              const SizedBox(width: 13),
-              Expanded(child: Text(label, style: TextStyle(color: active ? Colors.white : const Color(0xFFB8B8C0),
-                fontSize: 12, fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
-              if (active) Container(width: 5, height: 5, decoration: const BoxDecoration(color: Color(0xFFFFD34E), shape: BoxShape.circle)),
-            ],
-          ]))),
-    );
-  }
-
-  Widget _reinventionSidebar() => Container(
-    width: 238,
-    color: const Color(0xFF0B0B0E),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 24),
-      Padding(padding: const EdgeInsets.fromLTRB(22, 0, 18, 30), child: Row(children: [
-        Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFFFD34E), borderRadius: BorderRadius.circular(10)),
-          child: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF171717), size: 23)),
-        const SizedBox(width: 11),
-        const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('MUSIC ONE', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .4)),
-          Text('МУЗЫКА ДЛЯ ТЕБЯ', style: TextStyle(fontSize: 8, color: Color(0xFF92929B), letterSpacing: 1.3, fontWeight: FontWeight.w700)),
-        ]),
-      ])),
-      const Padding(padding: EdgeInsets.fromLTRB(22, 0, 18, 10),
-        child: Text('МУЗЫКА', style: TextStyle(color: Color(0xFF777780), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w900))),
-      _reinventionNav(0, Icons.home_filled, 'Главное'),
-      _reinventionNav(1, Icons.search_rounded, 'Поиск'),
-      _reinventionNav(2, Icons.favorite_rounded, 'Коллекция'),
-      _reinventionNav(5, Icons.radio_rounded, 'Радио'),
-      const SizedBox(height: 20),
-      const Padding(padding: EdgeInsets.fromLTRB(22, 0, 18, 10),
-        child: Text('ТВОЯ МУЗЫКА', style: TextStyle(color: Color(0xFF777780), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w900))),
-      _reinventionNav(2, Icons.favorite_border_rounded, 'Мне нравится'),
-      const Spacer(),
-      _reinventionNav(3, Icons.person_outline_rounded, 'Профиль'),
-      _reinventionNav(4, Icons.settings_outlined, 'Настройки'),
-      Padding(padding: const EdgeInsets.fromLTRB(22, 18, 18, 20),
-        child: Text('MUSIC ONE', style: TextStyle(color: Colors.white.withValues(alpha: .24), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
-    ]),
+  Widget _reinventionSidebar() => MusicDesktopSidebar(
+    selectedIndex: _selectedTab,
+    onSelect: _reinventionSelectTab,
   );
 
-  Widget _reinventionMobileNav() => Container(
-    color: const Color(0xFF0B0B0E),
-    padding: const EdgeInsets.fromLTRB(7, 8, 7, 7),
-    child: SafeArea(top: false, child: Row(children: [
-      Expanded(child: _reinventionNav(0, Icons.home_filled, 'Главное', compact: true)),
-      Expanded(child: _reinventionNav(1, Icons.search_rounded, 'Поиск', compact: true)),
-      Expanded(child: _reinventionNav(2, Icons.favorite_rounded, 'Коллекция', compact: true)),
-      Expanded(child: _reinventionNav(5, Icons.radio_rounded, 'Радио', compact: true)),
-      Expanded(child: _reinventionNav(3, Icons.person_rounded, 'Профиль', compact: true)),
-    ])),
+  Widget _reinventionMobileNav() => MusicMobileNavigation(
+    selectedIndex: _selectedTab,
+    onSelect: _reinventionSelectTab,
   );
 
   @override
