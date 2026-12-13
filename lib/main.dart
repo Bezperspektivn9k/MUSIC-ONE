@@ -5593,200 +5593,77 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (track == null) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, constraints) {
       final compact = constraints.maxWidth < 760;
-      final trackInfo = InkWell(
-        onTap: _openSongScreen,
-        child: Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(11),
-            child: SizedBox(
-              width: 56,
-              height: 56,
-              child: track.image.isNotEmpty
-                  ? Image.network(track.image, fit: BoxFit.cover,
-                    cacheWidth: 144,
-                    cacheHeight: 144,
-                      errorBuilder: (context, error, stack) => _coverPlaceholder())
-                  : _coverPlaceholder(),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-              Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF938E85))),
-            ],
-          )),
-        ]),
-      );
-
+      final radio = track.id.startsWith('radio:');
+      final artwork = ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 46, height: 46,
+        child: track.image.isNotEmpty ? Image.network(track.image, fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder()));
       return Container(
-        margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF20242C), Color(0xFF14161B)]),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _accent.withValues(alpha: .28), width: .9),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
-        ),
-        padding: EdgeInsets.fromLTRB(compact ? 8 : 18, 10, compact ? 8 : 18, 7),
+        margin: EdgeInsets.fromLTRB(compact ? 7 : 18, 6, compact ? 7 : 18, 6),
+        decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF343943))),
+        clipBehavior: Clip.antiAlias,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            if (compact)
-              Expanded(child: trackInfo)
-            else
-              SizedBox(width: 242, child: trackInfo),
-            if (!compact) ...[
-              IconButton(
-                tooltip: 'В избранное',
-                onPressed: () => _toggleFavorite(track),
-                icon: Icon(
-                  _isFavorite(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  size: 17,
-                  color: _isFavorite(track) ? _accent : const Color(0xFF938E85),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Действия с треком',
-                onPressed: () => _showTrackActions(track),
-                icon: const Icon(Icons.more_horiz_rounded, size: 23),
-              ),
-              const Spacer(),
-            ],
-            if (!compact) ...[
-              IconButton(
-                tooltip: 'Перемешать',
-                onPressed: () => _setShuffle(!_shuffle),
-                icon: Icon(Icons.shuffle_rounded, size: 17,
-                  color: _shuffle ? _accent : const Color(0xFF938E85)),
-              ),
-              IconButton(
-                tooltip: 'Очередь воспроизведения · ${_queue.length} треков',
-                visualDensity: VisualDensity.compact,
-                onPressed: _openQueueSheet,
-                icon: const Icon(Icons.queue_music_rounded, size: 22),
-              ),
-            ],
-            IconButton(
-              tooltip: 'Предыдущий трек',
-              visualDensity: VisualDensity.compact,
-              onPressed: _playPrevious,
-              icon: const Icon(Icons.skip_previous_rounded, size: 21),
-            ),
-            IconButton(
-              tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести',
-              visualDensity: VisualDensity.compact,
-              onPressed: _togglePlayback,
-              iconSize: compact ? 29 : 30,
-              color: _accent,
-              icon: Icon(_isPlaying ? Icons.pause_circle_outline_rounded : Icons.play_circle_outline_rounded),
-            ),
-            IconButton(
-              tooltip: 'Следующий трек',
-              visualDensity: VisualDensity.compact,
-              onPressed: _playNext,
-              icon: const Icon(Icons.skip_next_rounded, size: 21),
-            ),
-            if (compact) IconButton(
-              tooltip: 'Действия с треком',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _showTrackActions(track),
-              icon: const Icon(Icons.more_horiz_rounded, size: 23),
-            ),
-            if (!compact) ...[
-              IconButton(
-                tooltip: 'Повтор текущего трека',
-                onPressed: () {
+          Padding(padding: EdgeInsets.fromLTRB(compact ? 8 : 13, 9, compact ? 5 : 12, 3),
+            child: Row(children: [
+              InkWell(onTap: _openSongScreen, child: Row(children: [
+                artwork, const SizedBox(width: 10),
+                SizedBox(width: compact ? 105 : 185, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 3), Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                ])),
+              ])),
+              if (!compact) ...[
+                IconButton(tooltip: 'В избранное', visualDensity: VisualDensity.compact, onPressed: () => _toggleFavorite(track),
+                  icon: Icon(_isFavorite(track) ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    size: 17, color: _isFavorite(track) ? const Color(0xFFD7FF45) : const Color(0xFF858B95))),
+                IconButton(tooltip: 'Действия с треком', visualDensity: VisualDensity.compact, onPressed: () => _showTrackActions(track),
+                  icon: const Icon(Icons.more_horiz_rounded, size: 19)),
+                const Spacer(),
+                if (!radio) IconButton(tooltip: 'Перемешать', visualDensity: VisualDensity.compact, onPressed: () => _setShuffle(!_shuffle),
+                  icon: Icon(Icons.shuffle_rounded, size: 16, color: _shuffle ? const Color(0xFFD7FF45) : const Color(0xFF858B95))),
+                IconButton(tooltip: 'Очередь', visualDensity: VisualDensity.compact, onPressed: _openQueueSheet,
+                  icon: const Icon(Icons.queue_music_rounded, size: 19)),
+              ] else const Spacer(),
+              IconButton(tooltip: 'Предыдущий трек', visualDensity: VisualDensity.compact, onPressed: _playPrevious,
+                icon: const Icon(Icons.skip_previous_rounded, size: 21)),
+              IconButton(tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести', visualDensity: VisualDensity.compact,
+                onPressed: _togglePlayback, iconSize: 30, color: const Color(0xFFD7FF45),
+                icon: Icon(_isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded)),
+              IconButton(tooltip: 'Следующий трек', visualDensity: VisualDensity.compact, onPressed: _playNext,
+                icon: const Icon(Icons.skip_next_rounded, size: 21)),
+              if (compact) IconButton(tooltip: 'Действия с треком', visualDensity: VisualDensity.compact,
+                onPressed: () => _showTrackActions(track), icon: const Icon(Icons.more_horiz_rounded, size: 19)),
+              if (!compact) ...[
+                const SizedBox(width: 10), const Icon(Icons.volume_down_rounded, size: 17, color: Color(0xFF858B95)),
+                SizedBox(width: 92, child: Slider(min: 0, max: 100, value: _volumePercent.toDouble(), onChanged: (value) => _setVolume(value.round()))),
+                IconButton(tooltip: 'Повтор', visualDensity: VisualDensity.compact, onPressed: () {
                   setState(() { _repeatOne = !_repeatOne; if (_repeatOne) _repeatAll = false; });
                   _schedulePlaybackSessionSave();
-                },
-                icon: Icon(Icons.repeat_one_rounded, size: 17,
-                  color: _repeatOne ? _accent : const Color(0xFF938E85)),
-              ),
-              IconButton(
-                tooltip: 'Повтор очереди',
-                onPressed: () {
-                  setState(() { _repeatAll = !_repeatAll; if (_repeatAll) _repeatOne = false; });
-                  _schedulePlaybackSessionSave();
-                },
-                icon: Icon(Icons.repeat_rounded, size: 17,
-                  color: _repeatAll ? _accent : const Color(0xFF938E85)),
-              ),
-              const Spacer(),
-              const Icon(Icons.volume_down_rounded, size: 20, color: Color(0xFF938E85)),
-              SizedBox(
-                width: 290,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 4,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
-                    activeTrackColor: _accent,
-                    thumbColor: _accent,
-                    inactiveTrackColor: Colors.white12,
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: 100,
-                    value: _volumePercent.toDouble(),
-                    onChanged: (value) => _setVolume(value.round()),
-                  ),
-                ),
-              ),
-            ],
-          ]),
-          ValueListenableBuilder<Duration>(
-            valueListenable: _positionNotifier,
-            builder: (context, position, _) {
-              final isRadio = _currentTrack?.id.startsWith('radio:') ?? false;
-              if (isRadio) {
-                return Row(children: [
-                  SizedBox(width: compact ? 4 : 52),
-                  Icon(Icons.radio_rounded, size: 13, color: _accent),
-                  const SizedBox(width: 7),
-                  Text('ПРЯМОЙ ЭФИР',
-                    style: TextStyle(fontSize: 9, color: _accent, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
-                  const Spacer(),
-                  Text(_formatDuration(position),
-                    style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
-                  const SizedBox(width: 5),
-                ]);
-              }
-              final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
-              final progress = (position.inMilliseconds / max).clamp(0.0, 1.0);
-              return Row(children: [
-            SizedBox(width: compact ? 4 : 52),
-            Text(_formatDuration(position),
-              style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
-            const SizedBox(width: 9),
-            Expanded(child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 7),
-                activeTrackColor: _accent,
-                thumbColor: _accent,
-                inactiveTrackColor: const Color(0xFF302D27),
-              ),
-              child: Slider(
-                min: 0,
-                max: 1000,
-                value: progress * 1000,
-                onChanged: _duration.inMilliseconds > 0
-                    ? (value) => _player.seek(Duration(
-                        milliseconds: (_duration.inMilliseconds * value / 1000).round()))
-                    : null,
-              ),
-            )),
-            const SizedBox(width: 9),
-            Text(_formatDuration(_duration),
-              style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
-            const SizedBox(width: 5),
-              ]);
-            },
+                }, icon: Icon(_repeatOne ? Icons.repeat_one_rounded : Icons.repeat_rounded, size: 17,
+                  color: _repeatOne || _repeatAll ? const Color(0xFFD7FF45) : const Color(0xFF858B95))),
+              ],
+            ]),
           ),
+          ValueListenableBuilder<Duration>(valueListenable: _positionNotifier, builder: (context, position, _) {
+            if (radio) return Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 5), child: Row(children: [
+              const Icon(Icons.radio_rounded, size: 11, color: Color(0xFFD7FF45)),
+              const SizedBox(width: 5), const Text('LIVE', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 7, letterSpacing: 1.3, fontWeight: FontWeight.w900)),
+              const Spacer(), Text(_formatDuration(position), style: const TextStyle(color: Color(0xFF858B95), fontSize: 8)),
+            ]));
+            final max = _duration.inMilliseconds > 0 ? _duration.inMilliseconds : 1;
+            final progress = (position.inMilliseconds / max).clamp(0.0, 1.0);
+            return Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 1), child: Row(children: [
+              Text(_formatDuration(position), style: const TextStyle(color: Color(0xFF858B95), fontSize: 8)),
+              const SizedBox(width: 7),
+              Expanded(child: SliderTheme(data: SliderTheme.of(context).copyWith(trackHeight: 2,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 3), overlayShape: SliderComponentShape.noOverlay,
+                activeTrackColor: const Color(0xFFD7FF45), thumbColor: const Color(0xFFD7FF45), inactiveTrackColor: const Color(0xFF343943)),
+                child: Slider(min: 0, max: 1000, value: progress * 1000,
+                  onChanged: _duration.inMilliseconds > 0 ? (value) => _player.seek(Duration(
+                    milliseconds: (_duration.inMilliseconds * value / 1000).round())) : null))),
+              const SizedBox(width: 7), Text(_formatDuration(_duration), style: const TextStyle(color: Color(0xFF858B95), fontSize: 8)),
+            ]));
+          }),
         ]),
       );
     });
