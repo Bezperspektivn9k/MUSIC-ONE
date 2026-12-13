@@ -1,8 +1,8 @@
 # MUSIC ONE
 
-## OBSIDIAN / SIGNAL — total interface reinvention
+## Music-first redesign — total interface reinvention
 
-This branch is a complete visual and screen-composition replacement for the previous MUSIC ONE concepts. It establishes a new identity: obsidian surfaces, signal-lime accents, editorial typography, compact geometry, and a rebuilt navigation and playback experience.
+This branch is a complete visual and screen-composition replacement for the previous MUSIC ONE concepts. It establishes a new identity: obsidian surfaces, warm-yellow accents, editorial typography, compact geometry, and a rebuilt navigation and playback experience.
 
 ### Rebuilt areas
 - Overview and discovery home, with editorial feature, listening history, recommendations, and popular tracks.
