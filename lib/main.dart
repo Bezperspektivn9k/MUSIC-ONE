@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'app/design_system/music_one_theme.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:io';
@@ -791,70 +792,7 @@ class MusicOneApp extends StatelessWidget {
     title: 'MUSIC ONE',
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('en'), Locale('ru')],
-    theme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF101014),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFFFFD34E),
-        brightness: Brightness.dark,
-        surface: const Color(0xFF1B1B21),
-      ).copyWith(
-        primary: const Color(0xFFFFD34E),
-        onPrimary: const Color(0xFF1A1710),
-        secondary: const Color(0xFFB6A4FF),
-        surface: const Color(0xFF1B1B21),
-        surfaceContainerLowest: const Color(0xFF101014),
-        surfaceContainerLow: const Color(0xFF17171D),
-        surfaceContainer: const Color(0xFF1B1B21),
-        surfaceContainerHigh: const Color(0xFF26262E),
-        outline: const Color(0xFF34343D),
-      ),
-      dividerColor: const Color(0xFF292D35),
-      cardTheme: CardThemeData(
-        color: const Color(0xFF202027),
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFF292D35)),
-        ),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF101014),
-        foregroundColor: Color(0xFFF4F2EA),
-        surfaceTintColor: Colors.transparent,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFFFD34E),
-          foregroundColor: const Color(0xFF1A1710),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-          textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .2),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF1B1B21),
-        hintStyle: const TextStyle(color: Color(0xFF777E89)),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFF34343D)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFF34343D)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(7),
-          borderSide: const BorderSide(color: Color(0xFFFFD34E), width: 1.4),
-        ),
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: Color(0xFF20242C),
-      ),
-    ),
+    theme: MusicOneTheme.dark,
     home: const MusicHomePage(),
   );
 }
