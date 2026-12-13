@@ -4295,399 +4295,199 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Widget _libraryPage() {
-    final visiblePlaylists = filterAndSortPlaylists(
-      playlists: _playlists,
-      query: _playlistSearchQuery,
-      sortMode: _playlistSortMode,
-    );
+    final visiblePlaylists = filterAndSortPlaylists(playlists: _playlists, query: _playlistSearchQuery, sortMode: _playlistSortMode);
     final activeName = _activePlaylistName;
-    final smartMixes = buildSmartMixes(
-      favorites: _favorites,
-      recent: _recentTracks,
-      playlists: _playlists.values.expand((tracks) => tracks),
-      recommendations: _personalRecommendations,
-    );
-    final matchingSmartMixes = activeName != null && activeName.startsWith('__smart_')
-        ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').toList()
-        : <SmartMix>[];
-    final activeSmartMix = matchingSmartMixes.isEmpty ? null : matchingSmartMixes.first;
+    final smartMixes = buildSmartMixes(favorites: _favorites, recent: _recentTracks,
+      playlists: _playlists.values.expand((tracks) => tracks), recommendations: _personalRecommendations);
+    final activeSmartMix = activeName != null && activeName.startsWith('__smart_')
+      ? smartMixes.where((mix) => activeName == '__smart_${mix.id}__').firstOrNull : null;
     final activeTracks = activeSmartMix?.tracks ??
-        (activeName == '__downloads__' ? _offlineTracks.map((item) => item.track).toList() :
-        activeName == '__favorites__' ? _favorites : activeName == '__recent__'
-            ? _recentTracks : activeName == '__blacklist__' ? _blacklistedTracks : (activeName == null ? null : _playlists[activeName]));
-    final visibleActiveTracks = activeTracks == null
-        ? <MusicTrack>[]
-        : filterAndSortLibraryTracks(
-            tracks: activeTracks,
-            query: _librarySearchQuery,
-            sortMode: _librarySortMode,
-            durationFilter: _libraryDurationFilter,
-            playableOnly: _libraryPlayableOnly,
-             genreFilter: _libraryGenreFilter,
-          );
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 5, 20, 25),
-      children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(17, 15, 12, 15),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [const Color(0xFF20242C), const Color(0xFF14161B).withValues(alpha: .96)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _accent.withValues(alpha: .16)),
-            boxShadow: [
-              BoxShadow(color: _accent.withValues(alpha: .045), blurRadius: 22, spreadRadius: 1),
-            ],
-          ),
-          child: Row(children: [
-            Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                color: _accent.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                activeName == '__favorites__' ? Icons.favorite_rounded :
-                activeName == '__downloads__' ? Icons.download_done_rounded :
-                activeName == '__recent__' ? Icons.history_rounded :
-                activeName == '__blacklist__' ? Icons.block_rounded :
-                Icons.library_music_rounded,
-                color: _accent,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 13),
-            Expanded(child: Text(
-              activeName == '__downloads__' ? 'Офлайн-загрузки' :
-              activeName == '__favorites__' ? 'Избранное' :
-              activeName == '__recent__' ? 'Недавно прослушано' :
-              activeName == '__blacklist__' ? 'Чёрный список' :
-              activeSmartMix?.title ?? (activeName ?? 'Моя медиатека'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 25, height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.55),
-            )),
-            if (activeName == null) ...[
-              IconButton(tooltip: 'Импортировать плейлист', onPressed: _importPlaylist, icon: const Icon(Icons.file_download_outlined, color: Colors.white70)),
-              IconButton(tooltip: 'Импортировать M3U / M3U8', onPressed: _importM3uPlaylist, icon: const Icon(Icons.playlist_add_check_rounded, color: Colors.white70)),
+      (activeName == '__downloads__' ? _offlineTracks.map((item) => item.track).toList()
+      : activeName == '__favorites__' ? _favorites : activeName == '__recent__' ? _recentTracks
+      : activeName == '__blacklist__' ? _blacklistedTracks : activeName == null ? null : _playlists[activeName]);
+    final visibleTracks = activeTracks == null ? <MusicTrack>[] : filterAndSortLibraryTracks(
+      tracks: activeTracks, query: _librarySearchQuery, sortMode: _librarySortMode,
+      durationFilter: _libraryDurationFilter, playableOnly: _libraryPlayableOnly, genreFilter: _libraryGenreFilter);
+    final special = activeName == '__downloads__' || activeName == '__favorites__' ||
+      activeName == '__recent__' || activeName == '__blacklist__' || activeName?.startsWith('__smart_') == true;
 
-            ]
-            else IconButton(
-              tooltip: 'Все плейлисты',
-              onPressed: () => setState(() {
-                _activePlaylistName = null;
-                _playlistSelectionMode = false;
-                _selectedPlaylistTrackIds.clear();
-              }),
-              icon: const Icon(Icons.arrow_back_rounded),
-            ),
+    Widget heading(String eyebrow, String title) => Padding(
+      padding: const EdgeInsets.only(top: 26, bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(eyebrow, style: const TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5), Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+      ]),
+    );
+
+    Widget collectionCard(String id, String title, String subtitle, IconData icon, int count, Color tint) {
+      final selected = activeName == id;
+      return InkWell(onTap: () => setState(() {
+        _activePlaylistName = id; _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
+      }), borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(duration: const Duration(milliseconds: 160), padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(color: selected ? const Color(0xFF252A32) : const Color(0xFF14161B),
+            borderRadius: BorderRadius.circular(8), border: Border.all(color: selected ? const Color(0xFFD7FF45) : const Color(0xFF292D35))),
+          child: Row(children: [
+            Container(width: 42, height: 42, decoration: BoxDecoration(color: tint.withValues(alpha: .12), borderRadius: BorderRadius.circular(7)),
+              child: Icon(icon, color: tint, size: 20)),
+            const SizedBox(width: 11),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4), Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+            ])),
+            Text('$count', style: const TextStyle(fontSize: 11, color: Color(0xFF858B95), fontWeight: FontWeight.w800)),
+            const SizedBox(width: 5), const Icon(Icons.arrow_outward_rounded, color: Color(0xFF686F7A), size: 15),
           ]),
         ),
-        const SizedBox(height: 7),
-        Text(
-          activeName == null
-              ? 'Твоя музыка и собственные подборки.'
-              : activeSmartMix != null ? activeSmartMix.description :
-          activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__'
-              ? '${activeTracks?.length ?? 0} треков'
-              : summarizePlaylist(activeTracks ?? const <MusicTrack>[]),
-          style: const TextStyle(color: Colors.white54),
-        ),
-        const SizedBox(height: 18),
-        if (activeName == '__downloads__' || activeName == '__favorites__' || activeName == '__recent__' || activeName == '__blacklist__' || activeName?.startsWith('__smart_') == true) ...[
-          Row(children: [
-            Expanded(child: FilledButton.icon(
-              onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Слушать всё'),
+      );
+    }
+
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      final pad = wide ? 34.0 : 17.0;
+      return ListView(padding: EdgeInsets.fromLTRB(pad, 25, pad, 42), children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('YOUR MUSIC ARCHIVE', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(activeName == null ? 'Коллекция.' : activeName == '__favorites__' ? 'Избранное.' :
+              activeName == '__recent__' ? 'История.' : activeName == '__downloads__' ? 'Офлайн.' :
+              activeName == '__blacklist__' ? 'Исключения.' : activeSmartMix?.title ?? '$activeName.',
+              style: const TextStyle(fontSize: 35, height: 1, letterSpacing: -1.6, fontWeight: FontWeight.w900)),
+          ])),
+          if (activeName == null) PopupMenuButton<String>(tooltip: 'Добавить в коллекцию',
+            onSelected: (value) { if (value == 'new') _createPlaylist(); if (value == 'import') _importPlaylist(); if (value == 'm3u') _importM3uPlaylist(); },
+            itemBuilder: (_) => const [PopupMenuItem(value: 'new', child: Text('Новый плейлист')),
+              PopupMenuItem(value: 'import', child: Text('Импорт плейлиста')), PopupMenuItem(value: 'm3u', child: Text('Импорт M3U / M3U8'))],
+            child: Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFD7FF45), borderRadius: BorderRadius.circular(7)),
+              child: const Icon(Icons.add_rounded, color: Color(0xFF11130B))))
+          else IconButton(tooltip: 'Назад к коллекции', onPressed: () => setState(() {
+            _activePlaylistName = null; _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
+          }), icon: const Icon(Icons.arrow_back_rounded)),
+        ]),
+        const SizedBox(height: 8),
+        Text(activeName == null ? 'Всё, что ты сохранил, слушал и собрал.' :
+          activeSmartMix?.description ?? '${activeTracks?.length ?? 0} композиций в этой подборке.',
+          style: const TextStyle(color: Color(0xFF858B95), fontSize: 11)),
+        if (activeName == null) ...[
+          heading('QUICK ACCESS', 'Твоя музыка'),
+          GridView.count(crossAxisCount: wide ? 2 : 1, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: wide ? 4.8 : 4.1,
+            children: [
+              collectionCard('__favorites__', 'Избранное', 'Композиции с сердечком', Icons.favorite_rounded, _favorites.length, const Color(0xFFD7FF45)),
+              collectionCard('__recent__', 'История', 'Недавно прослушанное', Icons.history_rounded, _recentTracks.length, const Color(0xFF8FA8FF)),
+              collectionCard('__downloads__', 'Офлайн', 'Доступно без сети', Icons.download_rounded, _offlineTracks.length, const Color(0xFF65D9B5)),
+              collectionCard('__blacklist__', 'Исключения', 'Не включать эти треки', Icons.block_rounded, _blacklistedTracks.length, const Color(0xFFE58A8A)),
+            ]),
+          if (smartMixes.isNotEmpty) ...[
+            heading('AUTOMATIC SELECTION', 'Миксы для тебя'),
+            ...smartMixes.map((mix) => Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(onTap: () => setState(() => _activePlaylistName = '__smart_${mix.id}__'), borderRadius: BorderRadius.circular(8),
+                child: Container(padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+                  child: Row(children: [
+                    const Icon(Icons.auto_awesome_rounded, color: Color(0xFFD7FF45), size: 20), const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(mix.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3), Text(mix.description, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                    ])),
+                    Text('${mix.tracks.length}', style: const TextStyle(fontSize: 10, color: Color(0xFF858B95))),
+                    const SizedBox(width: 8), const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFF858B95)),
+                  ]),
+                ),
+              ),
             )),
-            IconButton(
-              tooltip: 'Перемешать',
-              onPressed: visibleActiveTracks.isEmpty
-                  ? null
-                  : () => _playCollection(visibleActiveTracks, shuffle: true),
-              icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
-            ),
-            if (activeName == '__recent__' || activeName == '__favorites__' ||
-                activeName == '__downloads__' || activeName == '__blacklist__')
-              IconButton(
-                tooltip: 'Удалить весь список',
-                onPressed: visibleActiveTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName!),
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              ),
-          ]),
-          const SizedBox(height: 12),
-          if (activeTracks == null || activeTracks.isEmpty)
-            _messageState(
-              activeSmartMix?.title ?? (activeName == '__downloads__' ? 'Офлайн-библиотека пуста' : activeName == '__recent__' ? 'История пока пуста' : activeName == '__blacklist__' ? 'Чёрный список пуст' : 'Пока здесь пусто'),
-              activeSmartMix?.description ?? (activeName == '__downloads__' ? 'Сохраняй разрешённые к загрузке композиции через меню трека — они будут доступны без интернета.' : activeName == '__recent__' ? 'Запускай композиции — они появятся здесь.' : activeName == '__blacklist__' ? 'Добавляй треки через меню с тремя точками, чтобы MUSIC ONE больше не включал их.' : 'Добавляй треки в избранное сердечком.'),
-            )
-          else ...[
-            _libraryControls(activeTracks),
-            const SizedBox(height: 12),
-            if (visibleActiveTracks.isEmpty)
-              _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
-            else
-              _trackContent(visibleActiveTracks),
           ],
-        ] else if (activeName != null) ...[
+          heading('MADE BY YOU', 'Плейлисты'),
           Row(children: [
-            Expanded(child: FilledButton.icon(
-              onPressed: visibleActiveTracks.isEmpty ? null : () => _playCollection(visibleActiveTracks),
-              icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
-            const SizedBox(width: 9),
-            IconButton(
-              tooltip: 'Перемешать плейлист',
-              onPressed: visibleActiveTracks.isEmpty
-                  ? null
-                  : () => _playCollection(visibleActiveTracks, shuffle: true),
-              icon: const Icon(Icons.shuffle_rounded, color: Colors.white70),
-            ),
-            if (_playlistSelectionMode) ...[
-              Text('${_selectedPlaylistTrackIds.length}', style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-              IconButton(
-                tooltip: visibleActiveTracks.isNotEmpty &&
-                        visibleActiveTracks.every((track) => _selectedPlaylistTrackIds.contains(track.id))
-                    ? 'Снять выбор с видимых треков'
-                    : 'Выбрать все видимые треки',
-                onPressed: visibleActiveTracks.isEmpty
-                    ? null
-                    : () => _toggleSelectAllVisiblePlaylistTracks(visibleActiveTracks),
-                icon: const Icon(Icons.checklist_rounded, color: Colors.white70),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Дополнительные действия с выбором',
-                onSelected: (action) {
-                  if (action == 'play') _playSelectedPlaylistTracks(activeName);
-                  if (action == 'queue') _addSelectedTracksToQueue(activeName);
-                  if (action == 'copy') _copySelectedPlaylistTracks(activeName);
-                  if (action == 'move') _moveSelectedPlaylistTracks(activeName);
-                  if (action == 'favorites') _addSelectedTracksToFavorites(activeName);
-                  if (action == 'invert') _invertVisiblePlaylistSelection(visibleActiveTracks);
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'play', child: ListTile(
-                    dense: true, leading: Icon(Icons.play_arrow_rounded), title: Text('Слушать выбранные'))),
-                  PopupMenuItem(value: 'queue', child: ListTile(
-                    dense: true, leading: Icon(Icons.queue_music_rounded), title: Text('Добавить в очередь'))),
-                  PopupMenuDivider(),
-                  PopupMenuItem(value: 'copy', child: ListTile(
-                    dense: true, leading: Icon(Icons.playlist_add_rounded), title: Text('Копировать в другой плейлист'))),
-                  PopupMenuItem(value: 'move', child: ListTile(
-                    dense: true, leading: Icon(Icons.drive_file_move), title: Text('Переместить в другой плейлист'))),
-                  PopupMenuItem(value: 'favorites', child: ListTile(
-                    dense: true, leading: Icon(Icons.favorite_border_rounded), title: Text('Добавить в избранное'))),
-                  PopupMenuItem(value: 'invert', child: ListTile(
-                    dense: true, leading: Icon(Icons.flip_rounded), title: Text('Инвертировать видимый выбор'))),
-                ],
-                icon: const Icon(Icons.more_vert_rounded, color: Colors.white70),
-              ),
-              IconButton(
-                tooltip: 'Удалить выбранные треки',
-                onPressed: _selectedPlaylistTrackIds.isEmpty
-                    ? null
-                    : () => _deleteSelectedPlaylistTracks(activeName),
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
-              ),
-              IconButton(
-                tooltip: 'Отменить выбор',
-                onPressed: () => setState(() {
-                  _playlistSelectionMode = false;
-                  _selectedPlaylistTrackIds.clear();
-                }),
-                icon: const Icon(Icons.close_rounded, color: Colors.white54),
-              ),
-            ] else ...[
-              IconButton(
-                tooltip: 'Выбрать несколько треков',
-                onPressed: () => setState(() => _playlistSelectionMode = true),
-                icon: const Icon(Icons.checklist_rounded, color: Colors.white54),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Экспорт и обслуживание плейлиста',
-                onSelected: (action) {
-                  if (action == 'json') _exportPlaylist(activeName);
-                  if (action == 'm3u') _exportPlaylistM3u(activeName);
-                  if (action == 'm3uFile') _exportPlaylistM3uFile(activeName);
-                  if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
-                  if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'json', child: ListTile(
-                    dense: true, leading: Icon(Icons.data_object_rounded), title: Text('Копировать MUSIC ONE JSON'))),
-                  PopupMenuItem(value: 'm3u', child: ListTile(
-                    dense: true, leading: Icon(Icons.playlist_play_rounded), title: Text('Копировать M3U'))),
-                  PopupMenuItem(value: 'm3uFile', child: ListTile(
-                    dense: true, leading: Icon(Icons.save_alt_rounded), title: Text('Сохранить M3U-файл'))),
-                  PopupMenuDivider(),
-                  PopupMenuItem(value: 'dedupe', child: ListTile(
-                    dense: true, leading: Icon(Icons.auto_fix_high_rounded), title: Text('Удалить повторы'))),
-                  PopupMenuItem(value: 'unplayable', child: ListTile(
-                    dense: true, leading: Icon(Icons.link_off_rounded), title: Text('Удалить недоступные треки'))),
-                ],
-                icon: const Icon(Icons.more_horiz_rounded, color: Colors.white54),
-              ),
-              IconButton(tooltip: 'Переименовать плейлист', onPressed: () => _renamePlaylist(activeName), icon: const Icon(Icons.edit_rounded, color: Colors.white54)),
-              IconButton(tooltip: 'Удалить весь список треков', onPressed: visibleActiveTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName), icon: const Icon(Icons.delete_sweep_outlined, color: Colors.redAccent)),
-              IconButton(tooltip: 'Удалить плейлист', onPressed: () => _deletePlaylist(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.white54)),
-            ],
-          ]),
-          const SizedBox(height: 12),
-          if (activeTracks == null || activeTracks.isEmpty)
-            _messageState('Плейлист пока пуст', 'Добавляй композиции через меню у трека.')
-          else ...[
-            _libraryControls(activeTracks),
-            const SizedBox(height: 12),
-            if (visibleActiveTracks.isEmpty)
-              _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
-            else
-              _trackContent(
-                visibleActiveTracks,
-                reorderPlaylistName: _librarySortMode == 'custom' &&
-                        _librarySearchQuery.trim().isEmpty &&
-                        !_playlistSelectionMode
-                    ? activeName
-                    : null,
-              ),
-          ],
-        ] else ...[
-          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
-            leading: Icon(Icons.history_rounded, color: _accent, size: 27), title: const Text('Недавно прослушано', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${_recentTracks.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => setState(() => _activePlaylistName = '__recent__'))),
-          const SizedBox(height: 10),
-          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
-            leading: Icon(Icons.download_done_rounded, color: _accent, size: 27), title: const Text('Офлайн-загрузки', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${_offlineTracks.length} композиций · доступны без интернета'), trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => setState(() => _activePlaylistName = '__downloads__'))),
-          const SizedBox(height: 10),
-          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
-            leading: Icon(Icons.favorite_rounded, color: _accent, size: 27), title: const Text('Любимые треки', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${_favorites.length} композиций'), trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => setState(() => _activePlaylistName = '__favorites__'))),
-          const SizedBox(height: 10),
-          Material(color: const Color(0xFF171D17), borderRadius: BorderRadius.circular(15), child: ListTile(
-            leading: Icon(Icons.block_rounded, color: _accent, size: 27),
-            title: const Text('Чёрный список', style: TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('${_blacklistedTracks.length} треков, которые не будут воспроизводиться'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => setState(() => _activePlaylistName = '__blacklist__'))),
-          const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(child: Text('ТВОИ ПЛЕЙЛИСТЫ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60))),
+            Expanded(child: Text('${visiblePlaylists.length} / ${_playlists.length} подборок', style: const TextStyle(color: Color(0xFF858B95), fontSize: 10))),
             TextButton.icon(onPressed: _createPlaylist, icon: const Icon(Icons.add_rounded, size: 16), label: const Text('Создать')),
           ]),
-          if (_playlists.isEmpty)
-            _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.')
-          else ...[
-            TextField(
-              controller: _playlistSearchController,
-              onChanged: (value) => setState(() => _playlistSearchQuery = value),
-              decoration: InputDecoration(
-                hintText: 'Найти плейлист, трек или исполнителя…',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _playlistSearchQuery.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Очистить поиск плейлистов',
-                        onPressed: () {
-                          _playlistSearchController.clear();
-                          setState(() => _playlistSearchQuery = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                filled: true,
-                fillColor: const Color(0xFF171A20),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(13),
-                  borderSide: BorderSide.none,
+          if (_playlists.isNotEmpty) ...[
+            TextField(controller: _playlistSearchController, onChanged: (value) => setState(() => _playlistSearchQuery = value),
+              decoration: InputDecoration(hintText: 'Найти плейлист', prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _playlistSearchQuery.isEmpty ? null : IconButton(onPressed: () {
+                  _playlistSearchController.clear(); setState(() => _playlistSearchQuery = '');
+                }, icon: const Icon(Icons.close_rounded)))),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(value: _playlistSortMode, decoration: const InputDecoration(labelText: 'Порядок сортировки'),
+              items: const [
+                DropdownMenuItem(value: 'custom', child: Text('Мой порядок')), DropdownMenuItem(value: 'nameAsc', child: Text('А–Я')),
+                DropdownMenuItem(value: 'nameDesc', child: Text('Я–А')), DropdownMenuItem(value: 'tracksDesc', child: Text('Больше треков')),
+                DropdownMenuItem(value: 'tracksAsc', child: Text('Меньше треков')), DropdownMenuItem(value: 'durationDesc', child: Text('Дольше слушать')),
+              ], onChanged: (value) { if (value != null) setState(() => _playlistSortMode = value); }),
+            const SizedBox(height: 10),
+            if (visiblePlaylists.isEmpty) _messageState('Ничего не найдено', 'Попробуй изменить поисковый запрос.')
+            else ...visiblePlaylists.map((entry) => Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(onTap: () => setState(() {
+                _activePlaylistName = entry.key; _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
+              }), borderRadius: BorderRadius.circular(8),
+                child: Container(padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFF14161B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+                  child: Row(children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 48, height: 48,
+                      child: entry.value.isNotEmpty && entry.value.first.image.isNotEmpty
+                        ? Image.network(entry.value.first.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4), Text('${entry.value.length} треков', style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                    ])),
+                    PopupMenuButton<String>(onSelected: (action) {
+                      if (action == 'export') _exportPlaylist(entry.key); if (action == 'duplicate') _duplicatePlaylist(entry.key);
+                      if (action == 'rename') _renamePlaylist(entry.key); if (action == 'delete') _deletePlaylist(entry.key);
+                    }, itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'export', child: Text('Экспортировать')), PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
+                      PopupMenuItem(value: 'rename', child: Text('Переименовать')), PopupMenuItem(value: 'delete', child: Text('Удалить')),
+                    ]),
+                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF686F7A)),
+                  ]),
                 ),
               ),
-            ),
-            const SizedBox(height: 7),
-            Row(children: [
-              Expanded(
-                child: Text(
-                  '${visiblePlaylists.length} из ${_playlists.length} плейлистов',
-                  style: const TextStyle(color: Colors.white54, fontSize: 11),
-                ),
-              ),
-              DropdownButton<String>(
-                value: _playlistSortMode,
-                underline: const SizedBox.shrink(),
-                isDense: true,
-                items: const [
-                  DropdownMenuItem(value: 'custom', child: Text('Мой порядок')),
-                  DropdownMenuItem(value: 'nameAsc', child: Text('А–Я')),
-                  DropdownMenuItem(value: 'nameDesc', child: Text('Я–А')),
-                  DropdownMenuItem(value: 'tracksDesc', child: Text('Больше треков')),
-                  DropdownMenuItem(value: 'tracksAsc', child: Text('Меньше треков')),
-                  DropdownMenuItem(value: 'durationDesc', child: Text('Дольше слушать')),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _playlistSortMode = value);
-                },
-              ),
-            ]),
-            if (visiblePlaylists.isEmpty)
-              _messageState('Плейлисты не найдены', 'Измени запрос или очисти поиск.')
-            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF171A20), child: ListTile(
-            leading: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 46,
-                height: 46,
-                child: entry.value.isNotEmpty && entry.value.first.image.isNotEmpty
-                    ? Image.network(entry.value.first.image, fit: BoxFit.cover,
-                    cacheWidth: 128,
-                    cacheHeight: 128,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: _accent.withValues(alpha: .12),
-                          child: Icon(Icons.queue_music_rounded, color: _accent),
-                        ))
-                    : Container(
-                        color: _accent.withValues(alpha: .12),
-                        child: Icon(Icons.queue_music_rounded, color: _accent),
-                      ),
-              ),
-            ),
-            title: Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${entry.value.length} треков'),
-            trailing: PopupMenuButton<String>(
-              tooltip: 'Действия с плейлистом',
-              onSelected: (action) {
-                if (action == 'export') _exportPlaylist(entry.key);
-                if (action == 'duplicate') _duplicatePlaylist(entry.key);
-                if (action == 'rename') _renamePlaylist(entry.key);
-                if (action == 'delete') _deletePlaylist(entry.key);
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'export', child: Text('Экспортировать')),
-                PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
-                PopupMenuItem(value: 'rename', child: Text('Переименовать')),
-                PopupMenuItem(value: 'delete', child: Text('Удалить')),
-              ],
-            ),
-            onTap: () => setState(() {
-              _activePlaylistName = entry.key;
-              _playlistSelectionMode = false;
-              _selectedPlaylistTrackIds.clear();
-            }),
-          ))),
-          ],
+            )),
+          ] else _messageState('Создай первый плейлист', 'Собирай любимые композиции в собственные подборки.'),
+        ] else ...[
           const SizedBox(height: 18),
-          const Text('ИЗБРАННОЕ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: Colors.white60)),
-          const SizedBox(height: 10),
-          if (_loadingLibrary) const Center(child: CircularProgressIndicator())
-          else if (_favorites.isEmpty) _messageState('Пока здесь пусто', 'Нажимай на сердечко у понравившихся композиций.')
-          else _trackContent(_favorites),
+          Row(children: [
+            Expanded(child: FilledButton.icon(onPressed: visibleTracks.isEmpty ? null : () => _playCollection(visibleTracks),
+              icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать всё'))),
+            const SizedBox(width: 8),
+            IconButton(tooltip: 'Перемешать', onPressed: visibleTracks.isEmpty ? null : () => _playCollection(visibleTracks, shuffle: true), icon: const Icon(Icons.shuffle_rounded)),
+            if (special && activeName != null) IconButton(tooltip: 'Очистить список',
+              onPressed: visibleTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.orangeAccent)),
+            if (!special && activeName != null) PopupMenuButton<String>(onSelected: (action) {
+              if (action == 'rename') _renamePlaylist(activeName); if (action == 'delete') _deletePlaylist(activeName);
+              if (action == 'export') _exportPlaylist(activeName); if (action == 'duplicate') _duplicatePlaylist(activeName);
+            }, itemBuilder: (_) => const [
+              PopupMenuItem(value: 'export', child: Text('Экспортировать')), PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
+              PopupMenuItem(value: 'rename', child: Text('Переименовать')), PopupMenuItem(value: 'delete', child: Text('Удалить')),
+            ]),
+          ]),
+          if (activeTracks == null || activeTracks.isEmpty)
+            _messageState('Здесь пока пусто', activeName == '__downloads__' ? 'Сохраняй доступные композиции для прослушивания без интернета.'
+              : activeName == '__recent__' ? 'Запускай музыку — история появится здесь.' : 'Добавляй композиции в эту подборку из каталога.')
+          else ...[
+            const SizedBox(height: 12),
+            TextField(controller: _librarySearchController, onChanged: (value) => setState(() => _librarySearchQuery = value),
+              decoration: InputDecoration(hintText: 'Фильтр по трекам и артистам', prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _librarySearchQuery.isEmpty ? null : IconButton(onPressed: () {
+                  _librarySearchController.clear(); setState(() => _librarySearchQuery = '');
+                }, icon: const Icon(Icons.close_rounded)))),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: Text('${visibleTracks.length} из ${activeTracks.length} треков', style: const TextStyle(color: Color(0xFF858B95), fontSize: 10))),
+              DropdownButton<String>(value: _librarySortMode, underline: const SizedBox.shrink(), items: const [
+                DropdownMenuItem(value: 'custom', child: Text('Мой порядок')), DropdownMenuItem(value: 'titleAsc', child: Text('Название')),
+                DropdownMenuItem(value: 'artistAsc', child: Text('Исполнитель')), DropdownMenuItem(value: 'durationAsc', child: Text('Длительность')),
+                DropdownMenuItem(value: 'recent', child: Text('Недавние')),
+              ], onChanged: (value) { if (value != null) setState(() => _librarySortMode = value); }),
+            ]),
+            if (visibleTracks.isEmpty) _messageState('Ничего не найдено', 'Попробуй изменить фильтр.')
+            else _trackContent(visibleTracks, reorderPlaylistName: !special && _librarySortMode == 'custom' && _librarySearchQuery.isEmpty && !_playlistSelectionMode ? activeName : null),
+          ],
         ],
-      ],
-    );
+      ]);
+    });
   }
 
   String _genreLabel(String value) {
