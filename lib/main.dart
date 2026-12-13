@@ -4455,13 +4455,58 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             IconButton(tooltip: 'Перемешать', onPressed: visibleTracks.isEmpty ? null : () => _playCollection(visibleTracks, shuffle: true), icon: const Icon(Icons.shuffle_rounded)),
             if (special && activeName != null) IconButton(tooltip: 'Очистить список',
               onPressed: visibleTracks.isEmpty ? null : () => _confirmClearCurrentLibraryList(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.orangeAccent)),
-            if (!special && activeName != null) PopupMenuButton<String>(onSelected: (action) {
+            if (!special && activeName != null && !_playlistSelectionMode) IconButton(
+              tooltip: 'Выбрать несколько треков', onPressed: () => setState(() => _playlistSelectionMode = true),
+              icon: const Icon(Icons.checklist_rounded)),
+            if (!special && activeName != null && _playlistSelectionMode) ...[
+              Text('${_selectedPlaylistTrackIds.length}', style: const TextStyle(color: Color(0xFFD7FF45), fontSize: 10, fontWeight: FontWeight.w900)),
+              PopupMenuButton<String>(
+                tooltip: 'Действия с выбранными треками',
+                onSelected: (action) {
+                  if (action == 'play') _playSelectedPlaylistTracks(activeName);
+                  if (action == 'queue') _addSelectedTracksToQueue(activeName);
+                  if (action == 'copy') _copySelectedPlaylistTracks(activeName);
+                  if (action == 'move') _moveSelectedPlaylistTracks(activeName);
+                  if (action == 'favorites') _addSelectedTracksToFavorites(activeName);
+                  if (action == 'invert') _invertVisiblePlaylistSelection(visibleTracks);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'play', child: Text('Слушать выбранные')),
+                  PopupMenuItem(value: 'queue', child: Text('Добавить в очередь')),
+                  PopupMenuItem(value: 'copy', child: Text('Копировать в другой плейлист')),
+                  PopupMenuItem(value: 'move', child: Text('Переместить в другой плейлист')),
+                  PopupMenuItem(value: 'favorites', child: Text('Добавить в избранное')),
+                  PopupMenuItem(value: 'invert', child: Text('Инвертировать выбор')),
+                ],
+              ),
+              IconButton(tooltip: 'Удалить выбранные', onPressed: _selectedPlaylistTrackIds.isEmpty
+                ? null : () => _deleteSelectedPlaylistTracks(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.orangeAccent)),
+              IconButton(tooltip: 'Отменить выбор', onPressed: () => setState(() {
+                _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
+              }), icon: const Icon(Icons.close_rounded)),
+            ],
+            if (!special && activeName != null && !_playlistSelectionMode) PopupMenuButton<String>(onSelected: (action) {
               if (action == 'rename') _renamePlaylist(activeName); if (action == 'delete') _deletePlaylist(activeName);
               if (action == 'export') _exportPlaylist(activeName); if (action == 'duplicate') _duplicatePlaylist(activeName);
             }, itemBuilder: (_) => const [
-              PopupMenuItem(value: 'export', child: Text('Экспортировать')), PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
-              PopupMenuItem(value: 'rename', child: Text('Переименовать')), PopupMenuItem(value: 'delete', child: Text('Удалить')),
-            ]),
+              PopupMenuItem(value: 'export', child: Text('Экспортировать')),
+              PopupMenuItem(value: 'm3u', child: Text('Экспортировать M3U')),
+              PopupMenuItem(value: 'm3uFile', child: Text('Сохранить M3U-файл')),
+              PopupMenuItem(value: 'dedupe', child: Text('Удалить повторы')),
+              PopupMenuItem(value: 'unplayable', child: Text('Удалить недоступные треки')),
+              PopupMenuItem(value: 'duplicate', child: Text('Создать копию')),
+              PopupMenuItem(value: 'rename', child: Text('Переименовать')),
+              PopupMenuItem(value: 'delete', child: Text('Удалить')),
+            ], onSelected: (action) {
+              if (action == 'rename') _renamePlaylist(activeName);
+              if (action == 'delete') _deletePlaylist(activeName);
+              if (action == 'export') _exportPlaylist(activeName);
+              if (action == 'm3u') _exportPlaylistM3u(activeName);
+              if (action == 'm3uFile') _exportPlaylistM3uFile(activeName);
+              if (action == 'dedupe') _removeDuplicatePlaylistTracks(activeName);
+              if (action == 'unplayable') _removeUnavailablePlaylistTracks(activeName);
+              if (action == 'duplicate') _duplicatePlaylist(activeName);
+            }),
           ]),
           if (activeTracks == null || activeTracks.isEmpty)
             _messageState('Здесь пока пусто', activeName == '__downloads__' ? 'Сохраняй доступные композиции для прослушивания без интернета.'
