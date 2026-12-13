@@ -637,7 +637,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
       final health = _stationHealth[id];
       return Container(
         margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(color: const Color(0xFF21101A), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+        decoration: BoxDecoration(color: const Color(0xFF202027), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
         child: InkWell(
           onTap: _loading || _playing ? null : () => _playStation(station),
           borderRadius: BorderRadius.circular(8),
@@ -655,12 +655,12 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
                 const SizedBox(height: 5),
                 Text(health == true ? 'В ЭФИРЕ' : health == false ? 'НЕТ ОТВЕТА' : 'СТАТУС НЕ ПРОВЕРЕН',
                   style: TextStyle(fontSize: 7, letterSpacing: 1.1, fontWeight: FontWeight.w900,
-                    color: health == true ? const Color(0xFFFF315B) : health == false ? Colors.orangeAccent : const Color(0xFF686F7A))),
+                    color: health == true ? const Color(0xFFFFD34E) : health == false ? Colors.orangeAccent : const Color(0xFF686F7A))),
               ])),
               IconButton(tooltip: favorite ? 'Убрать из избранного' : 'В избранное', onPressed: () => _toggleFavorite(station),
-                icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? const Color(0xFFFF315B) : const Color(0xFF858B95))),
+                icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? const Color(0xFFFFD34E) : const Color(0xFF858B95))),
               IconButton(tooltip: 'Слушать эфир', onPressed: _loading || _playing ? null : () => _playStation(station),
-                icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF315B), size: 27)),
+                icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFFD34E), size: 27)),
             ]),
           ),
         ),
@@ -670,7 +670,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
     return ListView(
       padding: EdgeInsets.fromLTRB(wide ? 36 : 18, 25, wide ? 36 : 18, 40),
       children: [
-        const Text('LIVE / WORLDWIDE', style: TextStyle(color: Color(0xFFFF315B), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+        const Text('LIVE / WORLDWIDE', style: TextStyle(color: Color(0xFFFFD34E), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         const Text('Радио без\nгеографии.', style: TextStyle(fontSize: 36, height: 1, letterSpacing: -1.5, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
@@ -678,9 +678,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         const SizedBox(height: 22),
         Container(
           padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(color: const Color(0xFF21101A), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF552033))),
+          decoration: BoxDecoration(color: const Color(0xFF202027), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF34343D))),
           child: Row(children: [
-            const Icon(Icons.public_rounded, color: Color(0xFFFF315B), size: 20),
+            const Icon(Icons.public_rounded, color: Color(0xFFFFD34E), size: 20),
             const SizedBox(width: 10),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('ЛОКАЦИЯ ЭФИРА', style: TextStyle(color: Color(0xFF858B95), fontSize: 7, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
@@ -696,9 +696,9 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           return InkWell(onTap: () => _selectSection(entry.key), borderRadius: BorderRadius.circular(6),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-              decoration: BoxDecoration(color: selected ? const Color(0xFFFF315B) : const Color(0xFF21101A),
-                borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? const Color(0xFFFF315B) : const Color(0xFF552033))),
-              child: Text(entry.value, style: TextStyle(color: selected ? const Color(0xFF12070C) : const Color(0xFFB9BDC5), fontSize: 10, fontWeight: FontWeight.w900)),
+              decoration: BoxDecoration(color: selected ? const Color(0xFFFFD34E) : const Color(0xFF202027),
+                borderRadius: BorderRadius.circular(6), border: Border.all(color: selected ? const Color(0xFFFFD34E) : const Color(0xFF34343D))),
+              child: Text(entry.value, style: TextStyle(color: selected ? const Color(0xFF171717) : const Color(0xFFB9BDC5), fontSize: 10, fontWeight: FontWeight.w900)),
             ),
           );
         }).toList()),
@@ -708,7 +708,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           onSubmitted: (_) => _load(refresh: true),
           decoration: InputDecoration(
             hintText: 'Название станции или город',
-            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFF315B)),
+            prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFFD34E)),
             suffixIcon: _search.text.isEmpty ? null : IconButton(onPressed: () { _search.clear(); _load(refresh: true); }, icon: const Icon(Icons.close_rounded)),
           ),
         ),
@@ -730,7 +730,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         ]),
         if (_checkingStations) ...[
           const SizedBox(height: 5),
-          LinearProgressIndicator(value: _stations.isEmpty ? null : _checkedStations / _stations.length, color: const Color(0xFFFF315B), backgroundColor: const Color(0xFF552033)),
+          LinearProgressIndicator(value: _stations.isEmpty ? null : _checkedStations / _stations.length, color: const Color(0xFFFFD34E), backgroundColor: const Color(0xFF34343D)),
           const SizedBox(height: 6),
           Text('Проверено $_checkedStations / ${_stations.length}   ·   доступно $_reachableStations   ·   нет ответа $_unreachableStations',
             style: const TextStyle(color: Color(0xFF858B95), fontSize: 9)),
