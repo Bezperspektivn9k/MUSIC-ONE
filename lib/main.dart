@@ -4477,9 +4477,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             Row(children: [
               Expanded(child: Text('${visibleTracks.length} из ${activeTracks.length} треков', style: const TextStyle(color: Color(0xFF858B95), fontSize: 10))),
               DropdownButton<String>(value: _librarySortMode, underline: const SizedBox.shrink(), items: const [
-                DropdownMenuItem(value: 'custom', child: Text('Мой порядок')), DropdownMenuItem(value: 'titleAsc', child: Text('Название')),
-                DropdownMenuItem(value: 'artistAsc', child: Text('Исполнитель')), DropdownMenuItem(value: 'durationAsc', child: Text('Длительность')),
-                DropdownMenuItem(value: 'recent', child: Text('Недавние')),
+                DropdownMenuItem(value: 'custom', child: Text('Мой порядок')), DropdownMenuItem(value: 'title', child: Text('Название')),
+                DropdownMenuItem(value: 'artist', child: Text('Исполнитель')), DropdownMenuItem(value: 'durationAsc', child: Text('Длительность')),
+                DropdownMenuItem(value: 'genre', child: Text('Жанр')),
               ], onChanged: (value) { if (value != null) setState(() => _librarySortMode = value); }),
             ]),
             if (visibleTracks.isEmpty) _messageState('Ничего не найдено', 'Попробуй изменить фильтр.')
