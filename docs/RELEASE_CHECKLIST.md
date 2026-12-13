@@ -1,6 +1,6 @@
 # MUSIC ONE release-readiness checklist
 
-This checklist is intentionally separate from the visual refresh. A release is not ready until the checks below have been completed on the target machines.
+This checklist covers the OBSIDIAN / SIGNAL reinvention and its Windows and Android packages. A release is not ready until the checks below have been completed on the target machines.
 
 ## 1. Local quality checks
 
@@ -31,8 +31,11 @@ This checklist is intentionally separate from the visual refresh. A release is n
 
 ## 4. Platform packaging
 
-- [ ] Set the final Windows product name, publisher metadata, app icon, and installer/package format.
-- [ ] Configure Android application ID, app icon, version code, signing key, and release build.
+- [x] Set the Windows product name and product metadata.
+- [x] Replace the Windows executable icon and Android launcher icons with the OBSIDIAN / SIGNAL mark.
+- [ ] Set publisher metadata and installer/package format.
+- [x] Set the Android display label, launch theme, and launcher icon variants.
+- [ ] Confirm Android application ID, version code, signing key, and release build.
 - [ ] Keep signing keys and credentials outside the repository.
 - [ ] Test install, launch, upgrade, and uninstall behavior on a clean Windows machine and Android device.
 - [ ] Review third-party library licences and Jamendo track licensing/attribution requirements before public distribution.
@@ -46,4 +49,4 @@ This checklist is intentionally separate from the visual refresh. A release is n
 
 ## Current status
 
-The Stage 6 visual refresh is in review. This checklist is not a declaration that release validation or packaging has already passed.
+The OBSIDIAN / SIGNAL interface reinvention is implemented on `design/total-reinvention` and is awaiting local Flutter analysis, automated tests, and Windows/Android visual regression review. The completed checklist items above describe repository changes only; they do not claim that release validation or packaging has passed.
