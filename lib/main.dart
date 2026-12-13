@@ -787,134 +787,76 @@ class MusicOneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'MUSIC ONE',
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: const [Locale('en'), Locale('ru')],
-        theme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-          fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF07131B),
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: defaultAccent,
-            brightness: Brightness.dark,
-            surface: const Color(0xFF0D2029),
-          ).copyWith(
-            surfaceContainerLowest: const Color(0xFF07131B),
-            surfaceContainerLow: const Color(0xFF0A1A23),
-            surfaceContainer: const Color(0xFF102A34),
-            surfaceContainerHigh: const Color(0xFF173945),
-            outline: const Color(0xFF24505A),
-          ),
-          dividerColor: const Color(0xFF1E3E48).withValues(alpha: .72),
-          cardTheme: CardThemeData(
-            color: const Color(0xFF10242D),
-            elevation: 0,
-            margin: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: Colors.white.withValues(alpha: .065)),
-            ),
-          ),
-          listTileTheme: const ListTileThemeData(
-            iconColor: Color(0xFF9AA8B8),
-            textColor: Color(0xFFF0F3F8),
-            minVerticalPadding: 9,
-          ),
-          chipTheme: ChipThemeData(
-            backgroundColor: const Color(0xFF122E39),
-            selectedColor: defaultAccent.withValues(alpha: .17),
-            side: BorderSide(color: Colors.white.withValues(alpha: .075)),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-          ),
-          dialogTheme: DialogThemeData(
-            backgroundColor: const Color(0xFF102A35),
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          ),
-          bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: Color(0xFF0E2630),
-            surfaceTintColor: Colors.transparent,
-            showDragHandle: true,
-            dragHandleColor: Color(0xFF657487),
-          ),
-          filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              backgroundColor: defaultAccent,
-              foregroundColor: const Color(0xFF10140E),
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFEAF0F7),
-              side: BorderSide(color: Colors.white.withValues(alpha: .14)),
-              minimumSize: const Size(0, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-          textButtonTheme: TextButtonThemeData(
-            style: TextButton.styleFrom(
-              foregroundColor: defaultAccent,
-              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          progressIndicatorTheme: const ProgressIndicatorThemeData(
-            color: defaultAccent,
-            linearTrackColor: Color(0xFF2A3746),
-            circularTrackColor: Color(0xFF2A3746),
-          ),
-          popupMenuTheme: PopupMenuThemeData(
-            color: const Color(0xFF1B2531),
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(17),
-              side: BorderSide(color: Colors.white.withValues(alpha: .09)),
-            ),
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: const Color(0xFF0E2933),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
-            hintStyle: const TextStyle(color: Color(0xFF8391A1), fontSize: 13),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: .075))),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.white.withValues(alpha: .075))),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: defaultAccent, width: 1.25)),
-          ),
-          snackBarTheme: SnackBarThemeData(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF202B38),
-            contentTextStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-          navigationBarTheme: NavigationBarThemeData(
-            height: 74,
-            backgroundColor: const Color(0xFF091D27),
-            surfaceTintColor: Colors.transparent,
-            indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
-            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
-              fontSize: 10,
-              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
-            )),
-            iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-              size: 21,
-              color: states.contains(WidgetState.selected) ? defaultAccent : const Color(0xFF7FA5B0),
-            )),
-          ),
+    debugShowCheckedModeBanner: false,
+    title: 'MUSIC ONE',
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    supportedLocales: const [Locale('en'), Locale('ru')],
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: const Color(0xFF090A0D),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFFD7FF45),
+        brightness: Brightness.dark,
+        surface: const Color(0xFF14161B),
+      ).copyWith(
+        primary: const Color(0xFFD7FF45),
+        onPrimary: const Color(0xFF11130B),
+        secondary: const Color(0xFFB6A4FF),
+        surface: const Color(0xFF14161B),
+        surfaceContainerLowest: const Color(0xFF090A0D),
+        surfaceContainerLow: const Color(0xFF101217),
+        surfaceContainer: const Color(0xFF171A20),
+        surfaceContainerHigh: const Color(0xFF20242C),
+        outline: const Color(0xFF343943),
+      ),
+      dividerColor: const Color(0xFF292D35),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF171A20),
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Color(0xFF292D35)),
         ),
-        home: const MusicHomePage(),
-      );
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF090A0D),
+        foregroundColor: Color(0xFFF4F2EA),
+        surfaceTintColor: Colors.transparent,
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFFD7FF45),
+          foregroundColor: const Color(0xFF11130B),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .2),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF171A20),
+        hintStyle: const TextStyle(color: Color(0xFF777E89)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: const BorderSide(color: Color(0xFF343943)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: const BorderSide(color: Color(0xFF343943)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(7),
+          borderSide: const BorderSide(color: Color(0xFFD7FF45), width: 1.4),
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Color(0xFF242832),
+      ),
+    ),
+    home: const MusicHomePage(),
+  );
 }
 
 class MusicHomePage extends StatefulWidget {
@@ -7355,47 +7297,176 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  void _reinventionSelectTab(int index) {
+    if (index == 1 && (_catalogDetailArtist != null || _catalogDetailAlbum != null)) {
+      _closeArtistPage();
+      return;
+    }
+    setState(() {
+      _selectedTab = index;
+      if (index == 2) {
+        _activePlaylistName = null;
+        _playlistSelectionMode = false;
+        _selectedPlaylistTrackIds.clear();
+        _librarySearchQuery = '';
+        _librarySearchController.clear();
+      }
+    });
+  }
+
+  Widget _reinventionNav(int index, IconData icon, String label, {bool compact = false}) {
+    final active = _selectedTab == index;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 12, vertical: 3),
+      child: InkWell(
+        onTap: () => _reinventionSelectTab(index),
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFFD7FF45) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisAlignment: compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              Icon(icon, size: 19, color: active ? const Color(0xFF11130B) : const Color(0xFF8D929C)),
+              if (!compact) ...[
+                const SizedBox(width: 13),
+                Expanded(child: Text(label, style: TextStyle(
+                  color: active ? const Color(0xFF11130B) : const Color(0xFFB9BDC5),
+                  fontSize: 12, fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                  letterSpacing: .15,
+                ))),
+                if (active) const Icon(Icons.arrow_outward_rounded, size: 14, color: Color(0xFF11130B)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reinventionSidebar() => Container(
+    width: 238,
+    color: const Color(0xFF0D0F13),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 28),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 18, 34),
+        child: Row(children: [
+          Container(
+            width: 34, height: 34,
+            decoration: BoxDecoration(color: const Color(0xFFD7FF45), borderRadius: BorderRadius.circular(7)),
+            child: const Icon(Icons.equalizer_rounded, color: Color(0xFF11130B), size: 23),
+          ),
+          const SizedBox(width: 11),
+          const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('MUSIC', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 2.2)),
+            Text('ONE / LISTEN DIFFERENT', style: TextStyle(fontSize: 7, color: Color(0xFF777E89), letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+          ]),
+        ]),
+      ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(24, 0, 18, 10),
+        child: Text('YOUR SPACE', style: TextStyle(color: Color(0xFF686F7A), fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+      ),
+      _reinventionNav(0, Icons.dashboard_rounded, 'Обзор'),
+      _reinventionNav(1, Icons.travel_explore_rounded, 'Открытия'),
+      _reinventionNav(2, Icons.library_music_rounded, 'Коллекция'),
+      _reinventionNav(5, Icons.radar_rounded, 'Радио'),
+      const Spacer(),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(24, 0, 18, 10),
+        child: Text('ACCOUNT', style: TextStyle(color: Color(0xFF686F7A), fontSize: 9, letterSpacing: 1.8, fontWeight: FontWeight.w900)),
+      ),
+      _reinventionNav(3, Icons.person_rounded, 'Профиль'),
+      _reinventionNav(4, Icons.tune_rounded, 'Настройки'),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+        child: Text('MUSIC ONE  /  REBUILT', style: TextStyle(color: Colors.white.withValues(alpha: .28), fontSize: 8, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+      ),
+    ]),
+  );
+
+  Widget _reinventionMobileNav() => Container(
+    color: const Color(0xFF0D0F13),
+    padding: const EdgeInsets.fromLTRB(7, 8, 7, 7),
+    child: SafeArea(top: false, child: Row(children: [
+      Expanded(child: _reinventionNav(0, Icons.dashboard_rounded, 'Обзор', compact: true)),
+      Expanded(child: _reinventionNav(1, Icons.travel_explore_rounded, 'Поиск', compact: true)),
+      Expanded(child: _reinventionNav(2, Icons.library_music_rounded, 'Коллекция', compact: true)),
+      Expanded(child: _reinventionNav(5, Icons.radar_rounded, 'Радио', compact: true)),
+      Expanded(child: _reinventionNav(3, Icons.person_rounded, 'Профиль', compact: true)),
+    ])),
+  );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-        final desktop = defaultTargetPlatform != TargetPlatform.android && constraints.maxWidth >= 760;
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
-          child: Scaffold(
-          backgroundColor: const Color(0xFF080B10),
-          body: Container(
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF080B10), Color(0xFF0C131C), Color(0xFF080B10)])),
-            child: SafeArea(child: Column(children: [
-            Expanded(child: Row(children: [
-              if (desktop) _desktopSidebar(),
-              Expanded(child: Column(children: [
-                _header(),
-                Expanded(child: _currentPage()),
-              ])),
-            ])),
-            if (desktop) _miniPlayer(),
-          ]))),
-          bottomNavigationBar: desktop ? null : Column(mainAxisSize: MainAxisSize.min, children: [
-            _miniPlayer(),
-            SafeArea(
-              top: false,
-              child: Container(
-                height: 64,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF0D141D),
-                  border: Border(top: BorderSide(color: Color(0xFF253140), width: .7)),
-                ),
-                child: Row(children: [
-                  _mobileNavigationItem(0, Icons.home_outlined, 'Главная'),
-                  _mobileNavigationItem(1, Icons.search_rounded, 'Поиск'),
-                  _mobileNavigationItem(2, Icons.library_music_outlined, 'Медиатека'),
-                  _mobileNavigationItem(3, Icons.person_outline_rounded, 'Профиль'),
-                  _mobileNavigationItem(5, Icons.public_rounded, 'Радио'),
-                ]),
+    final desktop = defaultTargetPlatform != TargetPlatform.android && constraints.maxWidth >= 820;
+    final pageTitle = _catalogDetailArtist?.name ?? _catalogDetailAlbum?.name ??
+      const ['Обзор', 'Открытия', 'Коллекция', 'Твой профиль', 'Настройки', 'Радио']
+        .elementAt(_selectedTab.clamp(0, 5).toInt());
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(_uiScale)),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090A0D),
+        body: SafeArea(child: Row(children: [
+          if (desktop) _reinventionSidebar(),
+          Expanded(child: Column(children: [
+            Container(
+              height: desktop ? 76 : 66,
+              padding: EdgeInsets.symmetric(horizontal: desktop ? 34 : 18),
+              decoration: const BoxDecoration(
+                color: Color(0xFF090A0D),
+                border: Border(bottom: BorderSide(color: Color(0xFF292D35))),
               ),
+              child: Row(children: [
+                if (!desktop) ...[
+                  Container(
+                    width: 29, height: 29,
+                    decoration: BoxDecoration(color: const Color(0xFFD7FF45), borderRadius: BorderRadius.circular(6)),
+                    child: const Icon(Icons.equalizer_rounded, color: Color(0xFF11130B), size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: desktop ? 21 : 18, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+                    const SizedBox(height: 3),
+                    const Text('YOUR SOUND. YOUR WORLD.', style: TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
+                  ],
+                )),
+                if (!desktop)
+                  IconButton(onPressed: () => _reinventionSelectTab(4), icon: const Icon(Icons.tune_rounded, color: Color(0xFFB8BEC8))),
+                IconButton(
+                  tooltip: 'Открыть профиль',
+                  onPressed: () => _reinventionSelectTab(3),
+                  icon: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: const Color(0xFFD7FF45),
+                    child: Text(_displayName.trim().isEmpty ? 'M' : _displayName.trim().characters.first.toUpperCase(),
+                      style: const TextStyle(color: Color(0xFF11130B), fontWeight: FontWeight.w900, fontSize: 11)),
+                  ),
+                ),
+              ]),
             ),
-          ]),
-        ));
-      });
+            Expanded(child: ClipRect(child: _currentPage())),
+            if (desktop) _miniPlayer(),
+          ])),
+        ])),
+        bottomNavigationBar: desktop ? null : Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [_miniPlayer(), _reinventionMobileNav()],
+        ),
+      ),
+    );
+  }
 
 }
 
