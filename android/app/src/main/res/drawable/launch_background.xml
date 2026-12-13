@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="#090A0D" />
+    <item>
+        <color android:color="#090A0D" />
+    </item>
 </layer-list>
