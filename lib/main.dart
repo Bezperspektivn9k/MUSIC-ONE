@@ -961,7 +961,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
   Color _accent = defaultAccent;
-  Color _background = const Color(0xFF071923);
+  Color _background = const Color(0xFF090A0D);
 
   bool _loading = false;
   bool _searching = false;
@@ -1636,7 +1636,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: Text(title),
         content: Text(description),
         actions: [
@@ -1734,7 +1734,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final raw = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Импорт плейлиста'),
         content: SizedBox(
           width: 520,
@@ -1813,7 +1813,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Новый плейлист'),
         content: TextField(controller: controller, autofocus: true, maxLength: 40,
           decoration: const InputDecoration(hintText: 'Название плейлиста'),
@@ -1863,7 +1863,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Переименовать плейлист'),
         content: TextField(
           controller: controller,
@@ -1903,7 +1903,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return;
     }
     await showModalBottomSheet<void>(
-      context: context, backgroundColor: const Color(0xFF12303A),
+      context: context, backgroundColor: const Color(0xFF171A20),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
         const Padding(padding: EdgeInsets.fromLTRB(8, 4, 8, 12), child: Text('ДОБАВИТЬ В ПЛЕЙЛИСТ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2))),
@@ -2044,7 +2044,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (selected.isEmpty) return;
     final targetName = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF12303A),
+      backgroundColor: const Color(0xFF171A20),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -2100,7 +2100,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (selected.isEmpty) return;
     final targetName = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF12303A),
+      backgroundColor: const Color(0xFF171A20),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -2131,7 +2131,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Переместить выбранные треки?'),
         content: Text(
           '${selected.length} треков будут перенесены из «$sourceName» в «$targetName». '
@@ -2238,7 +2238,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Удалить плейлист?'),
         content: Text('«$name» будет удалён вместе со списком треков. Это действие нельзя отменить.'),
         actions: [
@@ -2425,7 +2425,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          backgroundColor: const Color(0xFF12303A),
+          backgroundColor: const Color(0xFF171A20),
           title: const Text('Выбери свои жанры'),
           content: SizedBox(
             width: 520,
@@ -2917,7 +2917,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted) {
         setState(() {
           _accent = defaultAccent;
-          _background = const Color(0xFF071923);
+          _background = const Color(0xFF090A0D);
         });
       }
       return;
@@ -2933,7 +2933,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           palette.dominantColor?.color ??
           defaultAccent;
       final dark = Color.lerp(picked, Colors.black, 0.78) ??
-          const Color(0xFF071923);
+          const Color(0xFF090A0D);
       setState(() {
         _accent = picked;
         _background = dark;
@@ -2942,7 +2942,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted && _currentTrack?.id == track.id) {
         setState(() {
           _accent = defaultAccent;
-          _background = const Color(0xFF071923);
+          _background = const Color(0xFF090A0D);
         });
       }
     }
@@ -3232,7 +3232,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: const Color(0xFF12303A),
+          backgroundColor: const Color(0xFF171A20),
           title: const Text('Восстановить резервную копию?'),
           content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ${restored.length}.'),
           actions: [
@@ -3361,7 +3361,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     ];
     final selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF12303A),
+      backgroundColor: const Color(0xFF171A20),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) => SafeArea(
@@ -3464,7 +3464,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            backgroundColor: const Color(0xFF12303A),
+            backgroundColor: const Color(0xFF171A20),
             title: const Text('Сообщить о проблеме'),
             content: const Text('Что не так с этой композицией? Сейчас отправка обращений ещё не подключена.'),
             actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть'))],
@@ -3478,7 +3478,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SizedBox(
           width: 460,
@@ -3557,7 +3557,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Сохранить очередь как плейлист'),
         content: TextField(
           controller: controller,
@@ -3917,7 +3917,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       constraints: const BoxConstraints(minHeight: 206),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123F4B), Color(0xFF0D2834), Color(0xFF071923)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123F4B), Color(0xFF0D2834), Color(0xFF090A0D)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .30), blurRadius: 34, offset: const Offset(0, 14)), BoxShadow(color: _accent.withValues(alpha: .10), blurRadius: 34, spreadRadius: -8, offset: const Offset(0, 2))],
@@ -4590,7 +4590,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 'Aurora': const Color(0xFFD7FF45),
                 'After Hours': const Color(0xFFE54868),
                 'XO Violet': const Color(0xFFB56CFF),
-                'Graphite': const Color(0xFFD7FF3F),
+                'Graphite': const Color(0xFFD7FF45),
                 'Nordic': const Color(0xFF91B8C8),
                 'Sepia': const Color(0xFFE5C07B),
                 'Rose': const Color(0xFFD98C9B),
@@ -4826,7 +4826,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('Имя профиля'),
         content: TextField(
           controller: controller,
@@ -4908,7 +4908,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _manageProfileImages() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF12303A),
+      backgroundColor: const Color(0xFF171A20),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -5008,7 +5008,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF12303A),
+        backgroundColor: const Color(0xFF171A20),
         title: const Text('О себе'),
         content: StatefulBuilder(
           builder: (context, refreshDialog) => Column(
@@ -5802,7 +5802,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
               child: Text('РАДИО', style: TextStyle(
-                color: Color(0xFF71929A), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
+                color: Color(0xFF858B95), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
           _navigationItem(5, Icons.public_rounded, 'Радио'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
