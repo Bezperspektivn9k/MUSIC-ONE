@@ -4548,11 +4548,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Widget _settingsPage() => ListView(
-        padding: const EdgeInsets.fromLTRB(22, 5, 22, 30),
+        padding: const EdgeInsets.fromLTRB(28, 25, 28, 42),
         children: [
-          const Text('Настройки', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          const Text('CONTROL ROOM / 01', style: TextStyle(color: Color(0xFFD7FF45), fontSize: 8, letterSpacing: 2, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('Настрой всё.', style: TextStyle(fontSize: 35, height: 1, letterSpacing: -1.5, fontWeight: FontWeight.w900)),
           const SizedBox(height: 7),
-          const Text('Настрой MUSIC ONE под себя.', style: TextStyle(color: Colors.white54)),
+          const Text('Звук, внешний вид и поведение приложения — под твоим контролем.', style: TextStyle(color: Colors.white54)),
           const SizedBox(height: 25),
           _settingsGroup('ЯЗЫК ПРИЛОЖЕНИЯ', [
             ListTile(
@@ -4798,15 +4800,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ],
       );
 
-  Widget _settingsGroup(String title, List<Widget> children) => Material(
-        color: const Color(0xFF171A20),
-        borderRadius: BorderRadius.circular(19),
-        clipBehavior: Clip.antiAlias,
+  Widget _settingsGroup(String title, List<Widget> children) => Container(
+        margin: const EdgeInsets.only(bottom: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFF14161B),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF292D35)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(17, 15, 17, 14),
+          padding: const EdgeInsets.fromLTRB(17, 16, 17, 15),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-            const SizedBox(height: 8),
+            Row(children: [
+              Container(width: 3, height: 15, decoration: BoxDecoration(color: const Color(0xFFD7FF45), borderRadius: BorderRadius.circular(2))),
+              const SizedBox(width: 9),
+              Expanded(child: Text(title, style: const TextStyle(color: Color(0xFFD7FF45), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.6))),
+            ]),
+            const SizedBox(height: 12),
             ...children,
           ]),
         ),
@@ -6434,7 +6443,7 @@ class _SongScreenState extends State<SongScreen> {
                   child: Text.rich(
                     TextSpan(
                       style: TextStyle(
-                        color: isActive ? Colors.white54 : baseColor,
+                        color: isActive ? Color(0xFF858B95) : baseColor,
                         fontSize: isActive ? 17 : 14,
                         fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
                         height: 1.25,
@@ -6448,7 +6457,7 @@ class _SongScreenState extends State<SongScreen> {
                             color: hasBeenSung
                                 ? widget.accent
                                 : isActive
-                                    ? Colors.white54
+                                    ? Color(0xFF858B95)
                                     : baseColor,
                           ),
                         );
@@ -6541,7 +6550,7 @@ class _SongScreenState extends State<SongScreen> {
                     : widget.sleepTimerEnd == null
                         ? 'Музыка будет остановлена по таймеру'
                         : 'Остановит музыку в ${widget.sleepTimerEnd!.hour.toString().padLeft(2, '0')}:${widget.sleepTimerEnd!.minute.toString().padLeft(2, '0')}',
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
+                style: const TextStyle(color: Color(0xFF858B95), fontSize: 12),
               ),
               onTap: _openSleepTimer,
             ),
@@ -6769,7 +6778,7 @@ class _SongScreenState extends State<SongScreen> {
               onTap: () => widget.onOpenAlbum(widget.getCurrentTrack()),
               child: Text(widget.getCurrentTrack().album,
                 textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                style: const TextStyle(color: Color(0xFF858B95), fontSize: 12)),
             ),
           ],
         ],
@@ -6835,7 +6844,7 @@ class _SongScreenState extends State<SongScreen> {
                 setState(() => _shuffle = !_shuffle);
                 widget.onShuffleChanged(_shuffle);
               },
-              color: _shuffle ? widget.accent : Colors.white54,
+              color: _shuffle ? widget.accent : Color(0xFF858B95),
               tooltip: 'Перемешивание',
             ),
             const SizedBox(width: 8),
@@ -6869,7 +6878,7 @@ class _SongScreenState extends State<SongScreen> {
                 });
                 widget.onRepeatChanged(_repeat);
               },
-              color: _repeat ? widget.accent : Colors.white54,
+              color: _repeat ? widget.accent : Color(0xFF858B95),
               tooltip: 'Повтор трека',
             ),
             _transportButton(
@@ -6881,7 +6890,7 @@ class _SongScreenState extends State<SongScreen> {
                 });
                 widget.onRepeatAllChanged(_repeatAll);
               },
-              color: _repeatAll ? widget.accent : Colors.white54,
+              color: _repeatAll ? widget.accent : Color(0xFF858B95),
               tooltip: 'Повтор всей очереди',
             ),
           ],
@@ -6889,7 +6898,7 @@ class _SongScreenState extends State<SongScreen> {
         const SizedBox(height: 22),
         Row(
           children: [
-            Icon(Icons.volume_down_rounded, color: Colors.white54, size: 19),
+            Icon(Icons.volume_down_rounded, color: Color(0xFF858B95), size: 19),
             const SizedBox(width: 10),
             Expanded(
               child: SliderTheme(
@@ -6915,7 +6924,7 @@ class _SongScreenState extends State<SongScreen> {
             const SizedBox(width: 8),
             SizedBox(
               width: 42,
-              child: Text('$_volume%', textAlign: TextAlign.end, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              child: Text('$_volume%', textAlign: TextAlign.end, style: const TextStyle(color: Color(0xFF858B95), fontSize: 11)),
             ),
           ],
         ),
@@ -6927,7 +6936,7 @@ class _SongScreenState extends State<SongScreen> {
     if (widget.queue.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(18),
-        child: Text('Очередь пока пуста', style: TextStyle(color: Colors.white54)),
+        child: Text('Очередь пока пуста', style: TextStyle(color: Color(0xFF858B95))),
       );
     }
     return ReorderableListView.builder(
@@ -6957,7 +6966,7 @@ class _SongScreenState extends State<SongScreen> {
               ),
             ),
             title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
-            subtitle: Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.white54)),
+            subtitle: Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xFF858B95))),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -6969,7 +6978,7 @@ class _SongScreenState extends State<SongScreen> {
                     widget.onRemoveQueueTrack(item);
                     setState(() {});
                   },
-                  icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 19),
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF858B95), size: 19),
                 ),
               ],
             ),
@@ -6995,7 +7004,7 @@ class _SongScreenState extends State<SongScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: widget.background,
+      backgroundColor: const Color(0xFF090A0D),
       body: Stack(
         children: [
           Positioned(
@@ -7042,7 +7051,7 @@ class _SongScreenState extends State<SongScreen> {
                       const Spacer(),
                       Column(
                         children: [
-                          const Text('СЕЙЧАС ИГРАЕТ', style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 2, fontWeight: FontWeight.w800)),
+                          const Text('СЕЙЧАС ИГРАЕТ', style: TextStyle(fontSize: 10, color: Color(0xFF858B95), letterSpacing: 2, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 3),
                           Text('MUSIC ONE', style: TextStyle(fontSize: 11, color: widget.accent, letterSpacing: 2, fontWeight: FontWeight.w900)),
                         ],
@@ -7098,7 +7107,7 @@ class _SongScreenState extends State<SongScreen> {
                                             const Expanded(
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.queue_music_rounded, color: Color(0xFFD7FF3F), size: 19),
+                                                  Icon(Icons.queue_music_rounded, color: Color(0xFFD7FF45), size: 19),
                                                   SizedBox(width: 9),
                                                   Text('Далее в очереди', style: TextStyle(fontSize: 15, letterSpacing: .2, fontWeight: FontWeight.w800)),
                                                 ],
@@ -7109,7 +7118,7 @@ class _SongScreenState extends State<SongScreen> {
                                               tooltip: 'Очистить очередь',
                                               visualDensity: VisualDensity.compact,
                                               onPressed: widget.onClearQueue,
-                                              icon: const Icon(Icons.clear_all_rounded, color: Colors.white54, size: 20),
+                                              icon: const Icon(Icons.clear_all_rounded, color: Color(0xFF858B95), size: 20),
                                             ),
                                           ],
                                         ),
@@ -7132,7 +7141,7 @@ class _SongScreenState extends State<SongScreen> {
                                           if (_showLyrics) const SizedBox(height: 18),
                                           const Text('ВИДЕО', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
                                           const SizedBox(height: 8),
-                                          const Text('Видеоклип для этой композиции пока не подключён.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                                          const Text('Видеоклип для этой композиции пока не подключён.', style: TextStyle(color: Color(0xFF858B95), fontSize: 13)),
                                         ],
                                       ],
                                     ),
