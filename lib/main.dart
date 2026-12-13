@@ -5154,31 +5154,29 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     required String subtitle,
     required Color accent,
     required VoidCallback onTap,
-  }) => Material(
-        color: const Color(0xFF191814),
-        borderRadius: BorderRadius.circular(19),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(19),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 128),
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(19),
-              border: Border.all(color: accent.withValues(alpha: .18)),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                width: 39, height: 39,
-                decoration: BoxDecoration(color: accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(13)),
-                child: Icon(icon, color: accent, size: 20),
-              ),
-              const SizedBox(height: 15),
-              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-            ]),
+  }) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            color: const Color(0xFF14161B),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFF292D35)),
           ),
+          child: Row(children: [
+            Container(width: 42, height: 42,
+              decoration: BoxDecoration(color: accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(7)),
+              child: Icon(icon, color: accent, size: 20)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(subtitle, style: const TextStyle(color: Color(0xFF858B95), fontSize: 9)),
+            ])),
+            const Icon(Icons.arrow_outward_rounded, color: Color(0xFF686F7A), size: 15),
+          ]),
         ),
       );
 
