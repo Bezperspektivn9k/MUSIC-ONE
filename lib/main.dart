@@ -35,7 +35,7 @@ Future<void> main() async {
 }
 
 const String jamendoClientId = '426dc8d5';
-const Color defaultAccent = Color(0xFFE54868);
+const Color defaultAccent = Color(0xFF42D6E8);
 
 List<MusicTrack> buildPlaybackQueue({
   required Iterable<MusicTrack> source,
@@ -795,21 +795,21 @@ class MusicOneApp extends StatelessWidget {
           useMaterial3: true,
           brightness: Brightness.dark,
           fontFamily: defaultTargetPlatform == TargetPlatform.windows ? 'Segoe UI' : null,
-          scaffoldBackgroundColor: const Color(0xFF09070C),
+          scaffoldBackgroundColor: const Color(0xFF07131B),
           colorScheme: ColorScheme.fromSeed(
             seedColor: defaultAccent,
             brightness: Brightness.dark,
-            surface: const Color(0xFF130E18),
+            surface: const Color(0xFF0D2029),
           ).copyWith(
-            surfaceContainerLowest: const Color(0xFF09070C),
-            surfaceContainerLow: const Color(0xFF100B14),
-            surfaceContainer: const Color(0xFF19111D),
-            surfaceContainerHigh: const Color(0xFF241729),
-            outline: const Color(0xFF3A2638),
+            surfaceContainerLowest: const Color(0xFF07131B),
+            surfaceContainerLow: const Color(0xFF0A1A23),
+            surfaceContainer: const Color(0xFF102A34),
+            surfaceContainerHigh: const Color(0xFF173945),
+            outline: const Color(0xFF24505A),
           ),
-          dividerColor: const Color(0xFF392536).withValues(alpha: .72),
+          dividerColor: const Color(0xFF1E3E48).withValues(alpha: .72),
           cardTheme: CardThemeData(
-            color: const Color(0xFF17101B),
+            color: const Color(0xFF10242D),
             elevation: 0,
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
@@ -823,19 +823,19 @@ class MusicOneApp extends StatelessWidget {
             minVerticalPadding: 9,
           ),
           chipTheme: ChipThemeData(
-            backgroundColor: const Color(0xFF1B2531),
+            backgroundColor: const Color(0xFF122E39),
             selectedColor: defaultAccent.withValues(alpha: .17),
             side: BorderSide(color: Colors.white.withValues(alpha: .075)),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
             labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
           ),
           dialogTheme: DialogThemeData(
-            backgroundColor: const Color(0xFF17212D),
+            backgroundColor: const Color(0xFF102A35),
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           ),
           bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: Color(0xFF141E2A),
+            backgroundColor: Color(0xFF0E2630),
             surfaceTintColor: Colors.transparent,
             showDragHandle: true,
             dragHandleColor: Color(0xFF657487),
@@ -882,7 +882,7 @@ class MusicOneApp extends StatelessWidget {
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: const Color(0xFF111923),
+            fillColor: const Color(0xFF0E2933),
             contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
             hintStyle: const TextStyle(color: Color(0xFF8391A1), fontSize: 13),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
@@ -900,7 +900,7 @@ class MusicOneApp extends StatelessWidget {
           ),
           navigationBarTheme: NavigationBarThemeData(
             height: 74,
-            backgroundColor: const Color(0xFF0D141D),
+            backgroundColor: const Color(0xFF091D27),
             surfaceTintColor: Colors.transparent,
             indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
             labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
@@ -909,7 +909,7 @@ class MusicOneApp extends StatelessWidget {
             )),
             iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
               size: 21,
-              color: states.contains(WidgetState.selected) ? defaultAccent : const Color(0xFF91A0B0),
+              color: states.contains(WidgetState.selected) ? defaultAccent : const Color(0xFF7FA5B0),
             )),
           ),
         ),
@@ -1019,7 +1019,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Duration _duration = Duration.zero;
   PlayerState _playerState = PlayerState.stopped;
   Color _accent = defaultAccent;
-  Color _background = const Color(0xFF0D0C0A);
+  Color _background = const Color(0xFF071923);
 
   bool _loading = false;
   bool _searching = false;
@@ -1159,9 +1159,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (!mounted) return;
       setState(() {
         // Migrate the previous default Nordic look to the new MUSIC ONE brand.
-        final wasDefaultNordic = savedTheme == 'Nordic' && savedAccent == const Color(0xFF91B8C8).toARGB32();
-        _accent = wasDefaultNordic ? defaultAccent : (savedAccent != null ? Color(savedAccent) : defaultAccent);
-        _themePreset = wasDefaultNordic ? 'After Hours' : savedTheme;
+        final wasPreviousDefault = (savedTheme == 'Nordic' && savedAccent == const Color(0xFF91B8C8).toARGB32()) || (savedTheme == 'After Hours' && savedAccent == const Color(0xFFE54868).toARGB32());
+        _accent = wasPreviousDefault ? defaultAccent : (savedAccent != null ? Color(savedAccent) : defaultAccent);
+        _themePreset = wasPreviousDefault ? 'Aurora' : savedTheme;
         _appLanguage = prefs.getString('music_one_language') ?? 'system';
         _compactMode = prefs.getBool('music_one_compact') ?? false;
         _showPopularShelf = prefs.getBool('music_one_show_popular') ?? true;
@@ -1694,7 +1694,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: Text(title),
         content: Text(description),
         actions: [
@@ -1792,7 +1792,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final raw = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Импорт плейлиста'),
         content: SizedBox(
           width: 520,
@@ -1871,7 +1871,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Новый плейлист'),
         content: TextField(controller: controller, autofocus: true, maxLength: 40,
           decoration: const InputDecoration(hintText: 'Название плейлиста'),
@@ -1921,7 +1921,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final newName = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Переименовать плейлист'),
         content: TextField(
           controller: controller,
@@ -1961,7 +1961,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return;
     }
     await showModalBottomSheet<void>(
-      context: context, backgroundColor: const Color(0xFF1B1A16),
+      context: context, backgroundColor: const Color(0xFF12303A),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => SafeArea(child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(16), children: [
         const Padding(padding: EdgeInsets.fromLTRB(8, 4, 8, 12), child: Text('ДОБАВИТЬ В ПЛЕЙЛИСТ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2))),
@@ -2102,7 +2102,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (selected.isEmpty) return;
     final targetName = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1B1A16),
+      backgroundColor: const Color(0xFF12303A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -2158,7 +2158,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (selected.isEmpty) return;
     final targetName = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1B1A16),
+      backgroundColor: const Color(0xFF12303A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -2189,7 +2189,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Переместить выбранные треки?'),
         content: Text(
           '${selected.length} треков будут перенесены из «$sourceName» в «$targetName». '
@@ -2296,7 +2296,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Удалить плейлист?'),
         content: Text('«$name» будет удалён вместе со списком треков. Это действие нельзя отменить.'),
         actions: [
@@ -2483,7 +2483,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          backgroundColor: const Color(0xFF1B1A16),
+          backgroundColor: const Color(0xFF12303A),
           title: const Text('Выбери свои жанры'),
           content: SizedBox(
             width: 520,
@@ -2975,7 +2975,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted) {
         setState(() {
           _accent = defaultAccent;
-          _background = const Color(0xFF0D0C0A);
+          _background = const Color(0xFF071923);
         });
       }
       return;
@@ -2991,7 +2991,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           palette.dominantColor?.color ??
           defaultAccent;
       final dark = Color.lerp(picked, Colors.black, 0.78) ??
-          const Color(0xFF0D0C0A);
+          const Color(0xFF071923);
       setState(() {
         _accent = picked;
         _background = dark;
@@ -3000,7 +3000,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted && _currentTrack?.id == track.id) {
         setState(() {
           _accent = defaultAccent;
-          _background = const Color(0xFF0D0C0A);
+          _background = const Color(0xFF071923);
         });
       }
     }
@@ -3290,7 +3290,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: const Color(0xFF1B1A16),
+          backgroundColor: const Color(0xFF12303A),
           title: const Text('Восстановить резервную копию?'),
           content: Text('Будут заменены настройки, избранное, история и плейлисты. Текущая очередь и позиция воспроизведения останутся без изменений. Разделов данных: ${restored.length}.'),
           actions: [
@@ -3419,7 +3419,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     ];
     final selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF1B1A16),
+      backgroundColor: const Color(0xFF12303A),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) => SafeArea(
@@ -3522,7 +3522,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            backgroundColor: const Color(0xFF1B1A16),
+            backgroundColor: const Color(0xFF12303A),
             title: const Text('Сообщить о проблеме'),
             content: const Text('Что не так с этой композицией? Сейчас отправка обращений ещё не подключена.'),
             actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть'))],
@@ -3536,7 +3536,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SizedBox(
           width: 460,
@@ -3615,7 +3615,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Сохранить очередь как плейлист'),
         content: TextField(
           controller: controller,
@@ -3686,7 +3686,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF151713),
+      backgroundColor: const Color(0xFF0A202A),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3951,7 +3951,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             tooltip: 'Настройки',
             onPressed: () => setState(() => _selectedTab = 4),
             icon: Icon(Icons.settings_outlined,
-              color: _selectedTab == 4 ? _accent : const Color(0xFFB5B8AE), size: 21),
+              color: _selectedTab == 4 ? _accent : const Color(0xFF9AB7BE), size: 21),
           ),
         InkWell(
           borderRadius: BorderRadius.circular(22),
@@ -3975,7 +3975,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       constraints: const BoxConstraints(minHeight: 206),
       padding: EdgeInsets.all(wide ? 20 : 14),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF401525), Color(0xFF21101F), Color(0xFF100B16)]),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123F4B), Color(0xFF0D2834), Color(0xFF071923)]),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: _accent.withValues(alpha: .19)),
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .30), blurRadius: 34, offset: const Offset(0, 14)), BoxShadow(color: _accent.withValues(alpha: .10), blurRadius: 34, spreadRadius: -8, offset: const Offset(0, 2))],
@@ -4175,7 +4175,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 const SizedBox(width: 7),
                 if (trailing != null)
                   Expanded(child: Text(trailing, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFF77736C), fontSize: 10))),
+                    style: const TextStyle(color: Color(0xFF71929A), fontSize: 10))),
                 if (onRefresh != null)
                   IconButton(
                     tooltip: 'Обновить подборку',
@@ -4319,7 +4319,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
               Material(
-                color: const Color(0xFF171512),
+                color: const Color(0xFF10242D),
                 borderRadius: BorderRadius.circular(5),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -4591,7 +4591,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       else if (_artistAlbumResults.isEmpty)
         _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
       else ...[
-        ...visibleAlbums.map((album) => Card(color: const Color(0xFF171512), child: ListTile(
+        ...visibleAlbums.map((album) => Card(color: const Color(0xFF10242D), child: ListTile(
           leading: GestureDetector(
             onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
             child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
@@ -4649,7 +4649,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .34), const Color(0xFF171512), const Color(0xFF171512)]),
+              colors: [_accent.withValues(alpha: .34), const Color(0xFF10242D), const Color(0xFF10242D)]),
             border: Border.all(color: _accent.withValues(alpha: .3))),
           child: Column(children: [
             GestureDetector(
@@ -4776,7 +4776,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .28), const Color(0xFF171512)]),
+              colors: [_accent.withValues(alpha: .28), const Color(0xFF10242D)]),
             border: Border.all(color: _accent.withValues(alpha: .24))),
           child: Column(children: [
             GestureDetector(
@@ -4907,7 +4907,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: Icon(Icons.arrow_forward_rounded, color: _accent, size: 19),
               ),
               filled: true,
-              fillColor: const Color(0xFF171512),
+              fillColor: const Color(0xFF0E2933),
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -4940,7 +4940,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   _searchController.text = query;
                   _runCatalogSearch(query);
                 },
-                backgroundColor: const Color(0xFF211F1B),
+                backgroundColor: const Color(0xFF14313B),
                 side: const BorderSide(color: Colors.white12),
               )).toList(),
             ),
@@ -4968,7 +4968,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     },
                     labelPadding: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-                    backgroundColor: const Color(0xFF171512),
+                    backgroundColor: const Color(0xFF10242D),
                     selectedColor: _accent.withValues(alpha: .16),
                     side: BorderSide(
                       color: _catalogMode == option.$1
@@ -5038,7 +5038,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Исполнители не найдены', 'Попробуй изменить запрос.')
           else if (_catalogMode == 1)
             ..._artistResults.map((artist) => Card(
-              color: const Color(0xFF171512),
+              color: const Color(0xFF10242D),
               child: ListTile(
                 leading: _artistAvatar(artist.image, size: 42),
                 title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -5074,7 +5074,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Альбомы не найдены', 'Попробуй изменить запрос.')
           else
             ..._albumResults.map((album) => Card(
-              color: const Color(0xFF171512),
+              color: const Color(0xFF10242D),
               child: ListTile(
                 leading: ClipRRect(borderRadius: BorderRadius.circular(7),
                   child: SizedBox(width: 52, height: 52, child: album.image.isNotEmpty
@@ -5190,7 +5190,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Удалить недоступные треки?'),
         content: Text('Будет удалено треков без ссылки на аудио: $removedCount.'),
         actions: [
@@ -5233,7 +5233,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Удалить повторяющиеся треки?'),
         content: Text('Будет удалено повторов: $removedCount. Первое вхождение каждого трека останется на месте.'),
         actions: [
@@ -5284,7 +5284,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       icon: const Icon(Icons.close_rounded),
                     ),
               filled: true,
-              fillColor: const Color(0xFF171512),
+              fillColor: const Color(0xFF10242D),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide.none,
@@ -5404,7 +5404,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           padding: const EdgeInsets.fromLTRB(17, 15, 12, 15),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [const Color(0xFF20251D), const Color(0xFF151713).withValues(alpha: .92)],
+              colors: [const Color(0xFF123B47), const Color(0xFF0A202A).withValues(alpha: .96)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -5673,7 +5673,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         icon: const Icon(Icons.close_rounded),
                       ),
                 filled: true,
-                fillColor: const Color(0xFF171512),
+                fillColor: const Color(0xFF10242D),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
                   borderSide: BorderSide.none,
@@ -5707,7 +5707,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ]),
             if (visiblePlaylists.isEmpty)
               _messageState('Плейлисты не найдены', 'Измени запрос или очисти поиск.')
-            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF171512), child: ListTile(
+            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF10242D), child: ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
@@ -5857,6 +5857,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
             Wrap(spacing: 9, runSpacing: 9, children: [
               for (final entry in <String, Color>{
+                'Aurora': const Color(0xFF42D6E8),
                 'After Hours': const Color(0xFFE54868),
                 'XO Violet': const Color(0xFFB56CFF),
                 'Graphite': const Color(0xFFD7FF3F),
@@ -6070,7 +6071,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
   Widget _settingsGroup(String title, List<Widget> children) => Material(
-        color: const Color(0xFF171512),
+        color: const Color(0xFF10242D),
         borderRadius: BorderRadius.circular(19),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -6088,7 +6089,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('Имя профиля'),
         content: TextField(
           controller: controller,
@@ -6170,7 +6171,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _manageProfileImages() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1B1A16),
+      backgroundColor: const Color(0xFF12303A),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -6270,7 +6271,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1B1A16),
+        backgroundColor: const Color(0xFF12303A),
         title: const Text('О себе'),
         content: StatefulBuilder(
           builder: (context, refreshDialog) => Column(
@@ -6332,7 +6333,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [_accent.withValues(alpha: .16), const Color(0xFF1B1A16), const Color(0xFF151411)],
+                colors: [_accent.withValues(alpha: .16), const Color(0xFF12303A), const Color(0xFF151411)],
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: _accent.withValues(alpha: .20)),
@@ -6418,9 +6419,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                          child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF171512),
+                              color: const Color(0xFF10242D),
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF171512), width: 2),
+                              border: Border.all(color: const Color(0xFF10242D), width: 2),
                               boxShadow: [
                                 BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5)),
                               ],
@@ -6642,7 +6643,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF171512),
+        color: const Color(0xFF10242D),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: Colors.white12),
       ),
@@ -6723,8 +6724,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           end: Alignment.bottomRight,
           colors: [
             _accent.withValues(alpha: 0.22),
-            const Color(0xFF171512),
-            const Color(0xFF171512),
+            const Color(0xFF10242D),
+            const Color(0xFF10242D),
           ],
         ),
         border: Border.all(color: _accent.withValues(alpha: 0.22)),
@@ -6825,7 +6826,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           key: ValueKey('playlist-track-${track.id}'),
           margin: const EdgeInsets.only(bottom: 9),
           child: Material(
-            color: current ? const Color(0xFF292722) : const Color(0xFF171512),
+            color: current ? const Color(0xFF292722) : const Color(0xFF10242D),
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
@@ -7001,7 +7002,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return Container(
         margin: EdgeInsets.fromLTRB(compact ? 9 : 16, 8, compact ? 9 : 16, 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF24111F), Color(0xFF120E18)]),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123B47), Color(0xFF0A202A)]),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _accent.withValues(alpha: .28), width: .9),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .24), blurRadius: 24, offset: const Offset(0, 7))],
@@ -7125,7 +7126,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     style: TextStyle(fontSize: 9, color: _accent, fontWeight: FontWeight.w800, letterSpacing: 1.1)),
                   const Spacer(),
                   Text(_formatDuration(position),
-                    style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+                    style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
                   const SizedBox(width: 5),
                 ]);
               }
@@ -7134,7 +7135,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               return Row(children: [
             SizedBox(width: compact ? 4 : 52),
             Text(_formatDuration(position),
-              style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+              style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
             const SizedBox(width: 9),
             Expanded(child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
@@ -7157,7 +7158,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             )),
             const SizedBox(width: 9),
             Text(_formatDuration(_duration),
-              style: const TextStyle(fontSize: 9, color: Color(0xFF77736C))),
+              style: const TextStyle(fontSize: 9, color: Color(0xFF71929A))),
             const SizedBox(width: 5),
               ]);
             },
@@ -7209,7 +7210,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             selected: selected,
             selectedTileColor: _accent.withValues(alpha: .14),
-            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF91A0B0)),
+            leading: Icon(icon, size: 19, color: selected ? _accent : const Color(0xFF7FA5B0)),
             title: _sidebarCollapsed ? null : Text(label, style: TextStyle(
               fontSize: 12,
               color: selected ? Colors.white : const Color(0xFFB2BECC),
@@ -7292,18 +7293,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Text('МЕНЮ', style: TextStyle(
-                color: Color(0xFF687267), fontSize: 9,
+                color: Color(0xFF6D929B), fontSize: 9,
                 letterSpacing: 1.6, fontWeight: FontWeight.w800,
               )),
             ),
-          _navigationItem(0, Icons.home_rounded, 'Главная'),
-          _navigationItem(1, Icons.search_rounded, 'Поиск'),
-          _navigationItem(2, Icons.library_music_outlined, 'Моя медиатека'),
+          _navigationItem(0, Icons.grid_view_rounded, 'Главная'),
+          _navigationItem(1, Icons.explore_rounded, 'Поиск'),
+          _navigationItem(2, Icons.album_rounded, 'Моя медиатека'),
           if (!_sidebarCollapsed)
             const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 7),
               child: Text('РАДИО', style: TextStyle(
-                color: Color(0xFF77736C), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
-          _navigationItem(5, Icons.radio_outlined, 'Радио'),
+                color: Color(0xFF71929A), fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
+          _navigationItem(5, Icons.public_rounded, 'Радио'),
           const Spacer(),
           _navigationItem(4, Icons.settings_outlined, 'Настройки'),
           const SizedBox(height: 15),
@@ -7388,7 +7389,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   _mobileNavigationItem(1, Icons.search_rounded, 'Поиск'),
                   _mobileNavigationItem(2, Icons.library_music_outlined, 'Медиатека'),
                   _mobileNavigationItem(3, Icons.person_outline_rounded, 'Профиль'),
-                  _mobileNavigationItem(5, Icons.radio_outlined, 'Радио'),
+                  _mobileNavigationItem(5, Icons.public_rounded, 'Радио'),
                 ]),
               ),
             ),
