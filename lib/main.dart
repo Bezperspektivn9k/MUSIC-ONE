@@ -4485,10 +4485,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
               }), icon: const Icon(Icons.close_rounded)),
             ],
-            if (!special && activeName != null && !_playlistSelectionMode) PopupMenuButton<String>(onSelected: (action) {
-              if (action == 'rename') _renamePlaylist(activeName); if (action == 'delete') _deletePlaylist(activeName);
-              if (action == 'export') _exportPlaylist(activeName); if (action == 'duplicate') _duplicatePlaylist(activeName);
-            }, itemBuilder: (_) => const [
+            if (!special && activeName != null && !_playlistSelectionMode) PopupMenuButton<String>(itemBuilder: (_) => const [
               PopupMenuItem(value: 'export', child: Text('Экспортировать')),
               PopupMenuItem(value: 'm3u', child: Text('Экспортировать M3U')),
               PopupMenuItem(value: 'm3uFile', child: Text('Сохранить M3U-файл')),
