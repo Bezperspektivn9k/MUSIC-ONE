@@ -2498,18 +2498,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _openGenre(String query) async {
-    setState(() {
-      _selectedTab = 1;
-      _catalogMode = 0;
-      _searchController.text = query;
-      _searchResults = [];
-      _searchError = null;
-      _catalogError = null;
-    });
-    await _runCatalogSearch(query);
-  }
-
   Future<void> _runCatalogSearch(String query) async {
     final requestId = ++_catalogRequestId;
     _searchRequestId++;
