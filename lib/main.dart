@@ -4254,10 +4254,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _visibleCatalogResults.isEmpty
             ? const Padding(padding: EdgeInsets.all(18), child: Text('Ничего не найдено. Попробуй другой запрос.', style: TextStyle(color: Color(0xFF858B95))))
             : _trackContent(_visibleCatalogResults)
-        else if (_catalogMode == 1)
-          _artistResults.isEmpty
-            ? const Padding(padding: EdgeInsets.all(18), child: Text('Артисты не найдены.', style: TextStyle(color: Color(0xFF858B95))))
-            : ..._artistResults.map((artist) => Container(
+        else if (_catalogMode == 1) ...[
+          if (_artistResults.isEmpty)
+            const Padding(padding: EdgeInsets.all(18), child: Text('Артисты не найдены.', style: TextStyle(color: Color(0xFF858B95))))
+          else
+            ..._artistResults.map((artist) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
                 child: ListTile(
@@ -4287,6 +4288,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
                 ),
               )),
+        ],
       ],
     );
   }
