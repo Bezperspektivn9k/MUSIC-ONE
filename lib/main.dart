@@ -4195,117 +4195,184 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             );
 
         return ListView(
-          padding: EdgeInsets.fromLTRB(wide ? 38 : 18, 28, wide ? 38 : 18, 42),
+          padding: EdgeInsets.fromLTRB(wide ? 34 : 18, 22, wide ? 34 : 18, 42),
           children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            // Cinematic editorial header: a full-bleed featured release,
+            // paired with a personal listening rotation.
+            Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                 Text('MUSIC ONE  /  YOUR SOUND', style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
-                 const SizedBox(height: 8),
-                 Text('$greeting, $_displayName.', style: TextStyle(fontSize: wide ? 35 : 28, height: 1.04, fontWeight: FontWeight.w900, letterSpacing: -1.25)),
-                 const SizedBox(height: 5),
-                 const Text('Музыка под твой сегодняшний ритм', style: TextStyle(color: Color(0xFF969188), fontSize: 12)),
-               ])),
+                Text('MUSIC ONE  /  THE SOUNDTRACK OF YOU',
+                  style: TextStyle(color: _accent, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+                const SizedBox(height: 7),
+                Text('Твоя музыка.\nТвои правила.',
+                  style: TextStyle(fontSize: wide ? 34 : 27, height: 1.0, fontWeight: FontWeight.w900, letterSpacing: -1.3)),
+              ])),
               if (_loading)
-                SizedBox(width: 18, height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: _accent))
+                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _accent))
               else
                 IconButton(tooltip: 'Обновить каталог', onPressed: _loadPopular,
                   icon: const Icon(Icons.refresh_rounded, color: Color(0xFFAAA49A), size: 19)),
             ]),
-            if (_popular.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              _featuredHomeCard(_popular.first, wide: wide),
-            ],
-            const SizedBox(height: 17),
+            const SizedBox(height: 20),
+            if (_popular.isNotEmpty)
+              LayoutBuilder(builder: (context, heroConstraints) {
+                final desktopHero = heroConstraints.maxWidth >= 850;
+                final featured = _popular.first;
+                Widget featureArtwork() => ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (featured.image.isNotEmpty)
+                      Image.network(featured.image, fit: BoxFit.cover, cacheWidth: 900, cacheHeight: 700,
+                        errorBuilder: (_, _, _) => _coverPlaceholder())
+                    else
+                      _coverPlaceholder(),
+                    DecoratedBox(decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
+                        colors: [const Color(0xFF09070C).withValues(alpha: .96), const Color(0xFF09070C).withValues(alpha: .72), Colors.transparent]),
+                    )),
+                    DecoratedBox(decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter,
+                        colors: [const Color(0xFF09070C).withValues(alpha: .75), Colors.transparent]),
+                    )),
+                    Padding(padding: const EdgeInsets.all(22), child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(color: _accent, borderRadius: BorderRadius.circular(5)),
+                          child: const Text('FEATURED TONIGHT', style: TextStyle(color: Color(0xFF100A10), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+                        const Spacer(),
+                        Text(featured.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: desktopHero ? 32 : 25, height: 1.0, fontWeight: FontWeight.w900, letterSpacing: -1.0)),
+                        const SizedBox(height: 5),
+                        Text(featured.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: () => _playOrToggleTrack(featured),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                          label: const Text('Включить'),
+                          style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF100A10),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                        ),
+                      ],
+                    )),
+                    Positioned(top: 18, right: 18, child: Text('M1', style: TextStyle(color: Colors.white.withValues(alpha: .45), fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 2))),
+                  ]),
+                );
+                Widget rotationPanel() => Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(color: const Color(0xFF130E18), borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: _accent.withValues(alpha: .20))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Expanded(child: Text('ТВОЯ РОТАЦИЯ', style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6))),
+                      const Icon(Icons.graphic_eq_rounded, size: 17),
+                    ]),
+                    const SizedBox(height: 5),
+                    const Text('Продолжай слушать', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+                    const SizedBox(height: 15),
+                    if (_recentTracks.isEmpty)
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('Твои последние треки появятся здесь.', style: TextStyle(color: Colors.white54, fontSize: 12)))
+                    else
+                      for (final recent in _recentTracks.take(4))
+                        Padding(padding: const EdgeInsets.only(bottom: 11), child: InkWell(
+                          onTap: () => _playOrToggleTrack(recent),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Row(children: [
+                            ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 46, height: 46,
+                              child: recent.image.isNotEmpty ? Image.network(recent.image, fit: BoxFit.cover, cacheWidth: 100, cacheHeight: 100,
+                                errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(recent.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 3),
+                              Text(recent.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                            ])),
+                            Icon(Icons.play_circle_fill_rounded, color: _accent, size: 23),
+                          ]),
+                        )),
+                    const Spacer(),
+                    SizedBox(width: double.infinity, child: OutlinedButton(
+                      onPressed: () => setState(() => _selectedTab = 2),
+                      style: OutlinedButton.styleFrom(foregroundColor: _accent, side: BorderSide(color: _accent.withValues(alpha: .4)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+                      child: const Text('ОТКРЫТЬ МЕДИАТЕКУ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                    )),
+                  ]),
+                );
+                if (desktopHero) {
+                  return SizedBox(height: 330, child: Row(children: [
+                    Expanded(flex: 7, child: featureArtwork()),
+                    const SizedBox(width: 16),
+                    Expanded(flex: 4, child: rotationPanel()),
+                  ]));
+                }
+                return Column(children: [
+                  SizedBox(height: 300, child: featureArtwork()),
+                  const SizedBox(height: 13),
+                  rotationPanel(),
+                ]);
+              }),
+            const SizedBox(height: 22),
             Material(
-              color: const Color(0xFF17101B),
-               borderRadius: BorderRadius.circular(15),
-               child: InkWell(
-                 onTap: () => setState(() => _selectedTab = 1),
-                 borderRadius: BorderRadius.circular(15),
+              color: const Color(0xFF130E18),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => setState(() => _selectedTab = 1),
+                borderRadius: BorderRadius.circular(12),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 16),
-                   child: Row(children: [
-                     Container(width: 34, height: 34, decoration: BoxDecoration(color: _accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(10)), child: Icon(Icons.search_rounded, color: _accent, size: 19)),
-                    const SizedBox(width: 11),
-                    const Expanded(child: Text('Что хочешь послушать?', style: TextStyle(
-                      color: Color(0xFFAAA49A), fontSize: 13))),
-                    const Icon(Icons.arrow_forward_rounded, color: Colors.white38, size: 17),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  child: Row(children: [
+                    Icon(Icons.search_rounded, color: _accent, size: 20),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('Найти трек, альбом или исполнителя', style: TextStyle(color: Color(0xFFAAA49A), fontSize: 12))),
+                    Icon(Icons.arrow_outward_rounded, color: _accent, size: 17),
                   ]),
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             Row(children: [
-              const Expanded(child: Text('СЛУШАЙ ПО НАСТРОЕНИЮ',
-                style: TextStyle(color: Color(0xFF89847A), fontSize: 10,
-                  fontWeight: FontWeight.w800, letterSpacing: 1.6))),
-              TextButton.icon(
-                onPressed: _showMoodGenrePicker,
-                icon: Icon(Icons.tune_rounded, color: _accent, size: 14),
-                label: Text('ВЫБЕРИ СВОЁ', style: TextStyle(color: _accent,
-                  fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7)),
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-              ),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('ОТКРОЙ СВОЁ ЗВУЧАНИЕ', style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                const SizedBox(height: 4),
+                const Text('Выбери настроение', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+              ])),
+              TextButton(onPressed: _showMoodGenrePicker, child: Text('НАСТРОИТЬ', style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900))),
             ]),
-            const SizedBox(height: 11),
-            SizedBox(
-              height: 82,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final genre in <({String label, String query, IconData icon, Color color})>[
-                    (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded, color: Color(0xFF9B7048)),
-                    (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded, color: Color(0xFF914C4C)),
-                    (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded, color: Color(0xFF526E9A)),
-                    (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded, color: Color(0xFF80639A)),
-                    (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded, color: Color(0xFF8A7948)),
-                    (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded, color: Color(0xFF4F827D)),
-                    (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded, color: Color(0xFF637C65)),
-                    (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded, color: Color(0xFF777777)),
-                    (label: 'Метал', query: 'metal', icon: Icons.flash_on_rounded, color: Color(0xFF795B65)),
-                    (label: 'Инди', query: 'indie', icon: Icons.explore_rounded, color: Color(0xFF657D91)),
-                    (label: 'Альтернатива', query: 'alternative', icon: Icons.alt_route_rounded, color: Color(0xFF7D6650)),
-                    (label: 'R&B', query: 'r&b', icon: Icons.favorite_rounded, color: Color(0xFF98647B)),
-                    (label: 'Рэп', query: 'rap', icon: Icons.record_voice_over_rounded, color: Color(0xFF79669A)),
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 9),
-                      child: Material(
-                        color: const Color(0xFF1A111C),
-                        borderRadius: BorderRadius.circular(13),
-                         clipBehavior: Clip.antiAlias,
-                         child: InkWell(
-                           borderRadius: BorderRadius.circular(13),
-                           onTap: () => _openGenre(genre.query),
-                          child: SizedBox(
-                            width: 116,
-                            child: Stack(children: [
-                              Positioned(right: -7, bottom: -13,
-                                child: Icon(genre.icon, size: 58,
-                                  color: _accent.withValues(alpha: .16))),
-                              Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Icon(genre.icon, size: 19, color: _accent),
-                                    Text(genre.label, maxLines: 1,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                                  ],
-                                ),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 21),
+            const SizedBox(height: 12),
+            SizedBox(height: 48, child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final genre in <({String label, String query, IconData icon, Color color})>[
+                  (label: 'Поп', query: 'pop', icon: Icons.graphic_eq_rounded, color: Color(0xFF9B7048)),
+                  (label: 'Рок', query: 'rock', icon: Icons.bolt_rounded, color: Color(0xFF914C4C)),
+                  (label: 'Электроника', query: 'electronic', icon: Icons.album_rounded, color: Color(0xFF526E9A)),
+                  (label: 'Хип-хоп', query: 'hip hop', icon: Icons.mic_rounded, color: Color(0xFF80639A)),
+                  (label: 'Джаз', query: 'jazz', icon: Icons.piano_rounded, color: Color(0xFF8A7948)),
+                  (label: 'Чилл', query: 'chill', icon: Icons.nights_stay_rounded, color: Color(0xFF4F827D)),
+                  (label: 'Эмбиент', query: 'ambient', icon: Icons.spa_rounded, color: Color(0xFF637C65)),
+                  (label: 'Классика', query: 'classical', icon: Icons.music_note_rounded, color: Color(0xFF777777)),
+                  (label: 'Метал', query: 'metal', icon: Icons.flash_on_rounded, color: Color(0xFF795B65)),
+                  (label: 'Инди', query: 'indie', icon: Icons.explore_rounded, color: Color(0xFF657D91)),
+                  (label: 'Альтернатива', query: 'alternative', icon: Icons.alt_route_rounded, color: Color(0xFF7D6650)),
+                  (label: 'R&B', query: 'r&b', icon: Icons.favorite_rounded, color: Color(0xFF98647B)),
+                  (label: 'Рэп', query: 'rap', icon: Icons.record_voice_over_rounded, color: Color(0xFF79669A)),
+                ])
+                  Padding(padding: const EdgeInsets.only(right: 8), child: OutlinedButton.icon(
+                    onPressed: () => _openGenre(genre.query),
+                    icon: Icon(genre.icon, size: 15),
+                    label: Text(genre.label),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white70,
+                      side: BorderSide(color: _accent.withValues(alpha: .22)),
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))),
+                  )),
+              ],
+            )),
+            const SizedBox(height: 24),
             if (_newReleases.isNotEmpty) ...[
               const SizedBox(height: 25),
               shelfTitle('Новинки для тебя', trailing: 'ЕЩЁ НЕ СЛУШАЛ',
