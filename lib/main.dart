@@ -35,7 +35,7 @@ Future<void> main() async {
 }
 
 const String jamendoClientId = '426dc8d5';
-const Color defaultAccent = Color(0xFF42D6E8);
+const Color defaultAccent = Color(0xFFD7FF45);
 
 List<MusicTrack> buildPlaybackQueue({
   required Iterable<MusicTrack> source,
@@ -4261,7 +4261,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             if (_preferredGenres.isEmpty && _preferredArtists.isEmpty) ...[
               const SizedBox(height: 24),
               Material(
-                color: const Color(0xFF10242D),
+                color: const Color(0xFF171A20),
                 borderRadius: BorderRadius.circular(5),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -4533,7 +4533,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       else if (_artistAlbumResults.isEmpty)
         _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
       else ...[
-        ...visibleAlbums.map((album) => Card(color: const Color(0xFF10242D), child: ListTile(
+        ...visibleAlbums.map((album) => Card(color: const Color(0xFF171A20), child: ListTile(
           leading: GestureDetector(
             onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
             child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
@@ -4591,7 +4591,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .34), const Color(0xFF10242D), const Color(0xFF10242D)]),
+              colors: [_accent.withValues(alpha: .34), const Color(0xFF171A20), const Color(0xFF171A20)]),
             border: Border.all(color: _accent.withValues(alpha: .3))),
           child: Column(children: [
             GestureDetector(
@@ -4718,7 +4718,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .28), const Color(0xFF10242D)]),
+              colors: [_accent.withValues(alpha: .28), const Color(0xFF171A20)]),
             border: Border.all(color: _accent.withValues(alpha: .24))),
           child: Column(children: [
             GestureDetector(
@@ -4910,7 +4910,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                     },
                     labelPadding: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-                    backgroundColor: const Color(0xFF10242D),
+                    backgroundColor: const Color(0xFF171A20),
                     selectedColor: _accent.withValues(alpha: .16),
                     side: BorderSide(
                       color: _catalogMode == option.$1
@@ -4980,7 +4980,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Исполнители не найдены', 'Попробуй изменить запрос.')
           else if (_catalogMode == 1)
             ..._artistResults.map((artist) => Card(
-              color: const Color(0xFF10242D),
+              color: const Color(0xFF171A20),
               child: ListTile(
                 leading: _artistAvatar(artist.image, size: 42),
                 title: Text(artist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -5016,7 +5016,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             _messageState('Альбомы не найдены', 'Попробуй изменить запрос.')
           else
             ..._albumResults.map((album) => Card(
-              color: const Color(0xFF10242D),
+              color: const Color(0xFF171A20),
               child: ListTile(
                 leading: ClipRRect(borderRadius: BorderRadius.circular(7),
                   child: SizedBox(width: 52, height: 52, child: album.image.isNotEmpty
@@ -5226,7 +5226,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       icon: const Icon(Icons.close_rounded),
                     ),
               filled: true,
-              fillColor: const Color(0xFF10242D),
+              fillColor: const Color(0xFF171A20),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide.none,
@@ -5615,7 +5615,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         icon: const Icon(Icons.close_rounded),
                       ),
                 filled: true,
-                fillColor: const Color(0xFF10242D),
+                fillColor: const Color(0xFF171A20),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(13),
                   borderSide: BorderSide.none,
@@ -5649,7 +5649,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ]),
             if (visiblePlaylists.isEmpty)
               _messageState('Плейлисты не найдены', 'Измени запрос или очисти поиск.')
-            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF10242D), child: ListTile(
+            else ...visiblePlaylists.map((entry) => Card(color: const Color(0xFF171A20), child: ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
@@ -5799,7 +5799,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               title: const Text('Цветовая схема'), subtitle: Text(_themePreset)),
             Wrap(spacing: 9, runSpacing: 9, children: [
               for (final entry in <String, Color>{
-                'Aurora': const Color(0xFF42D6E8),
+                'Aurora': const Color(0xFFD7FF45),
                 'After Hours': const Color(0xFFE54868),
                 'XO Violet': const Color(0xFFB56CFF),
                 'Graphite': const Color(0xFFD7FF3F),
@@ -6013,7 +6013,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
 
   Widget _settingsGroup(String title, List<Widget> children) => Material(
-        color: const Color(0xFF10242D),
+        color: const Color(0xFF171A20),
         borderRadius: BorderRadius.circular(19),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -6361,9 +6361,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                          child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10242D),
+                              color: const Color(0xFF171A20),
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF10242D), width: 2),
+                              border: Border.all(color: const Color(0xFF171A20), width: 2),
                               boxShadow: [
                                 BoxShadow(color: Colors.black.withValues(alpha: .35), blurRadius: 14, offset: const Offset(0, 5)),
                               ],
@@ -6585,7 +6585,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF10242D),
+        color: const Color(0xFF171A20),
         borderRadius: BorderRadius.circular(15),
         border: Border.all(color: Colors.white12),
       ),
@@ -6666,8 +6666,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           end: Alignment.bottomRight,
           colors: [
             _accent.withValues(alpha: 0.22),
-            const Color(0xFF10242D),
-            const Color(0xFF10242D),
+            const Color(0xFF171A20),
+            const Color(0xFF171A20),
           ],
         ),
         border: Border.all(color: _accent.withValues(alpha: 0.22)),
@@ -6768,7 +6768,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           key: ValueKey('playlist-track-${track.id}'),
           margin: const EdgeInsets.only(bottom: 9),
           child: Material(
-            color: current ? const Color(0xFF292722) : const Color(0xFF10242D),
+            color: current ? const Color(0xFF292722) : const Color(0xFF171A20),
             borderRadius: BorderRadius.circular(17),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
