@@ -650,7 +650,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                Text('$stationCountry  /  \${_value(station, ['codec'], 'LIVE AUDIO')}',
+                Text('$stationCountry  /  ${_value(station, ['codec'], 'LIVE AUDIO')}',
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
                 const SizedBox(height: 5),
                 Text(health == true ? 'В ЭФИРЕ' : health == false ? 'НЕТ ОТВЕТА' : 'СТАТУС НЕ ПРОВЕРЕН',
@@ -716,7 +716,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
         Row(children: [
           Expanded(child: Text(
             _section == 'favorites' ? 'ИЗБРАННЫЕ ЭФИРЫ'
-              : _section == 'country' ? 'СТАНЦИИ / \${countryName.toUpperCase()}'
+              : _section == 'country' ? 'СТАНЦИИ / ${countryName.toUpperCase()}'
               : _section == 'world' ? 'ПО ВСЕМУ МИРУ'
               : _search.text.trim().isEmpty ? 'ПОПУЛЯРНЫЕ СЕЙЧАС' : 'РЕЗУЛЬТАТЫ ПОИСКА',
             style: const TextStyle(color: Color(0xFF858B95), fontSize: 8, letterSpacing: 1.5, fontWeight: FontWeight.w900),
@@ -732,7 +732,7 @@ class _AudioSectionPageState extends State<AudioSectionPage> {
           const SizedBox(height: 5),
           LinearProgressIndicator(value: _stations.isEmpty ? null : _checkedStations / _stations.length, color: const Color(0xFFD7FF45), backgroundColor: const Color(0xFF343943)),
           const SizedBox(height: 6),
-          Text('Проверено $_checkedStations / \${_stations.length}   ·   доступно $_reachableStations   ·   нет ответа $_unreachableStations',
+          Text('Проверено $_checkedStations / ${_stations.length}   ·   доступно $_reachableStations   ·   нет ответа $_unreachableStations',
             style: const TextStyle(color: Color(0xFF858B95), fontSize: 9)),
         ],
         if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent))),
