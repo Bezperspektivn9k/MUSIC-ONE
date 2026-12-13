@@ -4273,10 +4273,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   onTap: () => _openCatalogTracks(() => _service.getArtistTracks(artist.id, artistName: artist.name), artist.name, artist: artist),
                 ),
               ))
-        else
-          _albumResults.isEmpty
-            ? const Padding(padding: EdgeInsets.all(18), child: Text('Альбомы не найдены.', style: TextStyle(color: Color(0xFF858B95))))
-            : ..._albumResults.map((album) => Container(
+        else ...[
+          if (_albumResults.isEmpty)
+            const Padding(padding: EdgeInsets.all(18), child: Text('Альбомы не найдены.', style: TextStyle(color: Color(0xFF858B95))))
+          else
+            ..._albumResults.map((album) => Container(
                 margin: const EdgeInsets.only(bottom: 8),
                 decoration: BoxDecoration(color: const Color(0xFF171A20), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
                 child: ListTile(
