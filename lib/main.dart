@@ -4524,6 +4524,26 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 DropdownMenuItem(value: 'genre', child: Text('Жанр')),
               ], onChanged: (value) { if (value != null) setState(() => _librarySortMode = value); }),
             ]),
+            const SizedBox(height: 7),
+            Wrap(spacing: 7, runSpacing: 5, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              DropdownButton<String>(
+                value: _libraryGenreFilter,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                items: [
+                  const DropdownMenuItem(value: 'all', child: Text('Все жанры')),
+                  ..._allMoodGenres.map((genre) => DropdownMenuItem(value: genre, child: Text(_genreLabel(genre)))),
+                ],
+                onChanged: (value) { if (value != null) setState(() => _libraryGenreFilter = value); },
+              ),
+              FilterChip(
+                label: const Text('Только доступные'),
+                selected: _libraryPlayableOnly,
+                onSelected: (value) => setState(() => _libraryPlayableOnly = value),
+                selectedColor: const Color(0xFFD7FF45).withValues(alpha: .16),
+                checkmarkColor: const Color(0xFFD7FF45),
+              ),
+            ]),
             if (visibleTracks.isEmpty) _messageState('Ничего не найдено', 'Попробуй изменить фильтр.')
             else _trackContent(visibleTracks, reorderPlaylistName: !special && _librarySortMode == 'custom' && _librarySearchQuery.isEmpty && !_playlistSelectionMode ? activeName : null),
           ],
