@@ -4849,16 +4849,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 _playSelectedPlaylistTracks(activeName);
               }
                   if (action == 'queue') {
-                _addSelectedTracksToQueue(activeName!);
+                _addSelectedTracksToQueue(activeName);
               }
                   if (action == 'copy') {
-                _copySelectedPlaylistTracks(activeName!);
+                _copySelectedPlaylistTracks(activeName);
               }
                   if (action == 'move') {
-                _moveSelectedPlaylistTracks(activeName!);
+                _moveSelectedPlaylistTracks(activeName);
               }
                   if (action == 'favorites') {
-                _addSelectedTracksToFavorites(activeName!);
+                _addSelectedTracksToFavorites(activeName);
               }
                   if (action == 'invert') {
                 _invertVisiblePlaylistSelection(visibleTracks);
@@ -4874,7 +4874,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 ],
               ),
               IconButton(tooltip: 'Удалить выбранные', onPressed: _selectedPlaylistTrackIds.isEmpty
-                ? null : () => _deleteSelectedPlaylistTracks(activeName!), icon: const Icon(Icons.delete_outline_rounded, color: Colors.orangeAccent)),
+                ? null : () => _deleteSelectedPlaylistTracks(activeName), icon: const Icon(Icons.delete_outline_rounded, color: Colors.orangeAccent)),
               IconButton(tooltip: 'Отменить выбор', onPressed: () => setState(() {
                 _playlistSelectionMode = false; _selectedPlaylistTrackIds.clear();
               }), icon: const Icon(Icons.close_rounded)),
@@ -4890,28 +4890,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               PopupMenuItem(value: 'delete', child: Text('Удалить')),
             ], onSelected: (action) {
               if (action == 'rename') {
-                _renamePlaylist(activeName!);
+                _renamePlaylist(activeName);
               }
               if (action == 'delete') {
-                _deletePlaylist(activeName!);
+                _deletePlaylist(activeName);
               }
               if (action == 'export') {
-                _exportPlaylist(activeName!);
+                _exportPlaylist(activeName);
               }
               if (action == 'm3u') {
-                _exportPlaylistM3u(activeName!);
+                _exportPlaylistM3u(activeName);
               }
               if (action == 'm3uFile') {
-                _exportPlaylistM3uFile(activeName!);
+                _exportPlaylistM3uFile(activeName);
               }
               if (action == 'dedupe') {
-                _removeDuplicatePlaylistTracks(activeName!);
+                _removeDuplicatePlaylistTracks(activeName);
               }
               if (action == 'unplayable') {
-                _removeUnavailablePlaylistTracks(activeName!);
+                _removeUnavailablePlaylistTracks(activeName);
               }
               if (action == 'duplicate') {
-                _duplicatePlaylist(activeName!);
+                _duplicatePlaylist(activeName);
               }
             }),
           ]),
