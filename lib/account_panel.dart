@@ -135,7 +135,6 @@ class _AccountPanelState extends State<AccountPanel> {
     final user = AccountService.currentUser;
     final configured = AccountService.isAvailable;
     final compact = defaultTargetPlatform == TargetPlatform.android;
-    final accent = Theme.of(context).colorScheme.primary;
     return Material(
       color: Colors.transparent,
       child: Container(
