@@ -4128,6 +4128,376 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
   }
 
+  bool _isArtistCollaboration(MusicTrack track, MusicArtist artist) {
+    final credit = track.artist.toLowerCase();
+    final name = artist.name.toLowerCase();
+    return credit.contains(' feat') || credit.contains(' ft.') || credit.contains(' featuring ') ||
+        credit.contains(' & ') || credit.contains(' x ') || credit.contains(',') ||
+        (name.isNotEmpty && credit.contains(name) && credit.trim() != name);
+  }
+
+  Widget _profileTabButton(String label, int index) => Expanded(
+    child: InkWell(
+      onTap: () => setState(() => _artistProfileTab = index),
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: _artistProfileTab == index ? _accent.withValues(alpha: .16) : Colors.white.withValues(alpha: .035),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _artistProfileTab == index ? _accent.withValues(alpha: .65) : Colors.white12)),
+        child: Center(child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800,
+          color: _artistProfileTab == index ? _accent : Colors.white70))),
+      ),
+    ),
+  );
+
+  Widget _artistPage(MusicArtist artist) {
+    final followed = _preferredArtists.any((saved) => saved.id == artist.id);
+    final tracks = _searchResults;
+    final addedTracks = _favorites.where((track) => track.artistId == artist.id ||
+      (track.artistId.isEmpty && track.artist.toLowerCase().contains(artist.name.toLowerCase()))).toList();
+    final filteredTracks = tracks.where((track) {
+      final collaboration = _isArtistCollaboration(track, artist);
+      if (_artistTrackFilter == 'solo') return !collaboration;
+      if (_artistTrackFilter == 'featured') return collaboration;
+      return true;
+    }).toList();
+    final newAlbums = _artistAlbumResults.where((album) {
+      final date = DateTime.tryParse(album.releaseDate);
+      return date != null && DateTime.now().difference(date).inDays >= 0 &&
+        DateTime.now().difference(date).inDays <= 7;
+    }).take(2).toList();
+    final visibleAlbums = _artistAlbumResults.take(_artistAlbumsVisibleLimit).toList();
+    final visibleSimilarArtists = _similarArtistResults.take(_similarArtistsVisibleLimit).toList();
+    final isWide = MediaQuery.sizeOf(context).width >= 1000;
+    Widget releasePanel() => Container(
+      width: isWide ? 290 : double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: _accent.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(18), border: Border.all(color: _accent.withValues(alpha: .35))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(Icons.fiber_new_rounded, color: _accent), const SizedBox(width: 8),
+          const Expanded(child: Text('НОВЫЙ РЕЛИЗ', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.1)))]),
+        const SizedBox(height: 12),
+        if (newAlbums.isEmpty)
+          const Text('Новых релизов за последние 7 дней пока нет.',
+            style: TextStyle(color: Colors.white60, fontSize: 12))
+        else
+          ...newAlbums.map((album) => InkWell(
+            onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
+            child: Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 64, height: 64,
+                child: album.image.isNotEmpty ? GestureDetector(
+                  onTap: () => _showProfileImage(album.image),
+                  child: Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 160,
+                    cacheHeight: 160,
+                    errorBuilder: (_, _, _) => _coverPlaceholder()))
+                  : _coverPlaceholder())),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(album.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(album.releaseDate, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              ])),
+            ])),
+          )),
+      ]),
+    );
+    Widget tracksSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('ТРЕКИ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+        Text('${filteredTracks.length}', style: const TextStyle(color: Colors.white54, fontSize: 12)),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 7, children: [
+        for (final option in [('all', 'Все'), ('solo', 'Сольные'), ('featured', 'С участием')])
+          ChoiceChip(label: Text(option.$2), selected: _artistTrackFilter == option.$1,
+            onSelected: (_) => setState(() => _artistTrackFilter = option.$1)),
+      ]),
+      const SizedBox(height: 10),
+      if (_catalogLoading && tracks.isEmpty)
+        const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
+      else if (_catalogError != null && tracks.isEmpty)
+        _messageState('Не удалось загрузить треки', _catalogError!)
+      else if (filteredTracks.isEmpty)
+        _messageState('Нет композиций в этом фильтре', 'Попробуй выбрать другой вариант.')
+      else
+        _trackContent(filteredTracks, showCatalogHeader: false),
+    ]);
+    Widget albumsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('АЛЬБОМЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+      const SizedBox(height: 10),
+      if (_artistAlbumsLoading)
+        const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
+      else if (_artistAlbumsError != null)
+        _messageState('Не удалось загрузить альбомы', _artistAlbumsError!)
+      else if (_artistAlbumResults.isEmpty)
+        _messageState('Альбомы не найдены', 'В каталоге пока нет альбомов этого исполнителя.')
+      else ...[
+        ...visibleAlbums.map((album) => Card(color: const Color(0xFF10242D), child: ListTile(
+          leading: GestureDetector(
+            onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
+            child: ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(width: 54, height: 54,
+              child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 144,
+                    cacheHeight: 144,
+                errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+          ),
+          title: Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(album.releaseDate.isEmpty ? album.artist : '${album.artist} · ${album.releaseDate}',
+            maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: 'Воспроизвести альбом по порядку',
+              onPressed: () => _playAlbum(album),
+              icon: Icon(Icons.play_circle_fill_rounded, color: _accent, size: 29),
+            ),
+            Icon(Icons.chevron_right_rounded, color: _accent),
+          ]),
+          onTap: () => _openCatalogTracks(() => _service.getAlbumTracks(album.id), album.name, album: album),
+        ))),
+        if (_artistAlbumResults.length > visibleAlbums.length)
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: () => setState(() => _artistAlbumsVisibleLimit = (_artistAlbumsVisibleLimit + 6).clamp(0, _artistAlbumResults.length).toInt()),
+            icon: const Icon(Icons.expand_more_rounded),
+            label: Text('Показать ещё альбомы (${_artistAlbumResults.length - visibleAlbums.length})'),
+          )),
+      ],
+    ]);
+    Widget clipsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('КЛИПЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+      const SizedBox(height: 12),
+      _messageState('Видеоклипы пока не индексируются', 'Jamendo предоставляет аудиокаталог, но не отдаёт проверенный список официальных клипов.'),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/results?search_query=${Uri.encodeComponent(artist.name)}+official+channel&sp=EgIQAg%253D%253D'), mode: LaunchMode.externalApplication),
+        icon: const Icon(Icons.ondemand_video_rounded), label: const Text('Найти клипы на YouTube')),
+    ]);
+    Widget addedSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('ДОБАВЛЕННОЕ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+      const SizedBox(height: 10),
+      if (addedTracks.isEmpty)
+        _messageState('Пока ничего не добавлено', 'Треки этого исполнителя, добавленные в избранное, появятся здесь.')
+      else
+        _trackContent(addedTracks, showCatalogHeader: false),
+    ]);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      children: [
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: _closeArtistPage, icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к поиску'))),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity, padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [_accent.withValues(alpha: .34), const Color(0xFF10242D), const Color(0xFF10242D)]),
+            border: Border.all(color: _accent.withValues(alpha: .3))),
+          child: Column(children: [
+            GestureDetector(
+              onTap: artist.image.isEmpty ? null : () => _showProfileImage(artist.image),
+              child: Stack(alignment: Alignment.bottomRight, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(100), child: SizedBox(width: 154, height: 154,
+                  child: artist.image.isNotEmpty ? Image.network(artist.image, fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
+                    errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+                if (artist.image.isNotEmpty) CircleAvatar(radius: 17, backgroundColor: _accent,
+                  child: const Icon(Icons.zoom_in_rounded, color: Colors.black, size: 19)),
+              ]),
+            ),
+            const SizedBox(height: 17),
+            Text('СТРАНИЦА ИСПОЛНИТЕЛЯ', style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.7)),
+            const SizedBox(height: 7),
+            Text(artist.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            const Text('Музыкальный каталог · Jamendo', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            if (artist.website.trim().isNotEmpty || artist.shareUrl.trim().isNotEmpty || artist.shortUrl.trim().isNotEmpty) ...[
+              const SizedBox(height: 13),
+              Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+                if (artist.website.trim().isNotEmpty) _artistExternalLink('Официальный сайт', artist.website),
+                if (artist.shareUrl.trim().isNotEmpty) _artistExternalLink('Страница Jamendo', artist.shareUrl),
+                if (artist.shortUrl.trim().isNotEmpty) _artistExternalLink('Профиль артиста', artist.shortUrl),
+              ]),
+            ],
+            const SizedBox(height: 17),
+            Wrap(alignment: WrapAlignment.center, spacing: 9, runSpacing: 8, children: [
+              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
+                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать все')),
+              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
+              OutlinedButton.icon(onPressed: () => _togglePreferredArtist(artist),
+                icon: Icon(followed ? Icons.star_rounded : Icons.star_border_rounded),
+                label: Text(followed ? 'В любимых' : 'Следить')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 20),
+        Row(children: [
+          _profileTabButton('Треки', 0), const SizedBox(width: 8),
+          _profileTabButton('Клипы', 1), const SizedBox(width: 8),
+          _profileTabButton('Добавленное', 2),
+        ]),
+        const SizedBox(height: 16),
+        if (_artistProfileTab == 0)
+          LayoutBuilder(builder: (context, constraints) {
+            if (constraints.maxWidth >= 760) {
+              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Column(children: [tracksSection(), const SizedBox(height: 22), albumsSection()])),
+                const SizedBox(width: 18),
+                releasePanel(),
+              ]);
+            }
+            return Column(children: [releasePanel(), const SizedBox(height: 18), tracksSection(), const SizedBox(height: 22), albumsSection()]);
+          })
+        else if (_artistProfileTab == 1) clipsSection()
+        else addedSection(),
+        const SizedBox(height: 24),
+        const Text('ПОХОЖИЕ ИСПОЛНИТЕЛИ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        const SizedBox(height: 10),
+        if (_similarArtistsLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (_similarArtistResults.isEmpty)
+          _messageState('Похожие исполнители не найдены', 'Каталог пока не вернул совпадения по жанровым тегам.')
+        else ...[
+          Wrap(spacing: 12, runSpacing: 12, children: visibleSimilarArtists.map((similar) => SizedBox(width: 150,
+            child: InkWell(
+              onTap: () => _openCatalogTracks(() => _service.getArtistTracks(similar.id, artistName: similar.name), similar.name, artist: similar),
+              borderRadius: BorderRadius.circular(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(14), child: SizedBox(width: 150, height: 150,
+                  child: similar.image.isNotEmpty ? Image.network(similar.image, fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
+                    errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+                const SizedBox(height: 6),
+                Text(similar.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+              ]),
+            ))).toList()),
+          if (_similarArtistResults.length > visibleSimilarArtists.length)
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () => setState(() => _similarArtistsVisibleLimit = (_similarArtistsVisibleLimit + 4).clamp(0, _similarArtistResults.length).toInt()),
+              icon: const Icon(Icons.expand_more_rounded),
+              label: Text('Показать ещё (${_similarArtistResults.length - visibleSimilarArtists.length})'),
+            )),
+        ],
+      ],
+    );
+  }
+
+  Widget _artistExternalLink(String label, String url) => OutlinedButton.icon(
+    onPressed: () async {
+      final uri = Uri.tryParse(url.trim());
+      if (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme)) {
+        await Clipboard.setData(ClipboardData(text: url));
+        if (mounted) _showMessage('Ссылка скопирована: $label');
+        return;
+      }
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) _showMessage('Не удалось открыть ссылку. Она скопирована.');
+      if (!opened) await Clipboard.setData(ClipboardData(text: url));
+    },
+    icon: const Icon(Icons.open_in_new_rounded, size: 15),
+    label: Text(label),
+  );
+
+  Widget _albumPage(MusicAlbum album) {
+    final tracks = _searchResults;
+    final date = album.releaseDate.trim();
+    final artist = album.artist.trim();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      children: [
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          onPressed: _closeArtistPage,
+          icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к каталогу'))),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [_accent.withValues(alpha: .28), const Color(0xFF10242D)]),
+            border: Border.all(color: _accent.withValues(alpha: .24))),
+          child: Column(children: [
+            GestureDetector(
+              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
+              child: ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
+                width: 190, height: 190,
+                child: album.image.isNotEmpty
+                  ? Image.network(album.image, fit: BoxFit.cover,
+                    cacheWidth: 384,
+                    cacheHeight: 384,
+                      errorBuilder: (_, _, _) => _coverPlaceholder())
+                  : _coverPlaceholder())),
+            ),
+            const SizedBox(height: 17),
+            Text(album.id.isEmpty ? 'СИНГЛ / ОТДЕЛЬНЫЙ РЕЛИЗ' : 'АЛЬБОМ',
+              style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
+            const SizedBox(height: 8),
+            Text(album.name, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+            if (artist.isNotEmpty) ...[
+              const SizedBox(height: 7),
+              InkWell(
+                onTap: () {
+                  final matching = tracks.isNotEmpty ? tracks.first : null;
+                  if (matching != null) {
+                    _openArtistFromTrack(matching);
+                  } else if (album.artistId.isNotEmpty) {
+                    final artistInfo = MusicArtist(
+                      id: album.artistId,
+                      name: artist,
+                      image: '',
+                    );
+                    unawaited(_openCatalogTracks(
+                      () => _service.getArtistTracks(album.artistId, artistName: artist),
+                      artist,
+                      artist: artistInfo,
+                    ));
+                  }
+                },
+                child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(date.isNotEmpty ? 'Дата релиза: $date' : 'Дата релиза не указана в каталоге',
+              style: const TextStyle(color: Colors.white60, fontSize: 12)),
+            const SizedBox(height: 15),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
+                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать')),
+              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
+                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 22),
+        Text('ТРЕКИ РЕЛИЗА · ${tracks.length}',
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        const SizedBox(height: 10),
+        if (_catalogLoading && tracks.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
+        else if (_catalogError != null && tracks.isEmpty)
+          _messageState('Не удалось загрузить релиз', _catalogError!)
+        else if (tracks.isEmpty)
+          _messageState('Треков пока нет', 'Каталог не вернул композиции этого релиза.')
+        else
+          _trackContent(tracks, showCatalogHeader: false),
+        if (album.shareUrl.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _artistExternalLink('Открыть страницу релиза', album.shareUrl),
+        ],
+      ],
+    );
+  }
+
   Widget _searchPage() {
     if (_catalogDetailArtist != null) return _artistPage(_catalogDetailArtist!);
     if (_catalogDetailAlbum != null) return _albumPage(_catalogDetailAlbum!);
@@ -4273,8 +4643,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   ),
                   onTap: () => _openCatalogTracks(() => _service.getArtistTracks(artist.id, artistName: artist.name), artist.name, artist: artist),
                 ),
-              ))
-        else ...[
+              )),
+        ] else ...[
           if (_albumResults.isEmpty)
             const Padding(padding: EdgeInsets.all(18), child: Text('Альбомы не найдены.', style: TextStyle(color: Color(0xFF858B95))))
           else
@@ -4293,6 +4663,165 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ],
       ],
     );
+  }
+
+  Future<void> _exportPlaylistM3u(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final content = buildM3uPlaylist(tracks);
+    if (content == '#EXTM3U') {
+      _showMessage('В плейлисте нет треков с доступной ссылкой на аудио.');
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: content));
+    if (mounted) {
+      _showMessage('M3U-плейлист «$name» скопирован. В нём сохранены ссылки на потоковое аудио.');
+    }
+  }
+
+  Future<void> _exportPlaylistM3uFile(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final content = buildM3uPlaylist(tracks);
+    if (content == '#EXTM3U') {
+      _showMessage('В плейлисте нет треков с доступной ссылкой на аудио.');
+      return;
+    }
+    try {
+      final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Сохранить M3U-плейлист',
+        fileName: '$safeName.m3u',
+        bytes: Uint8List.fromList(utf8.encode(content)),
+      );
+      if (path != null && mounted) _showMessage('M3U-файл «$name» сохранён.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось сохранить M3U-файл: $error');
+    }
+  }
+
+  Future<void> _importM3uPlaylist() async {
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['m3u', 'm3u8'],
+      );
+      if (picked.isEmpty) return;
+      final file = picked.single;
+      final raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+      final imported = parseM3uPlaylist(raw);
+      if (imported.isEmpty) {
+        _showMessage('В M3U-файле не найдено доступных интернет-ссылок на аудио.');
+        return;
+      }
+
+      var baseName = file.name.replaceFirst(RegExp(r'\.m3u8?$', caseSensitive: false), '').trim();
+      if (baseName.isEmpty) baseName = 'Импортированный плейлист';
+      if (baseName.length > 32) baseName = baseName.substring(0, 32).trimRight();
+      var finalName = baseName;
+      var suffix = 2;
+      while (_playlists.keys.any((item) => item.toLowerCase() == finalName.toLowerCase())) {
+        final ending = ' ($suffix)';
+        finalName = '${baseName.substring(0, baseName.length.clamp(1, 40 - ending.length).toInt())}$ending';
+        suffix++;
+      }
+      if (!mounted) return;
+      setState(() {
+        _playlists[finalName] = imported;
+        _activePlaylistName = finalName;
+        _selectedTab = 2;
+      });
+      await _savePlaylists();
+      if (mounted) _showMessage('Импортировано: «$finalName», ${imported.length} интернет-треков.');
+    } catch (error) {
+      if (mounted) _showMessage('Не удалось импортировать M3U: $error');
+    }
+  }
+
+  Future<void> _removeUnavailablePlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final playableTracks = removeUnplayableMusicTracks(tracks);
+    final removedCount = tracks.length - playableTracks.length;
+    if (removedCount == 0) {
+      _showMessage('В плейлисте нет треков без аудио-ссылки.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF12303A),
+        title: const Text('Удалить недоступные треки?'),
+        content: Text('Будет удалено треков без ссылки на аудио: $removedCount.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_playlists.containsKey(name)) return;
+    final oldTracks = _playlists[name]!;
+    final queueMirrorsPlaylist = _queue.length == oldTracks.length &&
+        oldTracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final currentId = _currentTrack?.id;
+    setState(() {
+      _playlists[name] = playableTracks;
+      if (queueMirrorsPlaylist) {
+        _queue = List<MusicTrack>.from(playableTracks);
+        _queueIndex = currentId == null
+            ? -1
+            : _queue.indexWhere((item) => item.id == currentId);
+      }
+      _selectedPlaylistTrackIds.removeWhere(
+        (id) => !playableTracks.any((track) => track.id == id),
+      );
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (mounted) _showMessage('Удалено недоступных треков: $removedCount.');
+  }
+
+  Future<void> _removeDuplicatePlaylistTracks(String name) async {
+    final tracks = _playlists[name];
+    if (tracks == null) return;
+    final uniqueTracks = removeDuplicateMusicTracks(tracks);
+    final removedCount = tracks.length - uniqueTracks.length;
+    if (removedCount == 0) {
+      _showMessage('Повторов в этом плейлисте не найдено.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF12303A),
+        title: const Text('Удалить повторяющиеся треки?'),
+        content: Text('Будет удалено повторов: $removedCount. Первое вхождение каждого трека останется на месте.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Удалить повторы')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !_playlists.containsKey(name)) return;
+    final oldTracks = _playlists[name]!;
+    final queueMirrorsPlaylist = _queue.length == oldTracks.length &&
+        oldTracks.every((item) => _queue.any((queued) => queued.id == item.id));
+    final currentId = _currentTrack?.id;
+    setState(() {
+      _playlists[name] = uniqueTracks;
+      if (queueMirrorsPlaylist) {
+        _queue = List<MusicTrack>.from(uniqueTracks);
+        _queueIndex = currentId == null
+            ? -1
+            : _queue.indexWhere((item) => item.id == currentId);
+      }
+      _selectedPlaylistTrackIds.removeWhere(
+        (id) => !uniqueTracks.any((track) => track.id == id),
+      );
+    });
+    await _savePlaylists();
+    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (mounted) _showMessage('Удалено повторов: $removedCount.');
   }
 
   Widget _libraryPage() {
