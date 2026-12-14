@@ -18,7 +18,10 @@ class _AudiusResponseCacheEntry {
 /// Read-only client for the Audius open music catalogue.
 /// Tracks remain attributed to their original Audius artist pages.
 class AudiusService implements AudioCatalogueSource {
+  static final http.Client _sharedClient = http.Client();
+
   final http.Client _client;
+  final bool _ownsClient;
   final DateTime Function() _now;
   final Map<String, _AudiusResponseCacheEntry> _responseCache = {};
   final Map<String, Future<List<Map<String, dynamic>>>> _inFlightRequests = {};
@@ -27,7 +30,8 @@ class AudiusService implements AudioCatalogueSource {
   static const int _maxCachedResponses = 48;
 
   AudiusService({http.Client? client, DateTime Function()? now})
-      : _client = client ?? http.Client(),
+      : _client = client ?? _sharedClient,
+        _ownsClient = client != null,
         _now = now ?? DateTime.now;
 
   @override
@@ -125,5 +129,7 @@ class AudiusService implements AudioCatalogueSource {
     }
   }
 
-  void dispose() => _client.close();
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
 }
