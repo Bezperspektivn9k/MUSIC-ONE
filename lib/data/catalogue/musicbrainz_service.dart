@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -84,9 +85,12 @@ class MusicBrainzService {
       'MUSIC-ONE/2.30.0 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
   static const Duration _minimumInterval = Duration(seconds: 1);
   static const Duration _cacheDuration = Duration(hours: 6);
+  static const int _maxAttempts = 3;
+  static const Duration _requestTimeout = Duration(seconds: 20);
 
   final http.Client _client;
   final Map<String, _CachedResponse> _cache = {};
+  final Map<String, Future<Map<String, dynamic>>> _inFlight = {};
   Future<void> _queue = Future<void>.value();
   DateTime? _lastRequestAt;
 
@@ -158,24 +162,86 @@ class MusicBrainzService {
     });
     final key = uri.toString();
     final cached = _cache[key];
-    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
-      return cached.value;
+    if (cached != null) {
+      if (cached.expiresAt.isAfter(DateTime.now())) return cached.value;
+      _cache.remove(key);
     }
 
-    final response = await _serialized(() => _client
-        .get(uri, headers: {'User-Agent': _userAgent, 'Accept': 'application/json'})
-        .timeout(const Duration(seconds: 20)));
-    if (response.statusCode != 200) {
-      throw Exception('MusicBrainz API: HTTP ${response.statusCode}');
+    // Share an in-progress request when several widgets ask for the same data.
+    final pending = _inFlight[key];
+    if (pending != null) return pending;
+
+    final request = _fetchAndCache(uri, key);
+    _inFlight[key] = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_inFlight[key], request)) _inFlight.remove(key);
     }
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! Map) throw const FormatException('Invalid MusicBrainz response');
-    final value = Map<String, dynamic>.from(decoded);
-    _cache[key] = _CachedResponse(
-      value,
-      DateTime.now().add(_cacheDuration),
-    );
-    return value;
+  }
+
+  Future<Map<String, dynamic>> _fetchAndCache(Uri uri, String key) async {
+    for (var attempt = 0; attempt < _maxAttempts; attempt++) {
+      try {
+        final response = await _serialized(
+          () => _client
+              .get(
+                uri,
+                headers: {
+                  'User-Agent': _userAgent,
+                  'Accept': 'application/json',
+                },
+              )
+              .timeout(_requestTimeout),
+        );
+
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+          if (decoded is! Map) {
+            throw const FormatException('Invalid MusicBrainz response');
+          }
+          final value = Map<String, dynamic>.from(decoded);
+          _cache[key] = _CachedResponse(
+            value,
+            DateTime.now().add(_cacheDuration),
+          );
+          return value;
+        }
+
+        if (!_isRetryableStatus(response.statusCode) ||
+            attempt == _maxAttempts - 1) {
+          throw Exception('MusicBrainz API: HTTP ${response.statusCode}');
+        }
+
+        await Future<void>.delayed(_retryDelay(attempt, response));
+      } on TimeoutException {
+        if (attempt == _maxAttempts - 1) rethrow;
+        await Future<void>.delayed(_retryDelay(attempt));
+      } on SocketException {
+        if (attempt == _maxAttempts - 1) rethrow;
+        await Future<void>.delayed(_retryDelay(attempt));
+      } on http.ClientException {
+        if (attempt == _maxAttempts - 1) rethrow;
+        await Future<void>.delayed(_retryDelay(attempt));
+      }
+    }
+    throw StateError('MusicBrainz request exhausted its retry attempts');
+  }
+
+  bool _isRetryableStatus(int statusCode) =>
+      statusCode == 429 ||
+      statusCode == 500 ||
+      statusCode == 502 ||
+      statusCode == 503 ||
+      statusCode == 504;
+
+  Duration _retryDelay(int attempt, [http.Response? response]) {
+    final retryAfter = response?.headers['retry-after'];
+    final seconds = retryAfter == null ? null : int.tryParse(retryAfter);
+    if (seconds != null) {
+      return Duration(seconds: seconds.clamp(1, 10));
+    }
+    return Duration(seconds: attempt + 1);
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) async {
