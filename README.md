@@ -16,6 +16,13 @@ This branch is a complete visual and screen-composition replacement for the prev
 ### Preservation
 The redesign retains the existing Jamendo catalogue integration, playback engine, track models, queue, local persistence, playlist import/export, listening history, offline download service, lyrics service, and Supabase account synchronization. No user data migration or deletion is part of this branch.
 
+### Catalogue and music video sources
+- Music discovery now combines Jamendo with the Audius open catalogue for trending tracks, latest releases, and track search.
+- Track source attribution and provider links are retained. Availability, playback permissions, and licensing remain subject to the terms and rights attached to each provider and upload; the app does not claim that every user-uploaded track is rights-cleared.
+- Music videos use the official YouTube embedded player. Search requires a YouTube Data API v3 key configured in the video panel. The user selects the exact matching result, and that choice is remembered per track; videos are embedded, not downloaded or re-hosted.
+- MUSIC ONE uses its own product identity, navigation labels, and visual assets.
+
+
 ### Validation
 Run locally from the project root:
 
