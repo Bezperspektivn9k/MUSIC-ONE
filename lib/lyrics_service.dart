@@ -126,13 +126,19 @@ List<LyricsLine> parseSyncedLyrics(String source) {
   return result;
 }
 
+/// Finds the active line in timestamp-sorted lyrics in O(log n) time.
 int activeLyricsLineIndex(List<LyricsLine> lines, Duration position) {
+  var low = 0;
+  var high = lines.length - 1;
   var active = -1;
-  for (var i = 0; i < lines.length; i++) {
-    if (lines[i].timestamp <= position) {
-      active = i;
+
+  while (low <= high) {
+    final middle = low + ((high - low) >> 1);
+    if (lines[middle].timestamp <= position) {
+      active = middle;
+      low = middle + 1;
     } else {
-      break;
+      high = middle - 1;
     }
   }
   return active;
