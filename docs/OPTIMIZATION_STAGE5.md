@@ -15,6 +15,7 @@ This stage focuses on bounded memory use, avoiding duplicate network work, and r
 
 - Audius catalogue responses are cached for five minutes (two minutes for search), with a 48-entry limit.
 - Identical concurrent Audius requests share one network request.
+- YouTube video searches are cached for five minutes (up to 24 searches per player session), keyed by query and API key; concurrent duplicates share one request, reducing repeated Data API quota use.
 - MusicBrainz metadata cache now removes expired entries and is limited to 64 responses.
 - Active synchronized lyric-line lookup uses binary search over the sorted timestamps instead of scanning every line on each player update.
 
