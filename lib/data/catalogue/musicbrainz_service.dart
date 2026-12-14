@@ -89,12 +89,17 @@ class MusicBrainzService {
   static const Duration _requestTimeout = Duration(seconds: 20);
 
   final http.Client _client;
+  final Duration _minimumRequestInterval;
   final Map<String, _CachedResponse> _cache = {};
   final Map<String, Future<Map<String, dynamic>>> _inFlight = {};
   Future<void> _queue = Future<void>.value();
   DateTime? _lastRequestAt;
 
-  MusicBrainzService({http.Client? client}) : _client = client ?? http.Client();
+  MusicBrainzService({
+    http.Client? client,
+    Duration minimumRequestInterval = _minimumInterval,
+  })  : _client = client ?? http.Client(),
+        _minimumRequestInterval = minimumRequestInterval;
 
   Future<List<MusicBrainzArtist>> searchArtists(String query) async {
     final clean = query.trim();
@@ -136,20 +141,37 @@ class MusicBrainzService {
   }) async {
     final id = artistMbid.trim();
     if (id.isEmpty) return const [];
-    final json = await _get('release-group', {
-      'artist': id,
-      'limit': limit.clamp(1, 100).toString(),
-      'fmt': 'json',
-    });
-    final rows = json['release-groups'];
-    if (rows is! List) return const [];
-    return rows
-        .whereType<Map>()
-        .map((row) => MusicBrainzReleaseGroup.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
-        .where((release) => release.id.isNotEmpty)
-        .toList(growable: false);
+
+    // MusicBrainz caps a page at 100 records. Walk every page so long
+    // discographies are not silently truncated at the first response.
+    final pageSize = limit.clamp(1, 100).toInt();
+    final releases = <MusicBrainzReleaseGroup>[];
+    final seenIds = <String>{};
+    var offset = 0;
+
+    while (true) {
+      final json = await _get('release-group', {
+        'artist': id,
+        'limit': pageSize.toString(),
+        'offset': offset.toString(),
+      });
+      final rows = json['release-groups'];
+      if (rows is! List || rows.isEmpty) break;
+
+      for (final row in rows.whereType<Map>()) {
+        final release = MusicBrainzReleaseGroup.fromJson(
+          Map<String, dynamic>.from(row),
+        );
+        if (release.id.isNotEmpty && seenIds.add(release.id)) {
+          releases.add(release);
+        }
+      }
+
+      if (rows.length < pageSize) break;
+      offset += rows.length;
+    }
+
+    return releases;
   }
 
   Future<Map<String, dynamic>> _get(
@@ -253,7 +275,7 @@ class MusicBrainzService {
       final last = _lastRequestAt;
       if (last != null) {
         final elapsed = DateTime.now().difference(last);
-        final remaining = _minimumInterval - elapsed;
+        final remaining = _minimumRequestInterval - elapsed;
         if (remaining > Duration.zero) await Future<void>.delayed(remaining);
       }
       return await action();
