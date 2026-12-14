@@ -669,10 +669,24 @@ class AudioPlayer {
       _activeQueueSources = desired;
       final playlist = engine.state.playlist;
       if (playlist.medias.isEmpty) return;
-      final playlistIndex = playlist.index.clamp(
+      var playlistIndex = playlist.index.clamp(
         0,
         playlist.medias.length - 1,
       ).toInt();
+      final platform = engine.platform;
+      if (platform is media_kit.NativePlayer) {
+        try {
+          final nativeIndex =
+              int.tryParse(await platform.getProperty('playlist-pos'));
+          if (nativeIndex != null &&
+              nativeIndex >= 0 &&
+              nativeIndex < playlist.medias.length) {
+            playlistIndex = nativeIndex;
+          }
+        } catch (_) {
+          // The state snapshot remains a safe fallback on unsupported builds.
+        }
+      }
       final currentId = _sourceIdForMedia(playlist.medias[playlistIndex]);
       final actualIndex = desiredIds.indexOf(currentId);
       final resolvedIndex = actualIndex >= 0 ? actualIndex : currentIndex;
