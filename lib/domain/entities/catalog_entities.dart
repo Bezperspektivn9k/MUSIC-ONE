@@ -50,4 +50,9 @@ class MusicAlbum {
     shareUrl: json['shareurl']?.toString() ?? '',
     musicBrainzId: json['musicbrainz_id']?.toString() ?? '',
   );
+  Map<String, dynamic> toJson() => {
+    'id': id, 'name': name, 'artist_name': artist, 'image': image,
+    'artist_id': artistId, 'releasedate': releaseDate, 'shareurl': shareUrl,
+    'musicbrainz_id': musicBrainzId,
+  };
 }
