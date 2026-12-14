@@ -12,6 +12,12 @@ void initializeAudioEngine() {
 
 enum PlayerState { stopped, playing, paused, completed }
 
+class AudioPlayerError {
+  final String? sourceId;
+  final String message;
+  const AudioPlayerError(this.sourceId, this.message);
+}
+
 sealed class AudioSource {
   const AudioSource();
   String get uri;
@@ -51,6 +57,8 @@ class AudioPlayer {
       StreamController<String>.broadcast();
   final StreamController<String?> _playlistTrackController =
       StreamController<String?>.broadcast();
+  final StreamController<AudioPlayerError> _sourceErrorController =
+      StreamController<AudioPlayerError>.broadcast();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   bool _hasSource = false;
@@ -144,7 +152,7 @@ class AudioPlayer {
         _isPlaying = false;
         _isCompleted = false;
         _emitState();
-        if (!_errorController.isClosed) _errorController.add(message);
+        _emitError(message);
       }))
       ..add(engine.stream.buffering.listen((buffering) {
         if (!buffering) {
@@ -180,6 +188,19 @@ class AudioPlayer {
   Stream<void> get onPlayerComplete => _completeController.stream;
   Stream<String> get onPlayerError => _errorController.stream;
   Stream<String?> get onPlaylistTrackChanged => _playlistTrackController.stream;
+  Stream<AudioPlayerError> get onPlayerSourceError =>
+      _sourceErrorController.stream;
+
+  void _emitError(String message) {
+    if (!_errorController.isClosed) _errorController.add(message);
+    if (!_sourceErrorController.isClosed) {
+      final sourceId = _activeQueueIndex >= 0 &&
+              _activeQueueIndex < _activeQueueSources.length
+          ? _activeQueueSources[_activeQueueIndex].id
+          : null;
+      _sourceErrorController.add(AudioPlayerError(sourceId, message));
+    }
+  }
 
   PlayerState get state {
     if (!_hasSource) return PlayerState.stopped;
@@ -295,7 +316,7 @@ class AudioPlayer {
     final generation = _playRequestGeneration;
     final engine = _engine;
     if (url == null || engine == null || _disposed) {
-      if (!_errorController.isClosed) _errorController.add(originalError);
+      _emitError(originalError);
       return;
     }
 
@@ -350,7 +371,7 @@ class AudioPlayer {
         _hasSource = false;
         _isPlaying = false;
         _emitState();
-        _errorController.add('Network playback recovery failed: $lastError');
+        _emitError('Network playback recovery failed: $lastError');
       }
     });
     _openQueue = pendingRecovery.catchError((Object _) {});
@@ -402,7 +423,7 @@ class AudioPlayer {
       }
       if (!_disposed && generation == _liveGeneration &&
           !_errorController.isClosed) {
-        _errorController.add('Live radio reconnect failed: $lastError');
+        _emitError('Live radio reconnect failed: $lastError');
       }
     });
     _openQueue = pendingReconnect.catchError((Object _) {});
@@ -648,5 +669,6 @@ class AudioPlayer {
     await _completeController.close();
     await _errorController.close();
     await _playlistTrackController.close();
+    await _sourceErrorController.close();
   }
 }
