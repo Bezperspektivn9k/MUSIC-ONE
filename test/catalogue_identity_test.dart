@@ -54,6 +54,38 @@ void main() {
     expect(release.artists.single.id, 'artist-mbid');
   });
 
+  group('MusicBrainz discography presentation', () {
+    test('classifies albums, EPs, singles and unknown release types', () {
+      MusicBrainzReleaseGroup release(String type) =>
+          MusicBrainzReleaseGroup(id: type, title: type, primaryType: type);
+
+      expect(musicBrainzReleaseCategory(release('Album')), 'albums');
+      expect(musicBrainzReleaseCategory(release('EP')), 'eps');
+      expect(musicBrainzReleaseCategory(release('Single')), 'singles');
+      expect(musicBrainzReleaseCategory(release('Broadcast')), 'other');
+    });
+
+    test('sorts newest dates first and keeps unknown dates at the end', () {
+      MusicBrainzReleaseGroup release(String id, String date) =>
+          MusicBrainzReleaseGroup(
+            id: id,
+            title: id,
+            firstReleaseDate: date,
+            primaryType: 'Album',
+          );
+
+      final sorted = sortMusicBrainzDiscography([
+        release('unknown', ''),
+        release('older', '2018'),
+        release('newer', '2024-03-01'),
+        release('year-only', '2022'),
+      ]);
+
+      expect(sorted.map((item) => item.id),
+          ['newer', 'year-only', 'older', 'unknown']);
+    });
+  });
+
   group('MusicBrainzService network resilience', () {
     test('retries a temporary server failure and caches the successful result', () async {
       var requests = 0;
