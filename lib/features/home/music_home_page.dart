@@ -5257,7 +5257,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _settingsGroup('ВОСПРОИЗВЕДЕНИЕ', [
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.volume_up_rounded, color: _accent), title: const Text('Громкость'), subtitle: Text('$_volumePercent%')),
             Slider(min: 0, max: 100, divisions: 100, value: _volumePercent.toDouble(), activeColor: _accent, onChanged: (v) => _setVolume(v.round())),
-            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: _setShuffle),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: _setRepeatAll),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: _setRepeatOne),
             ListTile(
