@@ -21,6 +21,7 @@ import '../../core/audio/volume_preference_store.dart';
 import '../../core/collections/music_collection_utils.dart';
 import '../../data/catalogue/jamendo_service.dart';
 import '../../data/catalogue/audius_service.dart';
+import '../../data/catalogue/musicbrainz_service.dart';
 import '../../music_catalogue.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../../features/player/song_screen.dart';
@@ -41,6 +42,11 @@ class MusicHomePage extends StatefulWidget {
 
 class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
+  final MusicBrainzService _musicBrainz = MusicBrainzService();
+  List<MusicBrainzArtist> _musicBrainzArtistMatches = [];
+  List<MusicBrainzReleaseGroup> _musicBrainzDiscography = [];
+  bool _musicBrainzLoading = false;
+  String? _musicBrainzError;
   late final MusicCatalogue _catalogue = MusicCatalogue(
     jamendo: _service,
     audius: AudiusService(),
@@ -1849,6 +1855,190 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
   }
 
+  Future<void> _loadMusicBrainzProfile(MusicArtist artist) async {
+    final artistId = artist.id;
+    if (artist.musicBrainzId.trim().isNotEmpty) {
+      await _loadMusicBrainzDiscography(artist.musicBrainzId);
+      return;
+    }
+    setState(() {
+      _musicBrainzLoading = true;
+      _musicBrainzError = null;
+      _musicBrainzArtistMatches = [];
+      _musicBrainzDiscography = [];
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('music_one_artist_mbid:$artistId') ?? '';
+      if (saved.isNotEmpty) {
+        if (!mounted || _catalogDetailArtist?.id != artistId) return;
+        setState(() {
+          _catalogDetailArtist = MusicArtist(
+            id: artist.id, name: artist.name, image: artist.image,
+            website: artist.website, shareUrl: artist.shareUrl,
+            shortUrl: artist.shortUrl, musicBrainzId: saved,
+          );
+        });
+        await _loadMusicBrainzDiscography(saved);
+        return;
+      }
+      final matches = await _musicBrainz.searchArtists(artist.name);
+      if (!mounted || _catalogDetailArtist?.id != artistId) return;
+      final normalized = artist.name.trim().toLowerCase();
+      setState(() {
+        // Candidates require human verification; names and scores never auto-link.
+        _musicBrainzArtistMatches = matches
+            .where((item) => item.name.trim().toLowerCase() == normalized)
+            .take(8)
+            .toList(growable: false);
+        _musicBrainzLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || _catalogDetailArtist?.id != artistId) return;
+      setState(() {
+        _musicBrainzError = error.toString();
+        _musicBrainzLoading = false;
+      });
+    }
+  }
+
+  Future<void> _confirmMusicBrainzArtistMatch(
+    MusicArtist artist,
+    MusicBrainzArtist candidate,
+  ) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF202027),
+        title: const Text('Связать профили?'),
+        content: Text(
+          'Подтверди, что "' + artist.name + '" и запись MusicBrainz "' +
+          candidate.name + '" — один и тот же исполнитель. ' +
+          (candidate.disambiguation.isEmpty ? '' : 'Уточнение: ' + candidate.disambiguation + '. ') +
+          (candidate.country.isEmpty ? '' : 'Страна: ' + candidate.country + '. ') +
+          'После подтверждения MUSIC ONE будет использовать этот ID для дискографии.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Подтвердить')),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted || _catalogDetailArtist?.id != artist.id) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_artist_mbid:' + artist.id, candidate.id);
+    final linked = MusicArtist(
+      id: artist.id, name: artist.name, image: artist.image,
+      website: artist.website, shareUrl: artist.shareUrl,
+      shortUrl: artist.shortUrl, musicBrainzId: candidate.id,
+    );
+    setState(() => _catalogDetailArtist = linked);
+    await _loadMusicBrainzDiscography(candidate.id);
+  }
+
+  Future<void> _loadMusicBrainzDiscography(String artistMbid) async {
+    setState(() {
+      _musicBrainzLoading = true;
+      _musicBrainzError = null;
+      _musicBrainzArtistMatches = [];
+    });
+    try {
+      final releases = await _musicBrainz.getArtistReleaseGroups(artistMbid);
+      if (!mounted || _catalogDetailArtist?.musicBrainzId != artistMbid) return;
+      setState(() {
+        _musicBrainzDiscography = releases;
+        _musicBrainzLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || _catalogDetailArtist?.musicBrainzId != artistMbid) return;
+      setState(() {
+        _musicBrainzError = error.toString();
+        _musicBrainzLoading = false;
+      });
+    }
+  }
+
+  Widget _musicBrainzDiscographySection(MusicArtist artist) {
+    final linked = artist.musicBrainzId.trim().isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B1B21),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.library_music_outlined, color: Color(0xFFFFD34E), size: 19),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('ДИСКОГРАФИЯ MUSICBRAINZ',
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+          if (linked) const Chip(label: Text('Профиль связан', style: TextStyle(fontSize: 9))),
+        ]),
+        const SizedBox(height: 7),
+        Text(
+          linked
+              ? 'Метаданные релизов из MusicBrainz. Наличие записи здесь не означает, что аудио доступно в каталоге.'
+              : 'Выбери подтверждённую запись исполнителя. Автоматическое объединение по имени отключено.',
+          style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.4),
+        ),
+        if (_musicBrainzLoading)
+          const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
+        else if (_musicBrainzError != null)
+          Padding(padding: const EdgeInsets.only(top: 10), child: Text(
+            'MusicBrainz временно недоступен: ' + _musicBrainzError!,
+            style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
+          ))
+        else if (!linked && _musicBrainzArtistMatches.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 10), child: Text(
+            'Точные совпадения не найдены. Можно продолжать пользоваться каталогом без привязки.',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ))
+        else if (!linked)
+          ..._musicBrainzArtistMatches.map((candidate) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(candidate.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            subtitle: Text([
+              if (candidate.disambiguation.isNotEmpty) candidate.disambiguation,
+              if (candidate.country.isNotEmpty) candidate.country,
+              if (candidate.type.isNotEmpty) candidate.type,
+              if (candidate.score != null) 'Совпадение ' + candidate.score.toString() + '%',
+            ].join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 10)),
+            trailing: TextButton(
+              onPressed: () => _confirmMusicBrainzArtistMatch(artist, candidate),
+              child: const Text('Это он'),
+            ),
+          ))
+        else if (_musicBrainzDiscography.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 10), child: Text(
+            'В MusicBrainz пока нет групп релизов для этого исполнителя.',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ))
+        else
+          ..._musicBrainzDiscography.map((release) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.album_outlined, color: Color(0xFFFFD34E)),
+            title: Text(release.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            subtitle: Text([
+              if (release.primaryType.isNotEmpty) release.primaryType,
+              if (release.firstReleaseDate.isNotEmpty) release.firstReleaseDate,
+              if (release.secondaryTypes.isNotEmpty) release.secondaryTypes.join(', '),
+            ].join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 10)),
+            trailing: IconButton(
+              tooltip: 'Открыть MusicBrainz',
+              onPressed: () => _artistExternalLink(
+                'MusicBrainz',
+                'https://musicbrainz.org/release-group/' + release.id,
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 17),
+            ),
+          )),
+      ]),
+    );
+  }
+
   Future<void> _openCatalogTracks(
     Future<List<MusicTrack>> Function() load,
     String label, {
@@ -1919,6 +2109,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
     final selectedArtist = artist;
     if (selectedArtist != null && selectedArtist.id.trim().isNotEmpty) {
+      tasks.add(() => _loadMusicBrainzProfile(selectedArtist));
       // Refresh the artist profile from Jamendo whenever the page opens.
       // Search results and track metadata can contain an empty or stale image URL.
       tasks.add(() async {
@@ -3386,6 +3577,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           })
         else if (_artistProfileTab == 1) clipsSection()
         else addedSection(),
+        _musicBrainzDiscographySection(artist),
         const SizedBox(height: 24),
         const Text('ПОХОЖИЕ ИСПОЛНИТЕЛИ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
         const SizedBox(height: 10),
