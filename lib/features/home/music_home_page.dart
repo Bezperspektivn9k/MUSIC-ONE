@@ -688,6 +688,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sleepAfterCurrentTrack = true;
         _sleepTimerEnd = null;
       });
+      unawaited(_player.setRepeatMode(
+        repeatOne: false,
+        repeatAll: false,
+      ));
       _showMessage('Музыка остановится после текущего трека.');
       return;
     }
@@ -696,6 +700,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         _sleepAfterCurrentTrack = false;
         _sleepTimerEnd = null;
       });
+      unawaited(_player.setRepeatMode(
+        repeatOne: _repeatOne,
+        repeatAll: _repeatAll,
+      ));
       _showMessage('Таймер сна отключён.');
       return;
     }
@@ -703,6 +711,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _sleepAfterCurrentTrack = false;
       _sleepTimerEnd = DateTime.now().add(Duration(minutes: minutes));
     });
+    unawaited(_player.setRepeatMode(
+      repeatOne: _repeatOne,
+      repeatAll: _repeatAll,
+    ));
     _sleepTimer = Timer(Duration(minutes: minutes), () async {
       await _player.pause();
       if (mounted) setState(() => _sleepTimerEnd = null);
