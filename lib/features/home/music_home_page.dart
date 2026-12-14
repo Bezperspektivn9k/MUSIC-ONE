@@ -2606,7 +2606,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final syncGeneration = ++_nativeQueueSyncGeneration;
     final sources = await _buildNativeQueueSources(current);
     if (!mounted || syncGeneration != _nativeQueueSyncGeneration ||
-        sources.isEmpty) return;
+        sources.isEmpty) {
+      return;
+    }
     final currentIndex = sources.indexWhere((source) => source.id == current.id);
     if (currentIndex < 0) return;
     try {
