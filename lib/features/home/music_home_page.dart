@@ -226,7 +226,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _errorSubscription = _player.onPlayerError.listen((message) {
       final failedTrack = _currentTrack;
-      if (failedTrack == null || failedTrack.id.startsWith('radio:')) return;
+      if (failedTrack == null) return;
+      if (failedTrack.id.startsWith('radio:')) {
+        if (mounted) {
+          _showMessage('Не удалось восстановить радиопоток. Проверьте подключение или выберите другую станцию.');
+        }
+        return;
+      }
       unawaited(_handlePlaybackFailure(failedTrack, message));
     });
     _completeSubscription = _player.onPlayerComplete.listen((_) async {
