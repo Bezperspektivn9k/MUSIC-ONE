@@ -179,8 +179,8 @@ class AudioPlayer {
         // attributed reliably to either item by media_kit's error stream.
         // The active open() future reports its own failure with the correct
         // request context; suppress ambiguous transition-time events.
-        if (_openingMedia) return;
-        if (_activeNetworkUrl != null && _hasSource) {
+        if (_openingMedia || _disposed || !_hasSource) return;
+        if (_activeNetworkUrl != null) {
           final requestGeneration = _playRequestGeneration;
           final failedUrl = _activeNetworkUrl;
           unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
