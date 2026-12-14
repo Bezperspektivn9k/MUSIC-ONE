@@ -160,6 +160,9 @@ class AudioPlayer {
         _emitState();
       }))
       ..add(engine.stream.completed.listen((completed) {
+        // A completion event from the previous media can arrive while a new
+        // playlist is being opened. Its identity is ambiguous in that window.
+        if (completed && _openingMedia) return;
         if (_isLiveStream) {
           // A live stream has no meaningful end-of-track event. Some servers
           // expose an estimated finite duration; reconnect instead of advancing
@@ -169,9 +172,6 @@ class AudioPlayer {
           }
           return;
         }
-        // A completion event from the previous media can arrive while a new
-        // playlist is being opened. Its identity is ambiguous in that window.
-        if (completed && _openingMedia) return;
         _isCompleted = completed;
         if (completed) {
           final sourceId = _activeQueueIndex >= 0 &&
