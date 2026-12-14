@@ -61,6 +61,7 @@ class AudioPlayer {
   bool _openingMedia = false;
   Timer? _bufferingWatchdog;
   int _bufferingRecoveryAttempts = 0;
+  Duration _lastProgressPosition = Duration.zero;
   int _playRequestGeneration = 0;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
@@ -118,13 +119,16 @@ class AudioPlayer {
         if (!buffering) {
           _bufferingWatchdog?.cancel();
           _bufferingWatchdog = null;
-          _bufferingRecoveryAttempts = 0;
         } else if (_activeNetworkUrl != null && _hasSource) {
           _scheduleBufferingWatchdog(engine);
         }
       }))
       ..add(engine.stream.position.listen((value) {
         if (!_positionController.isClosed) _positionController.add(value);
+        if (!engine.state.buffering && value > _lastProgressPosition) {
+          _lastProgressPosition = value;
+          _bufferingRecoveryAttempts = 0;
+        }
         if (engine.state.buffering && _activeNetworkUrl != null) {
           _scheduleBufferingWatchdog(engine);
         }
@@ -306,6 +310,7 @@ class AudioPlayer {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
       _cancelBufferingWatchdog();
+      _lastProgressPosition = Duration.zero;
       _liveGeneration++;
       _liveReconnectPending = false;
       _isLiveStream = source is UrlSource && source.isLive;
