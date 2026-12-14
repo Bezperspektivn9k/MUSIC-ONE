@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:youtube_player/youtube_player.dart';
 
 import '../../audio_player.dart';
 import '../../account_service.dart';
 import '../../core/utils/sleep_timer.dart';
+import '../../data/catalogue/youtube_video_service.dart';
 import '../../lyrics_service.dart';
 import '../../music_track.dart';
 
@@ -108,6 +111,16 @@ class _SongScreenState extends State<SongScreen> {
   String? _lyricsError;
   int _lyricsRequestId = 0;
   int _lastActiveLyricsIndex = -2;
+  final YouTubeVideoService _videoService = YouTubeVideoService();
+  final TextEditingController _videoApiKeyController = TextEditingController();
+  final TextEditingController _videoSearchController = TextEditingController();
+  YoutubePlayerController? _youtubeController;
+  List<YouTubeVideoMatch> _videoResults = const <YouTubeVideoMatch>[];
+  String _youtubeApiKey = '';
+  String? _activeVideoId;
+  bool _videoLoading = false;
+  String? _videoError;
+  bool _audioWasPlayingBeforeVideo = false;
 
   @override
   void initState() {
@@ -137,6 +150,13 @@ class _SongScreenState extends State<SongScreen> {
       _lastTrackId = trackId;
     });
     if (trackChanged && _showLyrics) _loadLyrics();
+    if (trackChanged && _showVideo) {
+      _youtubeController?.close();
+      _youtubeController = null;
+      _activeVideoId = null;
+      _audioWasPlayingBeforeVideo = false;
+      _loadVideoForCurrentTrack();
+    }
     final activeIndex = activeLyricsLineIndex(_timedLyricsLines, position);
     if (activeIndex != _lastActiveLyricsIndex) {
       _lastActiveLyricsIndex = activeIndex;
@@ -160,6 +180,12 @@ class _SongScreenState extends State<SongScreen> {
   void dispose() {
     _timer?.cancel();
     _lyricsScrollController.dispose();
+    _videoApiKeyController.dispose();
+    _videoSearchController.dispose();
+    _youtubeController?.close();
+    if (_audioWasPlayingBeforeVideo && !widget.isPlaying()) {
+      unawaited(widget.onPlayPause());
+    }
     super.dispose();
   }
 
@@ -173,8 +199,12 @@ class _SongScreenState extends State<SongScreen> {
         _showVideo = prefs.getBool('music_one_player_show_video') ?? false;
         _showArtist = prefs.getBool('music_one_player_show_artist') ?? true;
         _showQueue = prefs.getBool('music_one_player_show_queue') ?? true;
+        _youtubeApiKey = prefs.getString('music_one_youtube_api_key') ?? '';
+        _videoApiKeyController.text = _youtubeApiKey;
       });
       if (_showLyrics) _loadLyrics();
+      if (_showVideo) _loadVideoForCurrentTrack();
+      if (_showVideo) _loadVideoForCurrentTrack();
     } catch (_) {}
   }
 
@@ -239,6 +269,254 @@ class _SongScreenState extends State<SongScreen> {
         _lyricsLoading = false;
       });
     }
+  }
+
+  String _videoPreferenceKey(MusicTrack track) =>
+      'music_one_youtube_video_${track.id}';
+
+  Future<void> _loadVideoForCurrentTrack() async {
+    final track = widget.getCurrentTrack();
+    final prefs = await SharedPreferences.getInstance();
+    final apiKey = prefs.getString('music_one_youtube_api_key') ?? '';
+    final savedVideoId = prefs.getString(_videoPreferenceKey(track)) ?? '';
+    if (!mounted || widget.getCurrentTrack().id != track.id) return;
+    _youtubeController?.close();
+    final controller = savedVideoId.isEmpty
+        ? null
+        : YoutubePlayerController.fromVideoId(
+            videoId: savedVideoId,
+            autoPlay: false,
+            params: const YoutubePlayerParams(mute: false),
+          );
+    setState(() {
+      _youtubeApiKey = apiKey;
+      _videoApiKeyController.text = apiKey;
+      _activeVideoId = savedVideoId.isEmpty ? null : savedVideoId;
+      _youtubeController = controller;
+      _videoResults = const <YouTubeVideoMatch>[];
+      _videoError = null;
+      _videoSearchController.text = '${track.title} ${track.artist} official music video';
+    });
+    if (savedVideoId.isEmpty && apiKey.trim().isNotEmpty) {
+      await _searchVideos();
+    }
+  }
+
+  Future<void> _saveVideoApiKey() async {
+    final key = _videoApiKeyController.text.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_youtube_api_key', key);
+    if (!mounted) return;
+    setState(() {
+      _youtubeApiKey = key;
+      _videoError = null;
+    });
+    if (key.isNotEmpty) await _searchVideos();
+  }
+
+  Future<void> _searchVideos() async {
+    final track = widget.getCurrentTrack();
+    if (_youtubeApiKey.trim().isEmpty) {
+      setState(() => _videoError = 'Сначала добавь YouTube API key.');
+      return;
+    }
+    setState(() {
+      _videoLoading = true;
+      _videoError = null;
+      _videoResults = const <YouTubeVideoMatch>[];
+    });
+    try {
+      final query = _videoSearchController.text.trim().isEmpty
+          ? '${track.title} ${track.artist} official music video'
+          : _videoSearchController.text.trim();
+      final results = await _videoService.search(query: query, apiKey: _youtubeApiKey);
+      if (!mounted || widget.getCurrentTrack().id != track.id) return;
+      setState(() {
+        _videoResults = results;
+        _videoLoading = false;
+        if (results.isEmpty) _videoError = 'Подходящие видео не найдены. Попробуй уточнить запрос.';
+      });
+    } catch (error) {
+      if (!mounted || widget.getCurrentTrack().id != track.id) return;
+      setState(() {
+        _videoLoading = false;
+        _videoError = error.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  Future<void> _selectVideo(YouTubeVideoMatch match) async {
+    final previous = _youtubeController;
+    previous?.close();
+    _audioWasPlayingBeforeVideo = widget.isPlaying();
+    if (_audioWasPlayingBeforeVideo) await widget.onPlayPause();
+    final controller = YoutubePlayerController.fromVideoId(
+      videoId: match.videoId,
+      autoPlay: true,
+      params: const YoutubePlayerParams(mute: false),
+    );
+    final track = widget.getCurrentTrack();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_videoPreferenceKey(track), match.videoId);
+    if (!mounted || widget.getCurrentTrack().id != track.id) {
+      controller.close();
+      return;
+    }
+    setState(() {
+      _youtubeController = controller;
+      _activeVideoId = match.videoId;
+      _videoResults = const <YouTubeVideoMatch>[];
+      _videoError = null;
+    });
+  }
+
+  Future<void> _setVideoVisible(bool visible, StateSetter setSheetState) async {
+    setSheetState(() => _showVideo = visible);
+    await _saveDisplaySettings();
+    if (visible) {
+      await _loadVideoForCurrentTrack();
+    } else {
+      _youtubeController?.close();
+      if (mounted) {
+        setState(() {
+          _youtubeController = null;
+          _activeVideoId = null;
+        });
+      }
+      if (_audioWasPlayingBeforeVideo && !widget.isPlaying()) {
+        _audioWasPlayingBeforeVideo = false;
+        await widget.onPlayPause();
+      }
+    }
+  }
+
+  Widget _videoPanel() {
+    final controller = _youtubeController;
+    if (controller != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: YoutubePlayer(controller: controller),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Клип воспроизводится через официальный плеер YouTube.',
+            style: TextStyle(color: Color(0xFF858B95), fontSize: 11),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove(_videoPreferenceKey(widget.getCurrentTrack()));
+                _youtubeController?.close();
+                if (mounted) setState(() {
+                  _youtubeController = null;
+                  _activeVideoId = null;
+                  _videoResults = const <YouTubeVideoMatch>[];
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Выбрать другой клип'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('МУЗЫКАЛЬНОЕ ВИДЕО', style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        if (_youtubeApiKey.isEmpty) ...[
+          const Text(
+            'Для поиска клипов нужен бесплатный ключ YouTube Data API v3. Он позволит искать ролики по названию трека и исполнителю; перед запуском можно выбрать точное совпадение.',
+            style: TextStyle(color: Color(0xFF858B95), fontSize: 12, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _videoApiKeyController,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'YouTube API key',
+              hintText: 'Вставь ключ Google Cloud',
+              prefixIcon: Icon(Icons.key_rounded),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _saveVideoApiKey,
+                  icon: const Icon(Icons.save_rounded, size: 17),
+                  label: const Text('Сохранить ключ'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Открыть Google Cloud Console',
+                onPressed: () => launchUrl(
+                  Uri.parse('https://console.cloud.google.com/apis/library/youtube.googleapis.com'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.open_in_new_rounded),
+              ),
+            ],
+          ),
+        ] else ...[
+          TextField(
+            controller: _videoSearchController,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _searchVideos(),
+            decoration: InputDecoration(
+              labelText: 'Поиск клипа',
+              suffixIcon: IconButton(
+                onPressed: _videoLoading ? null : _searchVideos,
+                icon: const Icon(Icons.search_rounded),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_videoLoading) const Center(child: Padding(
+            padding: EdgeInsets.all(18),
+            child: CircularProgressIndicator(),
+          )),
+          if (_videoError != null) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(_videoError!, style: const TextStyle(color: Color(0xFFFFB36B), fontSize: 12)),
+          ),
+          ..._videoResults.map((match) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: match.thumbnailUrl.isEmpty
+                ? const Icon(Icons.ondemand_video_rounded)
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.network(match.thumbnailUrl, width: 88, height: 50, fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 88, height: 50, child: Icon(Icons.ondemand_video_rounded))),
+                  ),
+            title: Text(match.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            subtitle: Text(match.channel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF858B95))),
+            trailing: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFFD34E)),
+            onTap: () => _selectVideo(match),
+          )),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.remove('music_one_youtube_api_key');
+                if (mounted) setState(() => _youtubeApiKey = '');
+              },
+              child: const Text('Изменить API key'),
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   Widget _lyricsPanel() {
@@ -393,7 +671,7 @@ class _SongScreenState extends State<SongScreen> {
               _saveDisplaySettings();
               if (v) _loadLyrics();
             }),
-            _setting('Видеоклип', _showVideo, (v) { setSheetState(() => _showVideo = v); _saveDisplaySettings(); }),
+            _setting('Видеоклип', _showVideo, (v) => _setVideoVisible(v, setSheetState)),
             _setting('Информация об исполнителе', _showArtist, (v) { setSheetState(() => _showArtist = v); _saveDisplaySettings(); }),
             _setting('Очередь воспроизведения', _showQueue, (v) { setSheetState(() => _showQueue = v); _saveDisplaySettings(); }),
             const Divider(color: Colors.white12),
@@ -937,73 +1215,46 @@ class _SongScreenState extends State<SongScreen> {
                               children: [
                                 if (wide)
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      if (_showCover) Expanded(child: Center(child: artwork)),
+                                      if (_showVideo)
+                                        Expanded(flex: 3, child: _videoPanel())
+                                      else if (_showCover)
+                                        Expanded(child: Center(child: artwork)),
+                                      const SizedBox(width: 22),
                                       Expanded(
-                                        child: Padding(
-                                          padding: EdgeInsets.only(left: _showCover ? 48 : 0),
-                                          child: _panel(child: controls, padding: const EdgeInsets.fromLTRB(28, 32, 28, 24)),
+                                        flex: 2,
+                                        child: Column(
+                                          children: [
+                                            _panel(child: controls, padding: const EdgeInsets.fromLTRB(28, 32, 28, 24)),
+                                            if (_showLyrics) ...[
+                                              const SizedBox(height: 14),
+                                              _panel(child: _lyricsPanel()),
+                                            ],
+                                            if (_showQueue) ...[
+                                              const SizedBox(height: 14),
+                                              _panel(child: _queuePanel()),
+                                            ],
+                                          ],
                                         ),
                                       ),
                                     ],
                                   )
                                 else ...[
-                                  if (_showCover) Center(child: artwork),
-                                  const SizedBox(height: 30),
-                                  _panel(child: controls, padding: const EdgeInsets.fromLTRB(12, 26, 12, 18)),
-                                ],
-                                if (_showQueue) ...[
+                                  if (_showVideo) _videoPanel(),
+                                  if (_showCover && !_showVideo) Center(child: artwork),
                                   const SizedBox(height: 24),
-                                  _panel(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const Expanded(
-                                              child: Row(
-                                                children: [
-                                                  Icon(Icons.queue_music_rounded, color: Color(0xFFFFD34E), size: 19),
-                                                  SizedBox(width: 9),
-                                                  Text('Далее в очереди', style: TextStyle(fontSize: 15, letterSpacing: .2, fontWeight: FontWeight.w800)),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            IconButton(
-                                              tooltip: 'Очистить очередь',
-                                              visualDensity: VisualDensity.compact,
-                                              onPressed: widget.onClearQueue,
-                                              icon: const Icon(Icons.clear_all_rounded, color: Color(0xFF858B95), size: 20),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 12),
-                                        _queuePanel(),
-                                      ],
-                                    ),
-                                  ),
+                                  _panel(child: controls, padding: const EdgeInsets.fromLTRB(12, 26, 12, 18)),
+                                  if (_showLyrics) ...[
+                                    const SizedBox(height: 18),
+                                    _panel(child: _lyricsPanel()),
+                                  ],
+                                  if (_showQueue) ...[
+                                    const SizedBox(height: 18),
+                                    _panel(child: _queuePanel()),
+                                  ],
                                 ],
-                                if (_showLyrics || _showVideo) ...[
-                                  const SizedBox(height: 18),
-                                  _panel(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        if (_showLyrics) ...[
-                                          _lyricsPanel(),
-                                        ],
-                                        if (_showVideo) ...[
-                                          if (_showLyrics) const SizedBox(height: 18),
-                                          const Text('ВИДЕО', style: TextStyle(fontSize: 12, letterSpacing: 1.5, fontWeight: FontWeight.w900)),
-                                          const SizedBox(height: 8),
-                                          const Text('Видеоклип для этой композиции пока не подключён.', style: TextStyle(color: Color(0xFF858B95), fontSize: 13)),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
+
                               ],
                             ),
                           ),
