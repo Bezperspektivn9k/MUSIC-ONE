@@ -2010,22 +2010,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
-  List<MusicTrack> _combineCatalogTracks(
-    List<MusicTrack> jamendoTracks,
-    List<MusicTrack> audiusTracks,
-  ) {
-    final combined = <MusicTrack>[];
-    final seenIds = <String>{};
-    final seenVersions = <String>{};
-    for (final track in [...jamendoTracks, ...audiusTracks]) {
-      final id = track.id.trim();
-      final versionKey = '${track.title.trim().toLowerCase()}::${track.artist.trim().toLowerCase()}';
-      if (id.isEmpty || !seenIds.add(id) || !seenVersions.add(versionKey)) continue;
-      combined.add(track);
-    }
-    return combined;
-  }
-
   Future<void> _search(String query) async {
     if (_catalogDetailArtist != null || _catalogDetailAlbum != null) {
       setState(() {
