@@ -290,6 +290,7 @@ class _SongScreenState extends State<SongScreen> {
         'https://www.youtube.com/embed/$savedVideoId?playsinline=1&controls=1&rel=0',
       ));
     }
+    if (!mounted || widget.getCurrentTrack().id != track.id) return;
     setState(() {
       _youtubeApiKey = apiKey;
       _videoApiKeyController.text = apiKey;
@@ -347,6 +348,7 @@ class _SongScreenState extends State<SongScreen> {
   }
 
   Future<void> _selectVideo(YouTubeVideoMatch match) async {
+    final track = widget.getCurrentTrack();
     _youtubeController = null;
     _audioWasPlayingBeforeVideo = widget.isPlaying();
     if (_audioWasPlayingBeforeVideo) await widget.onPlayPause();
@@ -356,11 +358,9 @@ class _SongScreenState extends State<SongScreen> {
     await controller.loadRequest(Uri.parse(
       'https://www.youtube.com/embed/${match.videoId}?autoplay=1&playsinline=1&controls=1&rel=0',
     ));
-    final track = widget.getCurrentTrack();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_videoPreferenceKey(track), match.videoId);
     if (!mounted || widget.getCurrentTrack().id != track.id) {
-      return;
       return;
     }
     setState(() {
@@ -376,7 +376,7 @@ class _SongScreenState extends State<SongScreen> {
     if (visible) {
       await _loadVideoForCurrentTrack();
     } else {
-      _youtubeController?.close();
+      _youtubeController = null;
       if (mounted) {
         setState(() {
           _youtubeController = null;
@@ -1283,7 +1283,7 @@ class _SongScreenState extends State<SongScreen> {
                                   ],
                                   if (_showQueue) ...[
                                     const SizedBox(height: 18),
-                                    _panel(child: _queuePanel()),
+                                    _queueSection(),
                                   ],
                                 ],
 
