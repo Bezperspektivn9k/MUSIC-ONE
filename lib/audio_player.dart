@@ -359,14 +359,14 @@ class AudioPlayer {
     }
 
     _networkRecoveryPending = true;
-    final resumeAt = _isLiveStream ? Duration.zero : engine.state.position;
-    final queueSnapshot = List<AudioSource>.unmodifiable(_activeQueueSources);
-    final queueIndex = _activeQueueIndex;
     final pendingRecovery = _openQueue.then((_) async {
       if (_disposed || generation != _playRequestGeneration ||
           url != _activeNetworkUrl) {
         return;
       }
+      final resumeAt = _isLiveStream ? Duration.zero : engine.state.position;
+      final queueSnapshot = List<AudioSource>.unmodifiable(_activeQueueSources);
+      final queueIndex = _activeQueueIndex;
       Object? lastError = originalError;
       for (var attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) {
@@ -563,7 +563,10 @@ class AudioPlayer {
     required bool repeatOne,
     required bool repeatAll,
   }) async {
-    if (sources.isEmpty || _disposed || _engine == null) return;
+    if (sources.isEmpty || _disposed || _engine == null ||
+        currentIndex < 0 || currentIndex >= sources.length) {
+      return;
+    }
     final syncGeneration = ++_queueSyncGeneration;
     final requestGeneration = _playRequestGeneration;
     final pendingSync = _openQueue.then((_) async {
