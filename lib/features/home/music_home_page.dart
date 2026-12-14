@@ -3914,7 +3914,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         : '';
     final releaseType = matchedRelease?.primaryType.trim().isNotEmpty == true
         ? matchedRelease!.primaryType.trim()
-        : 'Альбом';
+        : 'Релиз';
     final secondaryTypes = matchedRelease?.secondaryTypes ?? const <String>[];
 
     Widget albumArtwork(double size) => GestureDetector(
@@ -4007,8 +4007,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               _catalogMetadataChip(Icons.calendar_today_rounded, releaseYear),
             _catalogMetadataChip(
               Icons.music_note_rounded,
-              tracks.isEmpty
-                  ? 'Треки загружаются'
+              _catalogLoading && tracks.isEmpty
+                  ? 'Загрузка треков'
                   : '${tracks.length} треков',
             ),
             ...secondaryTypes.take(2).map(
