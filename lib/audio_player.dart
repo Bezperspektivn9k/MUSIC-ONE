@@ -89,6 +89,7 @@ class AudioPlayer {
   List<AudioSource> _activeQueueSources = <AudioSource>[];
   int _activeQueueIndex = 0;
   bool _repeatOneEnabled = false;
+  bool _gaplessAudioConfigured = false;
   bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
@@ -654,6 +655,13 @@ class AudioPlayer {
     final pendingOpen = _openQueue.then((_) async {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
+      if (!_gaplessAudioConfigured && engine.platform is media_kit.NativePlayer) {
+        await (engine.platform as media_kit.NativePlayer).setProperty(
+          'gapless-audio',
+          'weak',
+        );
+        _gaplessAudioConfigured = true;
+      }
       _userPaused = false;
       final controlGeneration = _userPlaybackControlGeneration;
       if (_disposed || requestGeneration != _playRequestGeneration) return;
