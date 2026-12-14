@@ -95,6 +95,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicArtist> _artistResults = [];
   List<MusicAlbum> _albumResults = [];
   List<MusicAlbum> _artistAlbumResults = [];
+  List<MusicAlbum> _savedAlbums = [];
   int _trackListVisibleLimit = 8;
   int _artistAlbumsVisibleLimit = 6;
   int _similarArtistsVisibleLimit = 4;
@@ -184,6 +185,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadFavorites();
+    _loadSavedAlbums();
     _loadBlacklist();
     _loadOfflineTracks();
     _loadSettings();
@@ -314,6 +316,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             return null;
           }
         }).whereType<MusicArtist>().toList();
+        final rawSavedAlbums = prefs.getString('music_one_saved_albums');
+        if (rawSavedAlbums != null) {
+          try {
+            _savedAlbums = (jsonDecode(rawSavedAlbums) as List<dynamic>)
+                .whereType<Map>()
+                .map((item) => MusicAlbum.fromJson(Map<String, dynamic>.from(item)))
+                .where((album) => album.id.isNotEmpty)
+                .toList();
+          } catch (_) { _savedAlbums = []; }
+        }
         final rawPlaylists = prefs.getString('music_one_playlists');
         if (rawPlaylists != null) {
           try {
@@ -1520,6 +1532,57 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     setState(() => _offlineTracks.removeWhere((item) => item.track.id == track.id));
     await _saveOfflineTracks();
     if (mounted) _showMessage('Офлайн-копия удалена.');
+  }
+
+  Future<void> _loadSavedAlbums() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('music_one_saved_albums');
+      if (raw == null) return;
+      final albums = (jsonDecode(raw) as List<dynamic>)
+          .whereType<Map>()
+          .map((item) => MusicAlbum.fromJson(Map<String, dynamic>.from(item)))
+          .where((album) => album.id.isNotEmpty)
+          .toList();
+      if (mounted) setState(() => _savedAlbums = albums);
+    } catch (_) {
+      // A malformed optional album collection must not affect other library data.
+    }
+  }
+
+  Future<void> _saveSavedAlbums() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('music_one_saved_albums', jsonEncode(_savedAlbums.map((album) => album.toJson()).toList()));
+      await AccountService.markDirty('music_one_saved_albums');
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось сохранить альбомы на этом устройстве.');
+    }
+  }
+
+  Future<void> _toggleSavedAlbum(MusicAlbum album) async {
+    if (album.id.trim().isEmpty) {
+      _showMessage('У этого релиза нет ID для сохранения.');
+      return;
+    }
+    final exists = _savedAlbums.any((item) => item.id == album.id);
+    setState(() {
+      if (exists) {
+        _savedAlbums.removeWhere((item) => item.id == album.id);
+      } else {
+        _savedAlbums.insert(0, album);
+      }
+    });
+    await _saveSavedAlbums();
+    if (mounted) _showMessage(exists ? 'Альбом удалён из коллекции.' : 'Альбом сохранён в коллекцию.');
+  }
+
+  Future<void> _openSavedAlbum(MusicAlbum album) async {
+    await _openCatalogTracks(
+      () => _service.getAlbumTracks(album.id),
+      album.name,
+      album: album,
+    );
   }
 
   Future<void> _loadFavorites() async {
@@ -2875,7 +2938,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(track.trackNumber > 0 ? '${track.trackNumber}. ${track.title}' : track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
               ])),
             ]),
@@ -3916,6 +3979,15 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ? matchedRelease!.primaryType.trim()
         : 'Релиз';
     final secondaryTypes = matchedRelease?.secondaryTypes ?? const <String>[];
+    final albumGenres = tracks.expand((track) => track.genres).map((genre) => genre.trim()).where((genre) => genre.isNotEmpty).toSet().toList()..sort();
+    final knownDurations = tracks.where((track) => track.duration > 0).fold<int>(0, (sum, track) => sum + track.duration);
+    final allDurationsKnown = tracks.isNotEmpty && tracks.every((track) => track.duration > 0);
+    final saved = _savedAlbums.any((item) => item.id == album.id);
+    String formatAlbumDuration(int seconds) {
+      final hours = seconds ~/ 3600;
+      final minutes = (seconds % 3600) ~/ 60;
+      return hours > 0 ? '${hours} ч ${minutes} мин' : '${minutes} мин';
+    }
 
     Widget albumArtwork(double size) => GestureDetector(
       onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
@@ -4011,11 +4083,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   ? 'Загрузка треков'
                   : '${tracks.length} треков',
             ),
+            if (knownDurations > 0)
+              _catalogMetadataChip(Icons.schedule_rounded,
+                '${allDurationsKnown ? '' : '≈ '}${formatAlbumDuration(knownDurations)}'),
             ...secondaryTypes.take(2).map(
               (type) => _catalogMetadataChip(Icons.label_outline_rounded, type),
             ),
           ],
         ),
+        if (albumGenres.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+            children: albumGenres.take(5).map((genre) => _catalogMetadataChip(Icons.sell_outlined, genre)).toList()),
+        ],
         const SizedBox(height: 17),
         Wrap(
           alignment: centered ? WrapAlignment.center : WrapAlignment.start,
@@ -4033,6 +4113,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   : () => _playCollection(tracks, shuffle: true),
               icon: const Icon(Icons.shuffle_rounded),
               label: const Text('Перемешать'),
+            ),
+            OutlinedButton.icon(
+              onPressed: album.id.isEmpty ? null : () => _toggleSavedAlbum(album),
+              icon: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
+              label: Text(saved ? 'В коллекции' : 'Сохранить'),
             ),
           ],
         ),
@@ -4575,6 +4660,28 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               ),
             )),
           ],
+          heading('SAVED ALBUMS', 'Альбомы в коллекции'),
+          if (_savedAlbums.isEmpty)
+            _messageState('Здесь пока пусто', 'Сохраняй альбомы на их страницах — они появятся в этой коллекции.')
+          else
+            ..._savedAlbums.map((album) => Padding(padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(onTap: () => _openSavedAlbum(album), borderRadius: BorderRadius.circular(8),
+                child: Container(padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFF1B1B21), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF292D35))),
+                  child: Row(children: [
+                    ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 48, height: 48,
+                      child: album.image.isNotEmpty ? Image.network(album.image, fit: BoxFit.cover, errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(album.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 4), Text(album.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Color(0xFF858B95))),
+                    ])),
+                    IconButton(tooltip: 'Убрать из коллекции', onPressed: () => _toggleSavedAlbum(album), icon: const Icon(Icons.bookmark_remove_outlined, color: Colors.white54)),
+                    const Icon(Icons.chevron_right_rounded, color: Color(0xFF686F7A)),
+                  ]),
+                ),
+              ),
+            )),
           heading('MADE BY YOU', 'Плейлисты'),
           Row(children: [
             Expanded(child: Text('${visiblePlaylists.length} / ${_playlists.length} подборок', style: const TextStyle(color: Color(0xFF858B95), fontSize: 10))),
