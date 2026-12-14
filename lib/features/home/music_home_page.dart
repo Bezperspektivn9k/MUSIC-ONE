@@ -804,8 +804,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _schedulePlaybackSessionSave();
     unawaited(_player.setRepeatMode(
-      repeatOne: _repeatOne,
-      repeatAll: _repeatAll,
+      repeatOne: _sleepAfterCurrentTrack ? false : _repeatOne,
+      repeatAll: _sleepAfterCurrentTrack ? false : _repeatAll,
     ));
   }
 
@@ -816,8 +816,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _schedulePlaybackSessionSave();
     unawaited(_player.setRepeatMode(
-      repeatOne: _repeatOne,
-      repeatAll: _repeatAll,
+      repeatOne: _sleepAfterCurrentTrack ? false : _repeatOne,
+      repeatAll: _sleepAfterCurrentTrack ? false : _repeatAll,
     ));
   }
 
@@ -2609,8 +2609,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _player.syncQueue(
         sources,
         currentIndex: currentIndex,
-        repeatOne: _repeatOne,
-        repeatAll: _repeatAll,
+        repeatOne: _sleepAfterCurrentTrack ? false : _repeatOne,
+        repeatAll: _sleepAfterCurrentTrack ? false : _repeatAll,
       );
     } catch (error) {
       debugPrint('MUSIC ONE native queue synchronization failed: $error');
@@ -2751,8 +2751,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       await _player.playQueue(
         sources,
         initialIndex: initialIndex,
-        repeatOne: track.id.startsWith('radio:') ? false : _repeatOne,
-        repeatAll: track.id.startsWith('radio:') ? false : _repeatAll,
+        repeatOne: track.id.startsWith('radio:') || _sleepAfterCurrentTrack
+            ? false
+            : _repeatOne,
+        repeatAll: track.id.startsWith('radio:') || _sleepAfterCurrentTrack
+            ? false
+            : _repeatAll,
       );
       if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       await _player.setPlaybackRate(_playbackRate);
