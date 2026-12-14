@@ -80,6 +80,7 @@ class AudioPlayer {
   Duration _lastProgressPosition = Duration.zero;
   int _playRequestGeneration = 0;
   int _userPlaybackControlGeneration = 0;
+  bool _userPaused = false;
   int _queueSyncGeneration = 0;
   List<AudioSource> _activeQueueSources = <AudioSource>[];
   int _activeQueueIndex = 0;
@@ -187,6 +188,7 @@ class AudioPlayer {
           final failedUrl = _activeNetworkUrl;
           unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
             if (_disposed ||
+                _userPaused ||
                 requestGeneration != _playRequestGeneration ||
                 controlGeneration != _userPlaybackControlGeneration ||
                 failedUrl != _activeNetworkUrl) {
@@ -200,6 +202,7 @@ class AudioPlayer {
               final position = engine.state.position;
               unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
                 if (_disposed ||
+                    _userPaused ||
                     requestGeneration != _playRequestGeneration ||
                     controlGeneration != _userPlaybackControlGeneration ||
                     failedUrl != _activeNetworkUrl) {
@@ -231,6 +234,7 @@ class AudioPlayer {
                 ? _activeQueueSources[_activeQueueIndex].id
                 : null;
             if (_disposed ||
+                _userPaused ||
                 requestGeneration != _playRequestGeneration ||
                 controlGeneration != _userPlaybackControlGeneration ||
                 sourceId != currentSourceId ||
@@ -398,7 +402,7 @@ class AudioPlayer {
   }
 
   void _scheduleBufferingWatchdog(media_kit.Player engine) {
-    if (_bufferingRecoveryAttempts >= 2 || _disposed) return;
+    if (_bufferingRecoveryAttempts >= 2 || _disposed || _userPaused) return;
     final position = engine.state.position;
     if (_bufferingWatchdog?.isActive == true &&
         position == _bufferingWatchdogPosition) {
@@ -409,7 +413,8 @@ class AudioPlayer {
     final generation = _playRequestGeneration;
     final url = _activeNetworkUrl;
     _bufferingWatchdog = Timer(const Duration(seconds: 15), () {
-      if (_disposed || generation != _playRequestGeneration ||
+      if (_disposed || _userPaused ||
+          generation != _playRequestGeneration ||
           url == null || url != _activeNetworkUrl ||
           !engine.state.buffering) {
         return;
@@ -451,14 +456,15 @@ class AudioPlayer {
     final generation = _playRequestGeneration;
     final controlGeneration = _userPlaybackControlGeneration;
     final engine = _engine;
-    if (url == null || engine == null || _disposed) {
+    if (url == null || engine == null || _disposed || _userPaused) {
       _emitError(originalError);
       return;
     }
 
     _networkRecoveryPending = true;
     final pendingRecovery = _openQueue.then((_) async {
-      if (_disposed || generation != _playRequestGeneration ||
+      if (_disposed || _userPaused ||
+          generation != _playRequestGeneration ||
           controlGeneration != _userPlaybackControlGeneration ||
           url != _activeNetworkUrl) {
         return;
@@ -473,7 +479,8 @@ class AudioPlayer {
             Duration(milliseconds: 600 * (1 << (attempt - 1))),
           );
         }
-        if (_disposed || generation != _playRequestGeneration ||
+        if (_disposed || _userPaused ||
+            generation != _playRequestGeneration ||
             controlGeneration != _userPlaybackControlGeneration ||
             url != _activeNetworkUrl) {
           return;
@@ -536,13 +543,14 @@ class AudioPlayer {
     String url,
     int generation,
   ) async {
-    if (_liveReconnectPending || _disposed) return;
+    if (_liveReconnectPending || _disposed || _userPaused) return;
     final controlGeneration = _userPlaybackControlGeneration;
     _liveReconnectPending = true;
     final pendingReconnect = _openQueue.then((_) async {
       // Give transient end-of-stream notifications a moment to settle.
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (_disposed ||
+          _userPaused ||
           generation != _liveGeneration ||
           controlGeneration != _userPlaybackControlGeneration ||
           !_isLiveStream) {
@@ -556,6 +564,7 @@ class AudioPlayer {
           );
         }
         if (_disposed ||
+            _userPaused ||
             generation != _liveGeneration ||
             controlGeneration != _userPlaybackControlGeneration ||
             !_isLiveStream) {
@@ -616,6 +625,7 @@ class AudioPlayer {
     final pendingOpen = _openQueue.then((_) async {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
+      _userPaused = false;
       await _engineConfiguration;
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       _cancelBufferingWatchdog();
@@ -809,12 +819,14 @@ class AudioPlayer {
 
   Future<void> pause() async {
     _userPlaybackControlGeneration++;
+    _userPaused = true;
     final engine = _engine;
     if (engine != null) await engine.pause();
   }
 
   Future<void> resume() async {
     _userPlaybackControlGeneration++;
+    _userPaused = false;
     final engine = _engine;
     if (engine != null) await engine.play();
   }
@@ -833,6 +845,7 @@ class AudioPlayer {
 
   Future<void> stop() async {
     _playRequestGeneration++;
+    _userPaused = false;
     _cancelBufferingWatchdog();
     _liveGeneration++;
     _isLiveStream = false;
