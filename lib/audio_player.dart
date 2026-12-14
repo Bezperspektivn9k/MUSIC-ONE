@@ -162,7 +162,7 @@ class AudioPlayer {
           // A live stream has no meaningful end-of-track event. Some servers
           // expose an estimated finite duration; reconnect instead of advancing
           // the music queue when that estimate reaches its end.
-          if (completed && _liveUrl != null) {
+          if (completed && _liveUrl != null && _hasSource) {
             unawaited(_recoverLiveStream(engine, _liveUrl!, _liveGeneration));
           }
           return;
@@ -567,7 +567,9 @@ class AudioPlayer {
     String url,
     int generation,
   ) async {
-    if (_liveReconnectPending || _disposed || _userPaused) return;
+    if (_liveReconnectPending || _disposed || _userPaused || !_hasSource) {
+      return;
+    }
     final controlGeneration = _userPlaybackControlGeneration;
     _liveReconnectPending = true;
     final pendingReconnect = _openQueue.then((_) async {
