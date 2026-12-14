@@ -85,6 +85,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicTrack> _queue = [];
   final Set<String> _failedPlaybackTrackIds = <String>{};
   int _playbackRequestGeneration = 0;
+  int _nativeQueueSyncGeneration = 0;
   List<MusicTrack> _personalRecommendations = [];
   List<MusicTrack> _dailyMix = [];
   List<MusicTrack> _monthlyMix = [];
@@ -165,7 +166,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<void>? _completeSubscription;
-  StreamSubscription<String>? _errorSubscription;
   StreamSubscription<String?>? _playlistTrackSubscription;
   StreamSubscription<AudioPlayerError>? _sourceErrorSubscription;
 
@@ -266,7 +266,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _positionNotifier.dispose();
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
-    _errorSubscription?.cancel();
     _playlistTrackSubscription?.cancel();
     _sourceErrorSubscription?.cancel();
     _searchController.dispose();
@@ -2588,8 +2587,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Future<void> _syncNativeQueue() async {
     final current = _currentTrack;
     if (current == null || current.id.startsWith('radio:')) return;
+    final syncGeneration = ++_nativeQueueSyncGeneration;
     final sources = await _buildNativeQueueSources(current);
-    if (!mounted || sources.isEmpty) return;
+    if (!mounted || syncGeneration != _nativeQueueSyncGeneration ||
+        sources.isEmpty) return;
     final currentIndex = sources.indexWhere((source) => source.id == current.id);
     if (currentIndex < 0) return;
     await _player.syncQueue(
@@ -2777,18 +2778,21 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _handlePlaybackFailure(MusicTrack track, String details) async {
     if (!mounted || track.id.startsWith('radio:') ||
-        _currentTrack?.id != track.id ||
         !_failedPlaybackTrackIds.add(track.id)) {
       return;
     }
 
+    final failedIndex = _queue.indexWhere((item) => item.id == track.id);
+    if (failedIndex >= 0) _queueIndex = failedIndex;
     debugPrint('MUSIC ONE media engine error [${track.id}]: $details');
-    setState(() {
-      _playerState = PlayerState.stopped;
-      _position = Duration.zero;
-      _positionNotifier.value = Duration.zero;
-      _duration = Duration.zero;
-    });
+    if (_currentTrack?.id == track.id) {
+      setState(() {
+        _playerState = PlayerState.stopped;
+        _position = Duration.zero;
+        _positionNotifier.value = Duration.zero;
+        _duration = Duration.zero;
+      });
+    }
     _showMessage('Трек «${track.title}» недоступен. Пропускаем его и продолжаем очередь.');
     await _playNext(excludedTrackIds: _failedPlaybackTrackIds);
     _schedulePlaybackSessionSave();
@@ -5254,8 +5258,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.volume_up_rounded, color: _accent), title: const Text('Громкость'), subtitle: Text('$_volumePercent%')),
             Slider(min: 0, max: 100, divisions: 100, value: _volumePercent.toDouble(), activeColor: _accent, onChanged: (v) => _setVolume(v.round())),
             SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.shuffle_rounded, color: _accent), title: const Text('Случайное воспроизведение'), value: _shuffle, onChanged: (v) => setState(() => _shuffle = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: (v) { setState(() { _repeatAll = v; if (v) _repeatOne = false; }); _schedulePlaybackSessionSave(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: (v) { setState(() { _repeatOne = v; if (v) _repeatAll = false; }); _schedulePlaybackSessionSave(); }),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_rounded, color: _accent), title: const Text('Повторять всю очередь'), subtitle: const Text('После последнего трека очередь начнётся сначала'), value: _repeatAll, onChanged: _setRepeatAll),
+            SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(Icons.repeat_one_rounded, color: _accent), title: const Text('Повторять текущий трек'), value: _repeatOne, onChanged: _setRepeatOne),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.speed_rounded, color: _accent),
@@ -6161,10 +6165,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               if (!compact) ...[
                 const SizedBox(width: 10), const Icon(Icons.volume_down_rounded, size: 17, color: Color(0xFF858B95)),
                 SizedBox(width: 92, child: Slider(min: 0, max: 100, value: _volumePercent.toDouble(), onChanged: (value) => _setVolume(value.round()))),
-                IconButton(tooltip: 'Повтор', visualDensity: VisualDensity.compact, onPressed: () {
-                  setState(() { _repeatOne = !_repeatOne; if (_repeatOne) _repeatAll = false; });
-                  _schedulePlaybackSessionSave();
-                }, icon: Icon(_repeatOne ? Icons.repeat_one_rounded : Icons.repeat_rounded, size: 17,
+                IconButton(tooltip: 'Повтор', visualDensity: VisualDensity.compact,
+                  onPressed: () => _setRepeatOne(!_repeatOne),
+                  icon: Icon(_repeatOne ? Icons.repeat_one_rounded : Icons.repeat_rounded, size: 17,
                   color: _repeatOne || _repeatAll ? const Color(0xFFFFD34E) : const Color(0xFF858B95))),
               ],
             ]),
