@@ -98,7 +98,7 @@ class AudioPlayer {
         final index = playlist.index;
         String? trackId;
         if (index >= 0 && index < playlist.medias.length) {
-          trackId = playlist.medias[index].extras['musicOneTrackId'] as String?;
+          trackId = _sourceIdForMedia(playlist.medias[index]);
         }
         if (trackId != null) {
           _activeQueueIndex = index;
@@ -255,6 +255,15 @@ class AudioPlayer {
       sources.map(_mediaForSource).toList(growable: false),
       index: index,
     );
+  }
+
+  String? _sourceIdForMedia(media_kit.Media media) {
+    final storedId = media.extras['musicOneTrackId'] as String?;
+    if (storedId != null) return storedId;
+    for (final source in _activeQueueSources) {
+      if (source.uri == media.uri) return source.id;
+    }
+    return null;
   }
 
   Future<void> _applyRepeatMode(
@@ -553,12 +562,12 @@ class AudioPlayer {
         final medias = engine.state.playlist.medias;
         final targetId = desiredIds[target];
         if (target < medias.length &&
-            medias[target].extras['musicOneTrackId'] == targetId) {
+            _sourceIdForMedia(medias[target]) == targetId) {
           continue;
         }
         var found = -1;
         for (var index = target + 1; index < medias.length; index++) {
-          if (medias[index].extras['musicOneTrackId'] == targetId) {
+          if (_sourceIdForMedia(medias[index]) == targetId) {
             found = index;
             break;
           }
@@ -580,13 +589,15 @@ class AudioPlayer {
         return;
       }
       _activeQueueSources = desired;
-      final currentId = engine.state.playlist.medias[
-        engine.state.playlist.index.clamp(
-          0,
-          engine.state.playlist.medias.length - 1,
-        ).toInt()
-      ].extras['musicOneTrackId'];
-      final actualIndex = desiredIds.indexOf(currentId as String?);
+      final currentId = _sourceIdForMedia(
+        engine.state.playlist.medias[
+          engine.state.playlist.index.clamp(
+            0,
+            engine.state.playlist.medias.length - 1,
+          ).toInt()
+        ],
+      );
+      final actualIndex = desiredIds.indexOf(currentId);
       if (actualIndex >= 0) {
         _activeQueueIndex = actualIndex;
         final currentSource = desired[actualIndex];
@@ -597,7 +608,7 @@ class AudioPlayer {
         _liveUrl = _isLiveStream ? currentSource.uri : null;
       }
       if (!_playlistTrackController.isClosed) {
-        _playlistTrackController.add(currentId as String?);
+        _playlistTrackController.add(currentId);
       }
       await _applyRepeatMode(
         engine,
