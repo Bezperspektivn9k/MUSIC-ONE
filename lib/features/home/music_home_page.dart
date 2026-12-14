@@ -227,8 +227,14 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted) setState(() => _duration = value);
     });
     _sourceErrorSubscription = _player.onPlayerSourceError.listen((event) {
-      final failedTrack = _queue.where((item) => item.id == event.sourceId)
-          .firstOrNull ?? _currentTrack;
+      MusicTrack? failedTrack;
+      for (final item in _queue) {
+        if (item.id == event.sourceId) {
+          failedTrack = item;
+          break;
+        }
+      }
+      failedTrack ??= _currentTrack;
       if (failedTrack == null) return;
       if (failedTrack.id.startsWith('radio:')) {
         if (mounted) {
