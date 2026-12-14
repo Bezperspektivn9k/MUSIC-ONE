@@ -71,6 +71,7 @@ class AudioPlayer {
   String? _activeNetworkUrl;
   bool _disposed = false;
   bool _openingMedia = false;
+  bool _syncingQueue = false;
   bool _networkRecoveryPending = false;
   Timer? _bufferingWatchdog;
   int _bufferingRecoveryAttempts = 0;
@@ -129,6 +130,7 @@ class AudioPlayer {
     }
     _subscriptions
       ..add(engine.stream.playlist.listen((playlist) {
+        if (_syncingQueue) return;
         final index = playlist.index;
         String? trackId;
         if (index >= 0 && index < playlist.medias.length) {
@@ -596,49 +598,53 @@ class AudioPlayer {
         return;
       }
 
-      for (var target = 0; target < desired.length; target++) {
-        if (_disposed || syncGeneration != _queueSyncGeneration ||
-            requestGeneration != _playRequestGeneration) {
-          return;
-        }
-        final medias = engine.state.playlist.medias;
-        final targetId = desiredIds[target];
-        if (target < medias.length &&
-            _sourceIdForMedia(medias[target]) == targetId) {
-          continue;
-        }
-        var found = -1;
-        for (var index = target + 1; index < medias.length; index++) {
-          if (_sourceIdForMedia(medias[index]) == targetId) {
-            found = index;
-            break;
+      _syncingQueue = true;
+      try {
+        for (var target = 0; target < desired.length; target++) {
+          if (_disposed || syncGeneration != _queueSyncGeneration ||
+              requestGeneration != _playRequestGeneration) {
+            return;
+          }
+          final medias = engine.state.playlist.medias;
+          final targetId = desiredIds[target];
+          if (target < medias.length &&
+              _sourceIdForMedia(medias[target]) == targetId) {
+            continue;
+          }
+          var found = -1;
+          for (var index = target + 1; index < medias.length; index++) {
+            if (_sourceIdForMedia(medias[index]) == targetId) {
+              found = index;
+              break;
+            }
+          }
+          if (found >= 0) {
+            await engine.move(found, target);
+          } else {
+            await engine.add(_mediaForSource(desired[target]));
+            final last = engine.state.playlist.medias.length - 1;
+            if (last != target) await engine.move(last, target);
           }
         }
-        if (found >= 0) {
-          await engine.move(found, target);
-        } else {
-          await engine.add(_mediaForSource(desired[target]));
-          final last = engine.state.playlist.medias.length - 1;
-          if (last != target) await engine.move(last, target);
-        }
-      }
 
-      while (engine.state.playlist.medias.length > desired.length) {
-        await engine.remove(engine.state.playlist.medias.length - 1);
+        while (engine.state.playlist.medias.length > desired.length) {
+          await engine.remove(engine.state.playlist.medias.length - 1);
+        }
+      } finally {
+        _syncingQueue = false;
       }
       if (_disposed || syncGeneration != _queueSyncGeneration ||
           requestGeneration != _playRequestGeneration) {
         return;
       }
       _activeQueueSources = desired;
-      final currentId = _sourceIdForMedia(
-        engine.state.playlist.medias[
-          engine.state.playlist.index.clamp(
-            0,
-            engine.state.playlist.medias.length - 1,
-          ).toInt()
-        ],
-      );
+      final playlist = engine.state.playlist;
+      if (playlist.medias.isEmpty) return;
+      final playlistIndex = playlist.index.clamp(
+        0,
+        playlist.medias.length - 1,
+      ).toInt();
+      final currentId = _sourceIdForMedia(playlist.medias[playlistIndex]);
       final actualIndex = desiredIds.indexOf(currentId);
       if (actualIndex >= 0) {
         _activeQueueIndex = actualIndex;
@@ -648,6 +654,8 @@ class AudioPlayer {
         _isLiveStream =
             currentSource is UrlSource && currentSource.isLive;
         _liveUrl = _isLiveStream ? currentSource.uri : null;
+      } else {
+        _activeQueueIndex = currentIndex;
       }
       if (!_playlistTrackController.isClosed) {
         _playlistTrackController.add(currentId);
