@@ -239,7 +239,7 @@ class MusicBrainzService {
     final retryAfter = response?.headers['retry-after'];
     final seconds = retryAfter == null ? null : int.tryParse(retryAfter);
     if (seconds != null) {
-      return Duration(seconds: seconds.clamp(1, 10));
+      return Duration(seconds: seconds.clamp(1, 10).toInt());
     }
     return Duration(seconds: attempt + 1);
   }
