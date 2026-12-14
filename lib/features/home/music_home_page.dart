@@ -139,6 +139,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   Timer? _sleepTimer;
   DateTime? _sleepTimerEnd;
   bool _sleepAfterCurrentTrack = false;
+  String? _sleepAfterTrackId;
   Timer? _sessionSaveTimer;
   Duration _pendingResumePosition = Duration.zero;
   bool _sessionRestored = false;
@@ -165,7 +166,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<PlayerState>? _stateSubscription;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
-  StreamSubscription<void>? _completeSubscription;
+  StreamSubscription<String?>? _completeSubscription;
   StreamSubscription<String?>? _playlistTrackSubscription;
   StreamSubscription<AudioPlayerError>? _sourceErrorSubscription;
 
@@ -246,10 +247,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _playlistTrackSubscription =
         _player.onPlaylistTrackChanged.listen(_handleNativePlaylistTrackChanged);
-    _completeSubscription = _player.onPlayerComplete.listen((_) {
-      // The final item (and single-track repeat) may complete without a
-      // playlist-index change, so keep this fallback for the sleep timer.
-      unawaited(_stopAfterCurrentTrack());
+    _completeSubscription = _player.onPlayerTrackComplete.listen((trackId) {
+      if (_sleepAfterCurrentTrack && trackId == _sleepAfterTrackId) {
+        unawaited(_stopAfterCurrentTrack());
+      }
     });
   }
 
@@ -686,6 +687,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (minutes == -1) {
       setState(() {
         _sleepAfterCurrentTrack = true;
+        _sleepAfterTrackId = _currentTrack?.id;
         _sleepTimerEnd = null;
       });
       unawaited(_player.setRepeatMode(
@@ -698,6 +700,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (minutes <= 0) {
       setState(() {
         _sleepAfterCurrentTrack = false;
+        _sleepAfterTrackId = null;
         _sleepTimerEnd = null;
       });
       unawaited(_player.setRepeatMode(
@@ -709,6 +712,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
     setState(() {
       _sleepAfterCurrentTrack = false;
+      _sleepAfterTrackId = null;
       _sleepTimerEnd = DateTime.now().add(Duration(minutes: minutes));
     });
     unawaited(_player.setRepeatMode(
@@ -2619,10 +2623,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _stopAfterCurrentTrack() async {
     if (!_sleepAfterCurrentTrack ||
+        _currentTrack?.id != _sleepAfterTrackId ||
         (_currentTrack?.id.startsWith('radio:') ?? false)) {
       return;
     }
     _sleepAfterCurrentTrack = false;
+    _sleepAfterTrackId = null;
     _sleepTimer?.cancel();
     _sleepTimer = null;
     if (mounted) setState(() => _sleepTimerEnd = null);
@@ -2635,6 +2641,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (!mounted || trackId == null) return;
     if (_sleepAfterCurrentTrack &&
         _currentTrack != null &&
+        _currentTrack!.id == _sleepAfterTrackId &&
         _currentTrack!.id != trackId) {
       // A native playlist transition is the per-track EOF signal. Stop at
       // this boundary instead of waiting for the entire queue to finish.
@@ -2689,6 +2696,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       return;
     }
     final requestGeneration = ++_playbackRequestGeneration;
+    if (_sleepAfterCurrentTrack) _sleepAfterTrackId = track.id;
     if (recordPlay) {
       _recentTracks.removeWhere((item) => item.id == track.id);
       _recentTracks.insert(0, track);
