@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:youtube_player/youtube_player.dart';
+import 'package:webview_all/webview_all.dart';
 
 import '../../audio_player.dart';
 import '../../account_service.dart';
@@ -114,7 +114,7 @@ class _SongScreenState extends State<SongScreen> {
   final YouTubeVideoService _videoService = YouTubeVideoService();
   final TextEditingController _videoApiKeyController = TextEditingController();
   final TextEditingController _videoSearchController = TextEditingController();
-  YoutubePlayerController? _youtubeController;
+  WebViewController? _youtubeController;
   List<YouTubeVideoMatch> _videoResults = const <YouTubeVideoMatch>[];
   String _youtubeApiKey = '';
   bool _videoLoading = false;
@@ -150,7 +150,6 @@ class _SongScreenState extends State<SongScreen> {
     });
     if (trackChanged && _showLyrics) _loadLyrics();
     if (trackChanged && _showVideo) {
-      _youtubeController?.close();
       _youtubeController = null;
       _audioWasPlayingBeforeVideo = false;
       _loadVideoForCurrentTrack();
@@ -180,7 +179,7 @@ class _SongScreenState extends State<SongScreen> {
     _lyricsScrollController.dispose();
     _videoApiKeyController.dispose();
     _videoSearchController.dispose();
-    _youtubeController?.close();
+    _youtubeController = null;
     if (_audioWasPlayingBeforeVideo && !widget.isPlaying()) {
       unawaited(widget.onPlayPause());
     }
@@ -277,18 +276,20 @@ class _SongScreenState extends State<SongScreen> {
     final apiKey = prefs.getString('music_one_youtube_api_key') ?? '';
     final savedVideoId = prefs.getString(_videoPreferenceKey(track)) ?? '';
     if (!mounted || widget.getCurrentTrack().id != track.id) return;
-    _youtubeController?.close();
+    _youtubeController = null;
     if (savedVideoId.isNotEmpty && widget.isPlaying()) {
       _audioWasPlayingBeforeVideo = true;
       await widget.onPlayPause();
     }
-    final controller = savedVideoId.isEmpty
-        ? null
-        : YoutubePlayerController.fromVideoId(
-            videoId: savedVideoId,
-            autoPlay: false,
-            params: const YoutubePlayerParams(mute: false),
-          );
+    WebViewController? controller;
+    if (savedVideoId.isNotEmpty) {
+      controller = WebViewController();
+      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setBackgroundColor(Colors.black);
+      await controller.loadRequest(Uri.parse(
+        'https://www.youtube.com/embed/$savedVideoId?playsinline=1&controls=1&rel=0',
+      ));
+    }
     setState(() {
       _youtubeApiKey = apiKey;
       _videoApiKeyController.text = apiKey;
@@ -346,20 +347,20 @@ class _SongScreenState extends State<SongScreen> {
   }
 
   Future<void> _selectVideo(YouTubeVideoMatch match) async {
-    final previous = _youtubeController;
-    previous?.close();
+    _youtubeController = null;
     _audioWasPlayingBeforeVideo = widget.isPlaying();
     if (_audioWasPlayingBeforeVideo) await widget.onPlayPause();
-    final controller = YoutubePlayerController.fromVideoId(
-      videoId: match.videoId,
-      autoPlay: true,
-      params: const YoutubePlayerParams(mute: false),
-    );
+    final controller = WebViewController();
+    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await controller.setBackgroundColor(Colors.black);
+    await controller.loadRequest(Uri.parse(
+      'https://www.youtube.com/embed/${match.videoId}?autoplay=1&playsinline=1&controls=1&rel=0',
+    ));
     final track = widget.getCurrentTrack();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_videoPreferenceKey(track), match.videoId);
     if (!mounted || widget.getCurrentTrack().id != track.id) {
-      controller.close();
+      return;
       return;
     }
     setState(() {
@@ -396,7 +397,10 @@ class _SongScreenState extends State<SongScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: YoutubePlayer(controller: controller),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: WebViewWidget(controller: controller),
+            ),
           ),
           const SizedBox(height: 8),
           const Text(
@@ -409,7 +413,7 @@ class _SongScreenState extends State<SongScreen> {
               onPressed: () async {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove(_videoPreferenceKey(widget.getCurrentTrack()));
-                _youtubeController?.close();
+                _youtubeController = null;
                 if (mounted) setState(() {
                   _youtubeController = null;
                   _videoResults = const <YouTubeVideoMatch>[];
