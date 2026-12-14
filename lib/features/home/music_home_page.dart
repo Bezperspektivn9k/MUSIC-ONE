@@ -1831,7 +1831,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             style: isAudius ? const TextStyle(color: Colors.white70, fontSize: 12) : linkStyle),
         ),
         const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
-        Text(isAudius ? 'Audius' : 'Jamendo', style: sourceStyle),
+        InkWell(
+          onTap: track.shareUrl.trim().isEmpty ? null : () => launchUrl(Uri.parse(track.shareUrl), mode: LaunchMode.externalApplication),
+          child: Text(isAudius ? 'Audius' : 'Jamendo', style: sourceStyle),
+        ),
         if (track.genres.isNotEmpty) ...[
           const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
           Text(track.genres.take(2).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -2388,7 +2391,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       final prefs = await SharedPreferences.getInstance();
       final values = <String, Object?>{
         for (final key in prefs.getKeys())
-          if (key.startsWith('music_one_') || key == 'jamendo_favorites') key: prefs.get(key),
+          if ((key.startsWith('music_one_') && key != 'music_one_youtube_api_key') || key == 'jamendo_favorites') key: prefs.get(key),
       };
       final backup = buildMusicOneBackup(values);
       final bytes = Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(backup)));
