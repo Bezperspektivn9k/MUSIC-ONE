@@ -93,6 +93,7 @@ class AudioPlayer {
   bool _gaplessAudioConfigured = false;
   bool _playlistPrefetchConfigured = false;
   bool _userAgentConfigured = false;
+  bool _httpHeaderFieldsConfigured = false;
   bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
@@ -681,6 +682,13 @@ class AudioPlayer {
           'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
         );
         _userAgentConfigured = true;
+      }
+      if (!_httpHeaderFieldsConfigured && engine.platform is media_kit.NativePlayer) {
+        await (engine.platform as media_kit.NativePlayer).setProperty(
+          'http-header-fields',
+          'Accept: */*',
+        );
+        _httpHeaderFieldsConfigured = true;
       }
       _userPaused = false;
       final controlGeneration = _userPlaybackControlGeneration;
