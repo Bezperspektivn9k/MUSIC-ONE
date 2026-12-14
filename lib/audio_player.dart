@@ -497,6 +497,10 @@ class AudioPlayer {
               url != _activeNetworkUrl) {
             return;
           }
+          if (controlGeneration != _userPlaybackControlGeneration) {
+            if (!engine.state.playing) await engine.pause();
+            return;
+          }
           if (!_isLiveStream && resumeAt > Duration.zero) {
             await engine.seek(resumeAt);
           }
@@ -567,6 +571,10 @@ class AudioPlayer {
             ),
             play: true,
           );
+          if (controlGeneration != _userPlaybackControlGeneration) {
+            if (!engine.state.playing) await engine.pause();
+            return;
+          }
           await _applyRepeatMode(
             engine,
             repeatOne: _repeatOneEnabled,
