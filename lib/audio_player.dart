@@ -79,6 +79,8 @@ class AudioPlayer {
   int _queueSyncGeneration = 0;
   List<AudioSource> _activeQueueSources = <AudioSource>[];
   int _activeQueueIndex = 0;
+  bool _repeatOneEnabled = false;
+  bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
   double _rate = 1;
@@ -260,6 +262,8 @@ class AudioPlayer {
     required bool repeatOne,
     required bool repeatAll,
   }) {
+    _repeatOneEnabled = repeatOne;
+    _repeatAllEnabled = repeatAll;
     final mode = repeatOne
         ? media_kit.PlaylistMode.single
         : repeatAll
@@ -348,6 +352,13 @@ class AudioPlayer {
                 : _playlistForSources(queueSnapshot, index: queueIndex),
             play: true,
           );
+          if (queueSnapshot.isNotEmpty) {
+            await _applyRepeatMode(
+              engine,
+              repeatOne: _repeatOneEnabled,
+              repeatAll: _repeatAllEnabled,
+            );
+          }
           if (_disposed || generation != _playRequestGeneration ||
               url != _activeNetworkUrl) {
             return;
@@ -412,6 +423,11 @@ class AudioPlayer {
               index: _activeQueueIndex,
             ),
             play: true,
+          );
+          await _applyRepeatMode(
+            engine,
+            repeatOne: _repeatOneEnabled,
+            repeatAll: _repeatAllEnabled,
           );
           return;
         } catch (error) {
@@ -512,7 +528,6 @@ class AudioPlayer {
     required bool repeatAll,
   }) async {
     if (sources.isEmpty || _disposed || _engine == null) return;
-    final safeIndex = currentIndex.clamp(0, sources.length - 1).toInt();
     final syncGeneration = ++_queueSyncGeneration;
     final requestGeneration = _playRequestGeneration;
     final pendingSync = _openQueue.then((_) async {
@@ -572,7 +587,15 @@ class AudioPlayer {
         ).toInt()
       ].extras['musicOneTrackId'];
       final actualIndex = desiredIds.indexOf(currentId as String?);
-      if (actualIndex >= 0) _activeQueueIndex = actualIndex;
+      if (actualIndex >= 0) {
+        _activeQueueIndex = actualIndex;
+        final currentSource = desired[actualIndex];
+        _activeNetworkUrl =
+            currentSource is UrlSource ? currentSource.uri : null;
+        _isLiveStream =
+            currentSource is UrlSource && currentSource.isLive;
+        _liveUrl = _isLiveStream ? currentSource.uri : null;
+      }
       if (!_playlistTrackController.isClosed) {
         _playlistTrackController.add(currentId as String?);
       }
