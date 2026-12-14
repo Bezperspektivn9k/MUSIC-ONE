@@ -4472,7 +4472,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           ]),
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.21'), subtitle: const Text('Твоя музыкальная платформа')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.30'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo + Audius · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('В приложении доступны разные музыкальные каталоги. Доступность и условия использования каждой композиции определяются лицензией и правилами её источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
