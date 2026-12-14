@@ -301,6 +301,8 @@ class AudioPlayer {
 
     _networkRecoveryPending = true;
     final resumeAt = _isLiveStream ? Duration.zero : engine.state.position;
+    final queueSnapshot = List<AudioSource>.unmodifiable(_activeQueueSources);
+    final queueIndex = _activeQueueIndex;
     final pendingRecovery = _openQueue.then((_) async {
       if (_disposed || generation != _playRequestGeneration ||
           url != _activeNetworkUrl) {
@@ -319,7 +321,12 @@ class AudioPlayer {
         }
         try {
           _openingMedia = true;
-          await engine.open(_mediaForUrl(url), play: true);
+          await engine.open(
+            queueSnapshot.isEmpty
+                ? _mediaForUrl(url)
+                : _playlistForSources(queueSnapshot, index: queueIndex),
+            play: true,
+          );
           if (_disposed || generation != _playRequestGeneration ||
               url != _activeNetworkUrl) {
             return;
@@ -378,7 +385,13 @@ class AudioPlayer {
         _openingMedia = true;
         try {
           _isCompleted = false;
-          await engine.open(_mediaForUrl(url), play: true);
+          await engine.open(
+            _playlistForSources(
+              _activeQueueSources,
+              index: _activeQueueIndex,
+            ),
+            play: true,
+          );
           return;
         } catch (error) {
           lastError = error;
