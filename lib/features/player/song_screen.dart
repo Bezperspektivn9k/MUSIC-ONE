@@ -375,9 +375,11 @@ class _SongScreenState extends State<SongScreen> {
     try {
       controller = await _createYoutubeController(match.videoId, autoplay: true);
     } catch (error) {
-      if (mounted) setState(() {
-        _videoError = 'Не удалось открыть видео: ${error.toString().replaceFirst('Exception: ', '')}';
-      });
+      if (mounted) {
+        setState(() {
+          _videoError = 'Не удалось открыть видео: ${error.toString().replaceFirst('Exception: ', '')}';
+        });
+      }
       return;
     }
     final prefs = await SharedPreferences.getInstance();
@@ -436,10 +438,12 @@ class _SongScreenState extends State<SongScreen> {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove(_videoPreferenceKey(widget.getCurrentTrack()));
                 _youtubeController = null;
-                if (mounted) setState(() {
-                  _youtubeController = null;
-                  _videoResults = const <YouTubeVideoMatch>[];
-                });
+                if (mounted) {
+                  setState(() {
+                    _youtubeController = null;
+                    _videoResults = const <YouTubeVideoMatch>[];
+                  });
+                }
               },
               icon: const Icon(Icons.refresh_rounded, size: 16),
               label: const Text('Выбрать другой клип'),
