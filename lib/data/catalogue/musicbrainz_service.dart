@@ -115,7 +115,27 @@ List<MusicBrainzReleaseGroup> sortMusicBrainzDiscography(
 }
 
 String? _musicBrainzDateKey(String value) {
-  final match = RegExp(r'^(\\d{4})(?:-(\\d{2}))?(?:-(\\d{2}))?
+  final parts = value.trim().split('-');
+  if (parts.isEmpty || parts.length > 3 || parts[0].length != 4) {
+    return null;
+  }
+  if (parts.any((part) => part.isEmpty || int.tryParse(part) == null)) {
+    return null;
+  }
+  if (parts.length > 1 &&
+      (parts[1].length != 2 || int.parse(parts[1]) < 1 || int.parse(parts[1]) > 12)) {
+    return null;
+  }
+  if (parts.length > 2 &&
+      (parts[2].length != 2 || int.parse(parts[2]) < 1 || int.parse(parts[2]) > 31)) {
+    return null;
+  }
+  final year = parts[0];
+  final month = parts.length > 1 ? parts[1] : '00';
+  final day = parts.length > 2 ? parts[2] : '00';
+  return '$year-$month-$day';
+}
+
   static const String _root = 'https://musicbrainz.org/ws/2/';
   static const String _userAgent =
       'MUSIC-ONE/2.30.0 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
