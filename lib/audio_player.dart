@@ -57,6 +57,9 @@ class AudioPlayer {
   int _liveGeneration = 0;
   String? _liveUrl;
   bool _disposed = false;
+  bool _openingMedia = false;
+  int _playRequestGeneration = 0;
+  Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
   double _rate = 1;
 
@@ -93,6 +96,11 @@ class AudioPlayer {
         }
       }))
       ..add(engine.stream.error.listen((message) {
+        // Errors emitted while a newer media item is opening cannot be
+        // attributed reliably to either item by media_kit's error stream.
+        // The active open() future reports its own failure with the correct
+        // request context; suppress ambiguous transition-time events.
+        if (_openingMedia) return;
         _hasSource = false;
         _isPlaying = false;
         _isCompleted = false;
@@ -173,22 +181,34 @@ class AudioPlayer {
   }
 
   Future<void> play(AudioSource source) async {
-    final engine = _ensureEngine();
-    _liveGeneration++;
-    _liveReconnectPending = false;
-    _isLiveStream = source is UrlSource && source.isLive;
-    _liveUrl = _isLiveStream ? source.uri : null;
-    _hasSource = true;
-    _isCompleted = false;
-    _isPlaying = false;
-    _emitState();
-    final media = source is UrlSource
-        ? _mediaForUrl(source.uri)
-        : media_kit.Media(source.uri);
-    await engine.open(media, play: true);
-    if (_isLiveStream && !_durationController.isClosed) {
-      _durationController.add(Duration.zero);
-    }
+    final requestGeneration = ++_playRequestGeneration;
+    final pendingOpen = _openQueue.then((_) async {
+      if (_disposed || requestGeneration != _playRequestGeneration) return;
+      final engine = _ensureEngine();
+      _liveGeneration++;
+      _liveReconnectPending = false;
+      _isLiveStream = source is UrlSource && source.isLive;
+      _liveUrl = _isLiveStream ? source.uri : null;
+      _hasSource = true;
+      _isCompleted = false;
+      _isPlaying = false;
+      _emitState();
+      final media = source is UrlSource
+          ? _mediaForUrl(source.uri)
+          : media_kit.Media(source.uri);
+      _openingMedia = true;
+      try {
+        await engine.open(media, play: true);
+      } finally {
+        _openingMedia = false;
+      }
+      if (_disposed || requestGeneration != _playRequestGeneration) return;
+      if (_isLiveStream && !_durationController.isClosed) {
+        _durationController.add(Duration.zero);
+      }
+    });
+    _openQueue = pendingOpen.catchError((Object _) {});
+    await pendingOpen;
   }
 
   Future<void> pause() async {
@@ -214,6 +234,7 @@ class AudioPlayer {
   }
 
   Future<void> stop() async {
+    _playRequestGeneration++;
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
@@ -229,6 +250,7 @@ class AudioPlayer {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _playRequestGeneration++;
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
