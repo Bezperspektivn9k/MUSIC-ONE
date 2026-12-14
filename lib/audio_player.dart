@@ -75,6 +75,7 @@ class AudioPlayer {
   bool _syncingQueue = false;
   bool _networkRecoveryPending = false;
   Timer? _bufferingWatchdog;
+  Duration _bufferingWatchdogPosition = Duration.zero;
   int _bufferingRecoveryAttempts = 0;
   Duration _lastProgressPosition = Duration.zero;
   int _playRequestGeneration = 0;
@@ -227,7 +228,7 @@ class AudioPlayer {
       }))
       ..add(engine.stream.position.listen((value) {
         if (!_positionController.isClosed) _positionController.add(value);
-        if (!engine.state.buffering && value > _lastProgressPosition) {
+        if (value > _lastProgressPosition) {
           _lastProgressPosition = value;
           _bufferingRecoveryAttempts = 0;
         }
@@ -344,10 +345,15 @@ class AudioPlayer {
 
   void _scheduleBufferingWatchdog(media_kit.Player engine) {
     if (_bufferingRecoveryAttempts >= 2 || _disposed) return;
+    final position = engine.state.position;
+    if (_bufferingWatchdog?.isActive == true &&
+        position == _bufferingWatchdogPosition) {
+      return;
+    }
     _bufferingWatchdog?.cancel();
+    _bufferingWatchdogPosition = position;
     final generation = _playRequestGeneration;
     final url = _activeNetworkUrl;
-    final position = engine.state.position;
     _bufferingWatchdog = Timer(const Duration(seconds: 15), () {
       if (_disposed || generation != _playRequestGeneration ||
           url == null || url != _activeNetworkUrl ||
@@ -368,6 +374,7 @@ class AudioPlayer {
   void _cancelBufferingWatchdog() {
     _bufferingWatchdog?.cancel();
     _bufferingWatchdog = null;
+    _bufferingWatchdogPosition = Duration.zero;
     _bufferingRecoveryAttempts = 0;
   }
 
