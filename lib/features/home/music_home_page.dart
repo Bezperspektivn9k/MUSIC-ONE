@@ -45,6 +45,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final MusicBrainzService _musicBrainz = MusicBrainzService();
   List<MusicBrainzArtist> _musicBrainzArtistMatches = [];
   List<MusicBrainzReleaseGroup> _musicBrainzDiscography = [];
+  List<MusicBrainzReleaseGroup> _musicBrainzReleaseMatches = [];
   bool _musicBrainzLoading = false;
   String? _musicBrainzError;
   late final MusicCatalogue _catalogue = MusicCatalogue(
@@ -262,6 +263,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
     _offlineService.dispose();
+    _musicBrainz.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -2107,6 +2109,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     }());
 
+    final selectedAlbum = album;
+    if (selectedAlbum != null && selectedAlbum.id.trim().isNotEmpty) {
+      tasks.add(() => _loadMusicBrainzAlbum(selectedAlbum));
+    }
+
     final selectedArtist = artist;
     if (selectedArtist != null && selectedArtist.id.trim().isNotEmpty) {
       tasks.add(() => _loadMusicBrainzProfile(selectedArtist));
@@ -3628,6 +3635,134 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     label: Text(label),
   );
 
+  Future<void> _loadMusicBrainzAlbum(MusicAlbum album) async {
+    final albumId = album.id;
+    setState(() {
+      _musicBrainzLoading = true;
+      _musicBrainzError = null;
+      _musicBrainzReleaseMatches = [];
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('music_one_album_mbid:' + albumId) ?? '';
+      if (saved.isNotEmpty) {
+        final rows = await _musicBrainz.searchReleaseGroups(album.name, artist: album.artist);
+        if (!mounted || _catalogDetailAlbum?.id != albumId) return;
+        setState(() {
+          _musicBrainzReleaseMatches = rows.where((row) => row.id == saved).toList();
+          _catalogDetailAlbum = MusicAlbum(
+            id: album.id, name: album.name, artist: album.artist,
+            image: album.image, artistId: album.artistId,
+            releaseDate: album.releaseDate, shareUrl: album.shareUrl,
+            musicBrainzId: saved,
+          );
+          _musicBrainzLoading = false;
+        });
+        return;
+      }
+      final rows = await _musicBrainz.searchReleaseGroups(album.name, artist: album.artist);
+      if (!mounted || _catalogDetailAlbum?.id != albumId) return;
+      final normalized = album.name.trim().toLowerCase();
+      setState(() {
+        _musicBrainzReleaseMatches = rows
+            .where((row) => row.title.trim().toLowerCase() == normalized)
+            .take(8)
+            .toList(growable: false);
+        _musicBrainzLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || _catalogDetailAlbum?.id != albumId) return;
+      setState(() {
+        _musicBrainzError = error.toString();
+        _musicBrainzLoading = false;
+      });
+    }
+  }
+
+  Future<void> _confirmMusicBrainzAlbumMatch(
+    MusicAlbum album,
+    MusicBrainzReleaseGroup candidate,
+  ) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF202027),
+        title: const Text('Связать релизы?'),
+        content: Text(
+          'Подтверди, что "' + album.name + '" исполнителя "' + album.artist +
+          '" соответствует релизу "' + candidate.title + '". ' +
+          (candidate.firstReleaseDate.isEmpty ? '' : 'Дата: ' + candidate.firstReleaseDate + '. ') +
+          'Это свяжет метаданные, но не добавит аудиофайлы.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Подтвердить')),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted || _catalogDetailAlbum?.id != album.id) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('music_one_album_mbid:' + album.id, candidate.id);
+    setState(() {
+      _catalogDetailAlbum = MusicAlbum(
+        id: album.id, name: album.name, artist: album.artist,
+        image: album.image, artistId: album.artistId,
+        releaseDate: album.releaseDate, shareUrl: album.shareUrl,
+        musicBrainzId: candidate.id,
+      );
+      _musicBrainzReleaseMatches = [candidate];
+    });
+  }
+
+  Widget _musicBrainzAlbumSection(MusicAlbum album) {
+    final linked = album.musicBrainzId.trim().isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B1B21),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('МЕТАДАННЫЕ РЕЛИЗА · MUSICBRAINZ',
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+        const SizedBox(height: 7),
+        const Text('Связь выполняется только после подтверждения. MusicBrainz не предоставляет аудио или права на обложку.',
+          style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.4)),
+        if (_musicBrainzLoading)
+          const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
+        else if (_musicBrainzError != null)
+          Padding(padding: const EdgeInsets.only(top: 10), child: Text(
+            'MusicBrainz временно недоступен: ' + _musicBrainzError!,
+            style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
+          ))
+        else if (_musicBrainzReleaseMatches.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 10), child: Text(
+            'Подходящие записи не найдены.',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ))
+        else
+          ..._musicBrainzReleaseMatches.map((release) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.album_outlined, color: Color(0xFFFFD34E)),
+            title: Text(release.title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            subtitle: Text([
+              if (release.primaryType.isNotEmpty) release.primaryType,
+              if (release.firstReleaseDate.isNotEmpty) release.firstReleaseDate,
+              if (release.artists.isNotEmpty) release.artists.map((item) => item.name).join(', '),
+            ].join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 10)),
+            trailing: linked
+                ? const Icon(Icons.verified_rounded, color: Color(0xFF65D9B5))
+                : TextButton(
+                    onPressed: () => _confirmMusicBrainzAlbumMatch(album, release),
+                    child: const Text('Это релиз'),
+                  ),
+          )),
+      ]),
+    );
+  }
+
   Widget _albumPage(MusicAlbum album) {
     final tracks = _searchResults;
     final date = album.releaseDate.trim();
@@ -3699,6 +3834,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ]),
           ]),
         ),
+        _musicBrainzAlbumSection(album),
         const SizedBox(height: 22),
         Text('ТРЕКИ РЕЛИЗА · ${tracks.length}',
           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
