@@ -47,7 +47,7 @@ dependencies:
   path_provider: ^2.1.5
   url_launcher: ^6.3.2
   supabase_flutter: ^2.18.4
-  youtube_player: ^4.0.3
+  webview_all: ^1.5.5
 
 dev_dependencies:
   flutter_test:
