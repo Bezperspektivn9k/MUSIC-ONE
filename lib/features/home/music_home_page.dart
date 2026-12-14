@@ -1929,6 +1929,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (accepted != true || !mounted || _catalogDetailArtist?.id != artist.id) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('music_one_artist_mbid:' + artist.id, candidate.id);
+    if (!mounted) return;
     final linked = MusicArtist(
       id: artist.id, name: artist.name, image: artist.image,
       website: artist.website, shareUrl: artist.shareUrl,
@@ -2111,12 +2112,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
     final selectedAlbum = album;
     if (selectedAlbum != null && selectedAlbum.id.trim().isNotEmpty) {
-      tasks.add(() => _loadMusicBrainzAlbum(selectedAlbum));
+      tasks.add(_loadMusicBrainzAlbum(selectedAlbum));
     }
 
     final selectedArtist = artist;
     if (selectedArtist != null && selectedArtist.id.trim().isNotEmpty) {
-      tasks.add(() => _loadMusicBrainzProfile(selectedArtist));
+      tasks.add(_loadMusicBrainzProfile(selectedArtist));
       // Refresh the artist profile from Jamendo whenever the page opens.
       // Search results and track metadata can contain an empty or stale image URL.
       tasks.add(() async {
@@ -3703,6 +3704,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     if (accepted != true || !mounted || _catalogDetailAlbum?.id != album.id) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('music_one_album_mbid:' + album.id, candidate.id);
+    if (!mounted) return;
     setState(() {
       _catalogDetailAlbum = MusicAlbum(
         id: album.id, name: album.name, artist: album.artist,
