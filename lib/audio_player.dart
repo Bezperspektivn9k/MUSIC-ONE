@@ -82,6 +82,7 @@ class AudioPlayer {
   bool _repeatOneEnabled = false;
   bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
+  Future<void> _engineConfiguration = Future<void>.value();
   double _volume = 100;
   double _rate = 1;
 
@@ -97,24 +98,22 @@ class AudioPlayer {
     if (platform is media_kit.NativePlayer) {
       // Configure mpv before initialization: keep the audio output alive
       // across playlist entries and start opening the next URL in advance.
-      unawaited(
-        platform
-            .setProperty(
-              'gapless-audio',
-              'weak',
-              waitForInitialization: false,
-            )
-            .catchError((Object _) {}),
-      );
-      unawaited(
-        platform
-            .setProperty(
-              'prefetch-playlist',
-              'yes',
-              waitForInitialization: false,
-            )
-            .catchError((Object _) {}),
-      );
+      _engineConfiguration = () async {
+        try {
+          await platform.setProperty(
+            'gapless-audio',
+            'weak',
+            waitForInitialization: false,
+          );
+          await platform.setProperty(
+            'prefetch-playlist',
+            'yes',
+            waitForInitialization: false,
+          );
+        } catch (_) {
+          // Older bundled libmpv builds may not expose playlist prefetch.
+        }
+      }();
     }
     _subscriptions
       ..add(engine.stream.playlist.listen((playlist) {
@@ -124,11 +123,14 @@ class AudioPlayer {
           trackId = _sourceIdForMedia(playlist.medias[index]);
         }
         if (trackId != null) {
-          _activeQueueIndex = index;
-          final source = _activeQueueSources.cast<AudioSource?>().firstWhere(
-                (item) => item?.id == trackId,
-                orElse: () => null,
-              );
+          AudioSource? source;
+          final sourceIndex = _activeQueueSources.indexWhere(
+            (item) => item.id == trackId,
+          );
+          if (sourceIndex >= 0) {
+            _activeQueueIndex = sourceIndex;
+            source = _activeQueueSources[sourceIndex];
+          }
           _activeNetworkUrl = source is UrlSource ? source.uri : null;
           _isLiveStream = source is UrlSource && source.isLive;
           _liveUrl = _isLiveStream ? source.uri : null;
@@ -497,6 +499,8 @@ class AudioPlayer {
     final pendingOpen = _openQueue.then((_) async {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
+      await _engineConfiguration;
+      if (_disposed || requestGeneration != _playRequestGeneration) return;
       _cancelBufferingWatchdog();
       _lastProgressPosition = Duration.zero;
       _liveGeneration++;
