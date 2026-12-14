@@ -2620,8 +2620,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final track = _queue[queueIndex];
     if (_blacklistedTrackIds.contains(track.id) ||
         _failedPlaybackTrackIds.contains(track.id)) {
-      _queueIndex = queueIndex;
-      unawaited(_playNext(excludedTrackIds: _failedPlaybackTrackIds));
       return;
     }
     if (_currentTrack?.id == track.id) {
@@ -2795,8 +2793,24 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
 
     final failedIndex = _queue.indexWhere((item) => item.id == track.id);
-    if (failedIndex >= 0) _queueIndex = failedIndex;
+    final activeTrack = _currentTrack;
+    final activeIndex = activeTrack == null
+        ? -1
+        : _queue.indexWhere((item) => item.id == activeTrack.id);
     debugPrint('MUSIC ONE media engine error [${track.id}]: $details');
+    if (activeTrack != null &&
+        activeTrack.id != track.id &&
+        activeIndex >= 0 &&
+        _playerState != PlayerState.stopped &&
+        _playerState != PlayerState.completed) {
+      // The native playlist has already moved on (or this was a failed
+      // prefetch). Remove the bad item without opening the next track twice.
+      _queueIndex = activeIndex;
+      unawaited(_syncNativeQueue());
+      _schedulePlaybackSessionSave();
+      return;
+    }
+    if (failedIndex >= 0) _queueIndex = failedIndex;
     if (_currentTrack?.id == track.id) {
       setState(() {
         _playerState = PlayerState.stopped;
