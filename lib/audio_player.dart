@@ -296,16 +296,40 @@ class AudioPlayer {
   ) async {
     if (_liveReconnectPending || _disposed) return;
     _liveReconnectPending = true;
-    try {
+    final pendingReconnect = _openQueue.then((_) async {
       // Give transient end-of-stream notifications a moment to settle.
       await Future<void>.delayed(const Duration(milliseconds: 250));
       if (_disposed || generation != _liveGeneration || !_isLiveStream) return;
-      _isCompleted = false;
-      await engine.open(_mediaForUrl(url), play: true);
-    } catch (error) {
-      if (!_errorController.isClosed) {
-        _errorController.add('Live radio reconnect failed: $error');
+      Object? lastError;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 600 * (1 << (attempt - 1))),
+          );
+        }
+        if (_disposed || generation != _liveGeneration || !_isLiveStream) {
+          return;
+        }
+        _openingMedia = true;
+        try {
+          _isCompleted = false;
+          await engine.open(_mediaForUrl(url), play: true);
+          return;
+        } catch (error) {
+          lastError = error;
+          if (!_isRetryableNetworkError(error)) break;
+        } finally {
+          _openingMedia = false;
+        }
       }
+      if (!_disposed && generation == _liveGeneration &&
+          !_errorController.isClosed) {
+        _errorController.add('Live radio reconnect failed: $lastError');
+      }
+    });
+    _openQueue = pendingReconnect.catchError((Object _) {});
+    try {
+      await pendingReconnect;
     } finally {
       _liveReconnectPending = false;
     }
