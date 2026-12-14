@@ -3036,6 +3036,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (!exists) _blacklistedTracks.add(track);
     });
     await _saveBlacklist();
+    if (_currentTrack?.id != track.id) {
+      unawaited(_syncNativeQueue());
+    }
     if (!exists && _currentTrack?.id == track.id) {
       await _player.stop();
       if (mounted) setState(() { _playerState = PlayerState.stopped; _currentTrack = null; });
