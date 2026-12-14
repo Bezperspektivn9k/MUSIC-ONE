@@ -26,6 +26,7 @@ sealed class AudioSource {
 
 class DeviceFileSource extends AudioSource {
   final String path;
+  @override
   final String? id;
   const DeviceFileSource(this.path, {this.id});
   @override
@@ -35,6 +36,7 @@ class DeviceFileSource extends AudioSource {
 class UrlSource extends AudioSource {
   final String url;
   final bool isLive;
+  @override
   final String? id;
   const UrlSource(this.url, {this.isLive = false, this.id});
   @override
