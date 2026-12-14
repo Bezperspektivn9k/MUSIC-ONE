@@ -1914,7 +1914,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         backgroundColor: const Color(0xFF202027),
         title: const Text('Связать профили?'),
         content: Text(
-          "Подтверди, что "${artist.name}" и запись MusicBrainz "${candidate.name}" — один и тот же исполнитель. ${candidate.disambiguation.isEmpty ? '' : 'Уточнение: ${candidate.disambiguation}. '}${candidate.country.isEmpty ? '' : 'Страна: ${candidate.country}. '}После подтверждения MUSIC ONE будет использовать этот ID для дискографии.",
+          """Подтверди, что "${artist.name}" и запись MusicBrainz "${candidate.name}" — один и тот же исполнитель. ${candidate.disambiguation.isEmpty ? '' : 'Уточнение: ${candidate.disambiguation}. '}${candidate.country.isEmpty ? '' : 'Страна: ${candidate.country}. '}После подтверждения MUSIC ONE будет использовать этот ID для дискографии.""",
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
@@ -3689,7 +3689,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         backgroundColor: const Color(0xFF202027),
         title: const Text('Связать релизы?'),
         content: Text(
-          "Подтверди, что "${album.name}" исполнителя "${album.artist}" соответствует релизу "${candidate.title}". ${candidate.firstReleaseDate.isEmpty ? '' : 'Дата: ${candidate.firstReleaseDate}. '}Это свяжет метаданные, но не добавит аудиофайлы.",
+          """Подтверди, что "${album.name}" исполнителя "${album.artist}" соответствует релизу "${candidate.title}". ${candidate.firstReleaseDate.isEmpty ? '' : 'Дата: ${candidate.firstReleaseDate}. '}Это свяжет метаданные, но не добавит аудиофайлы.""",
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
