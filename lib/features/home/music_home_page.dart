@@ -1966,14 +1966,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final sortedReleases = sortMusicBrainzDiscography(_musicBrainzDiscography);
     final filteredReleases = _musicBrainzDiscographyFilter == 'all'
         ? sortedReleases
-        : sortedReleases
-            .where((release) =>
-                musicBrainzReleaseCategory(release) ==
-                _musicBrainzDiscographyFilter)
-            .toList(growable: false);
+        : sortedReleases.where((release) =>
+            musicBrainzReleaseCategory(release) ==
+            _musicBrainzDiscographyFilter).toList(growable: false);
     final visibleReleases = filteredReleases
-        .take(_musicBrainzDiscographyVisibleLimit)
-        .toList(growable: false);
+        .take(_musicBrainzDiscographyVisibleLimit).toList(growable: false);
+
     return Container(
       margin: const EdgeInsets.only(top: 22),
       padding: const EdgeInsets.all(16),
@@ -1984,63 +1982,57 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.library_music_outlined, color: Color(0xFFFFD34E), size: 19),
+          const Icon(Icons.library_music_outlined,
+              color: Color(0xFFFFD34E), size: 19),
           const SizedBox(width: 9),
           const Expanded(child: Text('ДИСКОГРАФИЯ MUSICBRAINZ',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
-          if (linked) const Chip(label: Text('Профиль связан', style: TextStyle(fontSize: 9))),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900,
+                  letterSpacing: 1.1))),
+          if (linked) const Chip(label: Text('Профиль связан',
+              style: TextStyle(fontSize: 9))),
         ]),
         const SizedBox(height: 7),
         Text(
           linked
-              ? 'Метаданные релизов из MusicBrainz. Наличие записи здесь не означает, что аудио доступно в каталоге.'
+              ? 'Релизы и обложки из внешних баз метаданных. Наличие записи не означает, что аудио доступно в каталоге.'
               : 'Выбери подтверждённую запись исполнителя. Автоматическое объединение по имени отключено.',
           style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.4),
         ),
         if (linked && _musicBrainzDiscography.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
-            '${_musicBrainzDiscography.length} релизов · новые сначала',
-            style: const TextStyle(color: Colors.white54, fontSize: 10),
-          ),
+          Text('${_musicBrainzDiscography.length} релизов · новые сначала',
+              style: const TextStyle(color: Colors.white54, fontSize: 10)),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              ['all', 'Все'],
-              ['albums', 'Альбомы'],
-              ['eps', 'EP'],
-              ['singles', 'Синглы'],
-              ['other', 'Другое'],
-            ].map((option) => ChoiceChip(
-              label: Text(option[1]),
-              selected: _musicBrainzDiscographyFilter == option[0],
-              onSelected: (_) => setState(() {
-                _musicBrainzDiscographyFilter = option[0];
-                _musicBrainzDiscographyVisibleLimit = 20;
-              }),
-              visualDensity: VisualDensity.compact,
-              labelStyle: const TextStyle(fontSize: 10),
-            )).toList(),
-          ),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            ['all', 'Все'], ['albums', 'Альбомы'], ['eps', 'EP'],
+            ['singles', 'Синглы'], ['other', 'Другое'],
+          ].map((option) => ChoiceChip(
+            label: Text(option[1]),
+            selected: _musicBrainzDiscographyFilter == option[0],
+            onSelected: (_) => setState(() {
+              _musicBrainzDiscographyFilter = option[0];
+              _musicBrainzDiscographyVisibleLimit = 20;
+            }),
+            visualDensity: VisualDensity.compact,
+            labelStyle: const TextStyle(fontSize: 10),
+          )).toList()),
         ],
         if (_musicBrainzLoading)
-          const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
+          const Padding(padding: EdgeInsets.all(14),
+              child: Center(child: CircularProgressIndicator()))
         else if (_musicBrainzError != null)
-          Padding(padding: const EdgeInsets.only(top: 10), child: Text(
-            'MusicBrainz временно недоступен: $_musicBrainzError',
-            style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
-          ))
+          Padding(padding: const EdgeInsets.only(top: 10),
+              child: Text('MusicBrainz временно недоступен: $_musicBrainzError',
+                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)))
         else if (!linked && _musicBrainzArtistMatches.isEmpty)
-          const Padding(padding: EdgeInsets.only(top: 10), child: Text(
-            'Точные совпадения не найдены. Можно продолжать пользоваться каталогом без привязки.',
-            style: TextStyle(color: Colors.white38, fontSize: 11),
-          ))
+          const Padding(padding: EdgeInsets.only(top: 10),
+              child: Text('Точные совпадения не найдены. Можно продолжать пользоваться каталогом без привязки.',
+                  style: TextStyle(color: Colors.white38, fontSize: 11)))
         else if (!linked)
           ..._musicBrainzArtistMatches.map((candidate) => ListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(candidate.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            title: Text(candidate.name, style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.w700)),
             subtitle: Text([
               if (candidate.disambiguation.isNotEmpty) candidate.disambiguation,
               if (candidate.country.isNotEmpty) candidate.country,
@@ -2053,60 +2045,129 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             ),
           ))
         else if (_musicBrainzDiscography.isEmpty)
-          const Padding(padding: EdgeInsets.only(top: 10), child: Text(
-            'В MusicBrainz пока нет групп релизов для этого исполнителя.',
-            style: TextStyle(color: Colors.white38, fontSize: 11),
-          ))
+          const Padding(padding: EdgeInsets.only(top: 10),
+              child: Text('В MusicBrainz пока нет групп релизов для этого исполнителя.',
+                  style: TextStyle(color: Colors.white38, fontSize: 11)))
         else if (filteredReleases.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text(
-              'В этой категории релизов нет.',
-              style: TextStyle(color: Colors.white38, fontSize: 11),
-            ),
-          )
+          const Padding(padding: EdgeInsets.only(top: 10),
+              child: Text('В этой категории релизов нет.',
+                  style: TextStyle(color: Colors.white38, fontSize: 11)))
         else ...[
-          ...visibleReleases.map((release) => ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              musicBrainzReleaseCategory(release) == 'singles'
-                  ? Icons.music_note_rounded
-                  : musicBrainzReleaseCategory(release) == 'eps'
-                      ? Icons.album_outlined
-                      : Icons.library_music_rounded,
-              color: const Color(0xFFFFD34E),
-            ),
-            title: Text(release.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            subtitle: Text([
-              if (release.primaryType.isNotEmpty) release.primaryType,
-              if (release.firstReleaseDate.isNotEmpty) release.firstReleaseDate,
-              if (release.secondaryTypes.isNotEmpty) release.secondaryTypes.join(', '),
-            ].join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 10)),
-            trailing: IconButton(
-              tooltip: 'Открыть MusicBrainz',
-              onPressed: () => _artistExternalLink(
-                'MusicBrainz',
-                'https://musicbrainz.org/release-group/${release.id}',
-              ),
-              icon: const Icon(Icons.open_in_new_rounded, size: 17),
-            ),
-          )),
+          const SizedBox(height: 14),
+          LayoutBuilder(builder: (context, constraints) {
+            const cardWidth = 148.0;
+            final columns = (constraints.maxWidth / cardWidth).floor().clamp(1, 8);
+            final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 16,
+              children: visibleReleases.map((release) {
+                final category = musicBrainzReleaseCategory(release);
+                final categoryLabel = switch (category) {
+                  'albums' => 'АЛЬБОМ',
+                  'eps' => 'EP',
+                  'singles' => 'СИНГЛ',
+                  _ => release.primaryType.isEmpty
+                      ? 'РЕЛИЗ' : release.primaryType.toUpperCase(),
+                };
+                final artworkUrl =
+                    'https://coverartarchive.org/release-group/${release.id}/front-250';
+                final releaseUrl =
+                    'https://musicbrainz.org/release-group/${release.id}';
+                return SizedBox(
+                  width: width,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _artistExternalLink('MusicBrainz', releaseUrl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 1,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Stack(fit: StackFit.expand, children: [
+                              Container(
+                                color: const Color(0xFF292932),
+                                child: const Center(child: Icon(Icons.album_rounded,
+                                    color: Colors.white24, size: 48)),
+                              ),
+                              Image.network(
+                                artworkUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stack) =>
+                                    const SizedBox.shrink(),
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return Container(
+                                    color: const Color(0xFF292932),
+                                    alignment: Alignment.center,
+                                    child: const SizedBox(width: 22, height: 22,
+                                        child: CircularProgressIndicator(strokeWidth: 2)),
+                                  );
+                                },
+                              ),
+                              Positioned(left: 7, top: 7, child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 4),
+                                  child: Text(categoryLabel,
+                                      style: const TextStyle(color: Colors.white,
+                                          fontSize: 8, fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.5)),
+                                ),
+                              )),
+                              Positioned(right: 7, bottom: 7, child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.68),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Padding(
+                                  padding: EdgeInsets.all(5),
+                                  child: Icon(Icons.open_in_new_rounded,
+                                      color: Colors.white, size: 13),
+                                ),
+                              )),
+                            ]),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(release.title, maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,
+                                fontSize: 11, height: 1.25,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text([
+                          if (release.firstReleaseDate.isNotEmpty)
+                            release.firstReleaseDate else 'Дата неизвестна',
+                          if (release.secondaryTypes.isNotEmpty)
+                            release.secondaryTypes.join(', '),
+                        ].join(' · '), maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white54,
+                                fontSize: 9, height: 1.3)),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(growable: false),
+            );
+          }),
           if (filteredReleases.length > visibleReleases.length)
-            Center(
-              child: TextButton.icon(
-                onPressed: () => setState(() {
-                  _musicBrainzDiscographyVisibleLimit =
-                      (_musicBrainzDiscographyVisibleLimit + 20)
-                          .clamp(0, filteredReleases.length)
-                          .toInt();
-                }),
-                icon: const Icon(Icons.expand_more_rounded),
-                label: Text(
-                  'Показать ещё (${filteredReleases.length - visibleReleases.length})',
-                ),
-              ),
-            ),
+            Center(child: TextButton.icon(
+              onPressed: () => setState(() {
+                _musicBrainzDiscographyVisibleLimit =
+                    (_musicBrainzDiscographyVisibleLimit + 20)
+                        .clamp(0, filteredReleases.length).toInt();
+              }),
+              icon: const Icon(Icons.expand_more_rounded),
+              label: Text('Показать ещё (${filteredReleases.length - visibleReleases.length})'),
+            )),
         ],
       ]),
     );
