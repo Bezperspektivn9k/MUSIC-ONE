@@ -199,7 +199,9 @@ class AudioPlayer {
                     failedUrl != _activeNetworkUrl) {
                   return;
                 }
-                if (engine.state.position == position) {
+                if (engine.state.playing &&
+                    !engine.state.completed &&
+                    engine.state.position == position) {
                   unawaited(_recoverNetworkSource(message));
                 }
               }));
