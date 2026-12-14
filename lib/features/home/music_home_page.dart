@@ -3976,7 +3976,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     String formatAlbumDuration(int seconds) {
       final hours = seconds ~/ 3600;
       final minutes = (seconds % 3600) ~/ 60;
-      return hours > 0 ? '${hours} ч ${minutes} мин' : '${minutes} мин';
+      return hours > 0 ? '$hours ч $minutes мин' : '$minutes мин';
     }
 
     Widget albumArtwork(double size) => GestureDetector(
