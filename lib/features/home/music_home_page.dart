@@ -46,6 +46,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   List<MusicBrainzArtist> _musicBrainzArtistMatches = [];
   List<MusicBrainzReleaseGroup> _musicBrainzDiscography = [];
   List<MusicBrainzReleaseGroup> _musicBrainzReleaseMatches = [];
+  String _musicBrainzDiscographyFilter = 'all';
+  int _musicBrainzDiscographyVisibleLimit = 20;
   bool _musicBrainzLoading = false;
   String? _musicBrainzError;
   late final MusicCatalogue _catalogue = MusicCatalogue(
@@ -1940,6 +1942,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _musicBrainzLoading = true;
       _musicBrainzError = null;
       _musicBrainzArtistMatches = [];
+      _musicBrainzDiscographyFilter = 'all';
+      _musicBrainzDiscographyVisibleLimit = 20;
     });
     try {
       final releases = await _musicBrainz.getArtistReleaseGroups(artistMbid);
@@ -1959,6 +1963,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Widget _musicBrainzDiscographySection(MusicArtist artist) {
     final linked = artist.musicBrainzId.trim().isNotEmpty;
+    final sortedReleases = sortMusicBrainzDiscography(_musicBrainzDiscography);
+    final filteredReleases = _musicBrainzDiscographyFilter == 'all'
+        ? sortedReleases
+        : sortedReleases
+            .where((release) =>
+                musicBrainzReleaseCategory(release) ==
+                _musicBrainzDiscographyFilter)
+            .toList(growable: false);
+    final visibleReleases = filteredReleases
+        .take(_musicBrainzDiscographyVisibleLimit)
+        .toList(growable: false);
     return Container(
       margin: const EdgeInsets.only(top: 22),
       padding: const EdgeInsets.all(16),
@@ -1982,6 +1997,34 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               : 'Выбери подтверждённую запись исполнителя. Автоматическое объединение по имени отключено.',
           style: const TextStyle(color: Colors.white54, fontSize: 11, height: 1.4),
         ),
+        if (linked && _musicBrainzDiscography.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            '${_musicBrainzDiscography.length} релизов · новые сначала',
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ['all', 'Все'],
+              ['albums', 'Альбомы'],
+              ['eps', 'EP'],
+              ['singles', 'Синглы'],
+              ['other', 'Другое'],
+            ].map((option) => ChoiceChip(
+              label: Text(option[1]),
+              selected: _musicBrainzDiscographyFilter == option[0],
+              onSelected: (_) => setState(() {
+                _musicBrainzDiscographyFilter = option[0];
+                _musicBrainzDiscographyVisibleLimit = 20;
+              }),
+              visualDensity: VisualDensity.compact,
+              labelStyle: const TextStyle(fontSize: 10),
+            )).toList(),
+          ),
+        ],
         if (_musicBrainzLoading)
           const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
         else if (_musicBrainzError != null)
@@ -2014,10 +2057,25 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             'В MusicBrainz пока нет групп релизов для этого исполнителя.',
             style: TextStyle(color: Colors.white38, fontSize: 11),
           ))
-        else
-          ..._musicBrainzDiscography.map((release) => ListTile(
+        else if (filteredReleases.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text(
+              'В этой категории релизов нет.',
+              style: TextStyle(color: Colors.white38, fontSize: 11),
+            ),
+          )
+        else ...[
+          ...visibleReleases.map((release) => ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.album_outlined, color: Color(0xFFFFD34E)),
+            leading: Icon(
+              musicBrainzReleaseCategory(release) == 'singles'
+                  ? Icons.music_note_rounded
+                  : musicBrainzReleaseCategory(release) == 'eps'
+                      ? Icons.album_outlined
+                      : Icons.library_music_rounded,
+              color: const Color(0xFFFFD34E),
+            ),
             title: Text(release.title, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
             subtitle: Text([
@@ -2034,6 +2092,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               icon: const Icon(Icons.open_in_new_rounded, size: 17),
             ),
           )),
+          if (filteredReleases.length > visibleReleases.length)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => setState(() {
+                  _musicBrainzDiscographyVisibleLimit =
+                      (_musicBrainzDiscographyVisibleLimit + 20)
+                          .clamp(0, filteredReleases.length)
+                          .toInt();
+                }),
+                icon: const Icon(Icons.expand_more_rounded),
+                label: Text(
+                  'Показать ещё (${filteredReleases.length - visibleReleases.length})',
+                ),
+              ),
+            ),
+        ],
       ]),
     );
   }
