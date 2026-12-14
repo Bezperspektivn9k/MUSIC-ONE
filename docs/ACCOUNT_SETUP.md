@@ -36,3 +36,15 @@ flutter run -d android --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.
 ## Локальный режим
 
 Если SUPABASE_URL и SUPABASE_PUBLISHABLE_KEY не переданы, приложение запускается без аккаунта и продолжает работать локально.
+
+
+## Production security requirements
+
+- The `sb_publishable_` key is a public client key and may be extracted from a distributed app. Never treat it as a password or identity proof.
+- Never put a `service_role` key, secret key, database password, SMTP password, or other server credential in Flutter code, `--dart-define`, APK assets, or Git.
+- The `user_data` table grants client access only to `authenticated`; RLS policies restrict each operation to the row where `user_id = auth.uid()`.
+- Re-run `supabase/user_data.sql` to revoke inherited `anon`/PUBLIC grants and grant only select/insert/update to authenticated users.
+- Keep email confirmation enabled for production, configure production SMTP, use a strong password policy, leaked-password protection where available, and suitable auth rate limits/CAPTCHA before public launch.
+- Verify isolation with two dedicated test accounts: A cannot read or change B's row, and B cannot read or change A's. Also test A sign-out followed by B sign-in on the same device.
+- Never use real user accounts or personal libraries for cross-account security tests.
+- If existing local data has no recorded account owner, MUSIC ONE asks before migrating it. Cancel if the data may belong to another person.
