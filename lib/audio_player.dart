@@ -110,6 +110,18 @@ class AudioPlayer {
             'yes',
             waitForInitialization: false,
           );
+          // Playlist loading in libmpv uses a URI list, so apply the common
+          // request headers globally rather than relying on per-Media headers.
+          await platform.setProperty(
+            'user-agent',
+            'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
+            waitForInitialization: false,
+          );
+          await platform.setProperty(
+            'http-header-fields',
+            'Accept: */*',
+            waitForInitialization: false,
+          );
         } catch (_) {
           // Older bundled libmpv builds may not expose playlist prefetch.
         }
