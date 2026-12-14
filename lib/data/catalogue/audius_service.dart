@@ -18,6 +18,13 @@ class AudiusService {
     return _parseTracks(rows);
   }
 
+  Future<List<MusicTrack>> getLatest({int limit = 50}) async {
+    final rows = await _request('tracks/latest', {
+      'limit': limit.clamp(1, 100).toString(),
+    });
+    return _parseTracks(rows);
+  }
+
   Future<List<MusicTrack>> search(String query, {int limit = 30}) async {
     final clean = query.trim();
     if (clean.length < 2) return const <MusicTrack>[];
