@@ -2572,7 +2572,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       tracks.insert(insertAt, selectedTrack);
     }
 
-    return Future.wait(
+    return Future.wait<AudioSource>(
       tracks.map((item) async {
         final offlineMatches =
             _offlineTracks.where((download) => download.track.id == item.id);
