@@ -6003,6 +6003,12 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                 icon: Icon(_isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded)),
               IconButton(tooltip: 'Следующий трек', visualDensity: VisualDensity.compact, onPressed: _playNext,
                 icon: const Icon(Icons.skip_next_rounded, size: 21)),
+              if (compact) IconButton(
+                tooltip: 'Очередь (${_queue.length})',
+                visualDensity: VisualDensity.compact,
+                onPressed: _openQueueSheet,
+                icon: const Icon(Icons.queue_music_rounded, size: 19),
+              ),
               if (compact) IconButton(tooltip: 'Действия с треком', visualDensity: VisualDensity.compact,
                 onPressed: () => _showTrackActions(track), icon: const Icon(Icons.more_horiz_rounded, size: 19)),
               if (!compact) ...[
