@@ -91,7 +91,6 @@ class AudioPlayer {
   bool _repeatOneEnabled = false;
   bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
-  Future<void> _engineConfiguration = Future<void>.value();
   double _volume = 100;
   double _rate = 1;
 
@@ -101,35 +100,21 @@ class AudioPlayer {
     if (existing != null) return existing;
 
     initializeAudioEngine();
-    final engine = media_kit.Player();
+    // Use the backend defaults during crash isolation. Custom MPV properties
+    // applied before initialization are temporarily disabled until native
+    // playback is stable on Windows.
+    final engine = media_kit.Player(
+      configuration: const media_kit.PlayerConfiguration(
+        logLevel: media_kit.MPVLogLevel.debug,
+      ),
+    );
     _engine = engine;
-    final platform = engine.platform;
-    if (platform is media_kit.NativePlayer) {
-      // Configure mpv before initialization: keep the audio output alive
-      // across playlist entries and start opening the next URL in advance.
-      _engineConfiguration = () async {
-        final options = <String, String>{
-          'gapless-audio': 'weak',
-          'prefetch-playlist': 'yes',
-          // Playlist loading in libmpv uses a URI list, so apply common
-          // request headers globally rather than relying on per-Media headers.
-          'user-agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
-          'http-header-fields': 'Accept: */*',
-        };
-        for (final option in options.entries) {
-          try {
-            await platform.setProperty(
-              option.key,
-              option.value,
-              waitForInitialization: false,
-            );
-          } catch (_) {
-            // Keep other playback configuration even if one option is absent.
-          }
-        }
-      }();
-    }
     _subscriptions
+      ..add(engine.stream.log.listen((entry) {
+        // Preserve native MPV diagnostics in the flutter run console. These
+        // lines are needed because access violations bypass Dart error hooks.
+        print('[MUSIC ONE MPV][${entry.level}][${entry.prefix}] ${entry.text}');
+      }))
       ..add(engine.stream.playlist.listen((playlist) {
         if (_syncingQueue || _openingMedia) return;
         final index = playlist.index;
@@ -671,7 +656,6 @@ class AudioPlayer {
       final engine = _ensureEngine();
       _userPaused = false;
       final controlGeneration = _userPlaybackControlGeneration;
-      await _engineConfiguration;
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       _cancelBufferingWatchdog();
       _lastProgressPosition = Duration.zero;
