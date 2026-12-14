@@ -18,6 +18,24 @@ void main() {
     expect(album.musicBrainzId, 'release-group-mbid');
   });
 
+  test('MusicBrainz artist parser retains disambiguation and match metadata', () {
+    final artist = MusicBrainzArtist.fromJson({
+      'id': 'artist-mbid',
+      'name': 'Example',
+      'sort-name': 'Example, The',
+      'disambiguation': 'British electronic musician',
+      'country': 'GB',
+      'type': 'Person',
+      'score': 98,
+    });
+
+    expect(artist.id, 'artist-mbid');
+    expect(artist.disambiguation, 'British electronic musician');
+    expect(artist.country, 'GB');
+    expect(artist.type, 'Person');
+    expect(artist.score, 98);
+  });
+
   test('MusicBrainz parser reads artist credits and release metadata', () {
     final release = MusicBrainzReleaseGroup.fromJson({
       'id': 'release-mbid', 'title': 'Album', 'first-release-date': '2020',
