@@ -328,6 +328,26 @@ class AudioPlayer {
     return null;
   }
 
+  Future<void> _refreshNativePlaylistIndex(media_kit.Player engine) async {
+    final platform = engine.platform;
+    if (platform is! media_kit.NativePlayer) return;
+    try {
+      final nativeIndex =
+          int.tryParse(await platform.getProperty('playlist-pos'));
+      final state = platform.state;
+      if (nativeIndex == null ||
+          nativeIndex < 0 ||
+          nativeIndex >= state.playlist.medias.length) {
+        return;
+      }
+      platform.state = state.copyWith(
+        playlist: state.playlist.copyWith(index: nativeIndex),
+      );
+    } catch (_) {
+      // Keep the backend's state snapshot if the property is unavailable.
+    }
+  }
+
   Future<void> _applyRepeatMode(
     media_kit.Player engine, {
     required bool repeatOne,
@@ -656,6 +676,10 @@ class AudioPlayer {
           }
         }
 
+        // Player.move updates the media list immediately; refresh the
+        // selected index from mpv before removing tail entries so the backend
+        // never mistakes the moved current item for an item being deleted.
+        await _refreshNativePlaylistIndex(engine);
         while (engine.state.playlist.medias.length > desired.length) {
           await engine.remove(engine.state.playlist.medias.length - 1);
         }
