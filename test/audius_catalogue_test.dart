@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/domain/entities/music_track.dart';
+import 'package:music_one/domain/entities/music_track.dart';
 
 void main() {
   test('Audius tracks retain source identity and stream metadata after restore', () {
