@@ -19,7 +19,8 @@ sealed class AudioSource {
 
 class DeviceFileSource extends AudioSource {
   final String path;
-  const DeviceFileSource(this.path);
+  final String? id;
+  const DeviceFileSource(this.path, {this.id});
   @override
   String get uri => path;
 }
@@ -27,7 +28,8 @@ class DeviceFileSource extends AudioSource {
 class UrlSource extends AudioSource {
   final String url;
   final bool isLive;
-  const UrlSource(this.url, {this.isLive = false});
+  final String? id;
+  const UrlSource(this.url, {this.isLive = false, this.id});
   @override
   String get uri => url;
 }
@@ -47,6 +49,8 @@ class AudioPlayer {
       StreamController<void>.broadcast();
   final StreamController<String> _errorController =
       StreamController<String>.broadcast();
+  final StreamController<String?> _playlistTrackController =
+      StreamController<String?>.broadcast();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   bool _hasSource = false;
@@ -64,6 +68,9 @@ class AudioPlayer {
   int _bufferingRecoveryAttempts = 0;
   Duration _lastProgressPosition = Duration.zero;
   int _playRequestGeneration = 0;
+  int _queueSyncGeneration = 0;
+  List<AudioSource> _activeQueueSources = <AudioSource>[];
+  int _activeQueueIndex = 0;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
   double _rate = 1;
@@ -77,6 +84,29 @@ class AudioPlayer {
     final engine = media_kit.Player();
     _engine = engine;
     _subscriptions
+      ..add(engine.stream.playlist.listen((playlist) {
+        final index = playlist.index;
+        String? trackId;
+        if (index >= 0 && index < playlist.medias.length) {
+          trackId = playlist.medias[index].extras['musicOneTrackId'] as String?;
+        }
+        if (trackId != null) {
+          _activeQueueIndex = index;
+          final source = _activeQueueSources.cast<AudioSource?>().firstWhere(
+                (item) => item?.id == trackId,
+                orElse: () => null,
+              );
+          _activeNetworkUrl = source is UrlSource ? source.uri : null;
+          _isLiveStream = source is UrlSource && source.isLive;
+          _liveUrl = _isLiveStream ? source.uri : null;
+          if (_isLiveStream && !_durationController.isClosed) {
+            _durationController.add(Duration.zero);
+          }
+        }
+        if (!_playlistTrackController.isClosed) {
+          _playlistTrackController.add(trackId);
+        }
+      }))
       ..add(engine.stream.playing.listen((playing) {
         _isPlaying = playing;
         _emitState();
@@ -149,6 +179,7 @@ class AudioPlayer {
   Stream<Duration> get onDurationChanged => _durationController.stream;
   Stream<void> get onPlayerComplete => _completeController.stream;
   Stream<String> get onPlayerError => _errorController.stream;
+  Stream<String?> get onPlaylistTrackChanged => _playlistTrackController.stream;
 
   PlayerState get state {
     if (!_hasSource) return PlayerState.stopped;
@@ -174,13 +205,47 @@ class AudioPlayer {
     if (engine != null) await engine.setRate(_rate);
   }
 
-  media_kit.Media _mediaForUrl(String url) => media_kit.Media(
-        url,
+  media_kit.Media _mediaForSource(AudioSource source) {
+    final extras = source.id == null
+        ? <String, dynamic>{}
+        : <String, dynamic>{'musicOneTrackId': source.id};
+    if (source is UrlSource) {
+      return media_kit.Media(
+        source.uri,
         httpHeaders: const {
           'User-Agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
           'Accept': '*/*',
         },
+        extras: extras,
       );
+    }
+    return media_kit.Media(source.uri, extras: extras);
+  }
+
+  media_kit.Media _mediaForUrl(String url) => _mediaForSource(UrlSource(url));
+
+  media_kit.Playlist _playlistForSources(
+    List<AudioSource> sources, {
+    required int index,
+  }) {
+    return media_kit.Playlist(
+      sources.map(_mediaForSource).toList(growable: false),
+      index: index,
+    );
+  }
+
+  Future<void> _applyRepeatMode(
+    media_kit.Player engine, {
+    required bool repeatOne,
+    required bool repeatAll,
+  }) {
+    final mode = repeatOne
+        ? media_kit.PlaylistMode.single
+        : repeatAll
+            ? media_kit.PlaylistMode.loop
+            : media_kit.PlaylistMode.none;
+    return engine.setPlaylistMode(mode);
+  }
 
   void _scheduleBufferingWatchdog(media_kit.Player engine) {
     if (_bufferingRecoveryAttempts >= 2 || _disposed) return;
@@ -335,8 +400,18 @@ class AudioPlayer {
     }
   }
 
-  Future<void> play(AudioSource source) async {
+  Future<void> play(AudioSource source) => playQueue([source]);
+
+  Future<void> playQueue(
+    List<AudioSource> sources, {
+    int initialIndex = 0,
+    bool repeatOne = false,
+    bool repeatAll = false,
+  }) async {
+    if (sources.isEmpty) throw ArgumentError.value(sources, 'sources');
+    final safeIndex = initialIndex.clamp(0, sources.length - 1).toInt();
     final requestGeneration = ++_playRequestGeneration;
+    _queueSyncGeneration++;
     final pendingOpen = _openQueue.then((_) async {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
@@ -344,6 +419,9 @@ class AudioPlayer {
       _lastProgressPosition = Duration.zero;
       _liveGeneration++;
       _liveReconnectPending = false;
+      _activeQueueSources = List<AudioSource>.unmodifiable(sources);
+      _activeQueueIndex = safeIndex;
+      final source = _activeQueueSources[safeIndex];
       _isLiveStream = source is UrlSource && source.isLive;
       _liveUrl = _isLiveStream ? source.uri : null;
       _activeNetworkUrl = source is UrlSource ? source.uri : null;
@@ -351,9 +429,7 @@ class AudioPlayer {
       _isCompleted = false;
       _isPlaying = false;
       _emitState();
-      final media = source is UrlSource
-          ? _mediaForUrl(source.uri)
-          : media_kit.Media(source.uri);
+
       Object? lastError;
       final maxAttempts = source is UrlSource ? 3 : 1;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
@@ -365,7 +441,15 @@ class AudioPlayer {
         }
         _openingMedia = true;
         try {
-          await engine.open(media, play: true);
+          await engine.open(
+            _playlistForSources(_activeQueueSources, index: safeIndex),
+            play: true,
+          );
+          await _applyRepeatMode(
+            engine,
+            repeatOne: repeatOne,
+            repeatAll: repeatAll,
+          );
           lastError = null;
           break;
         } catch (error) {
@@ -385,6 +469,103 @@ class AudioPlayer {
     });
     _openQueue = pendingOpen.catchError((Object _) {});
     await pendingOpen;
+  }
+
+  Future<void> syncQueue(
+    List<AudioSource> sources, {
+    required int currentIndex,
+    required bool repeatOne,
+    required bool repeatAll,
+  }) async {
+    if (sources.isEmpty || _disposed || _engine == null) return;
+    final safeIndex = currentIndex.clamp(0, sources.length - 1).toInt();
+    final syncGeneration = ++_queueSyncGeneration;
+    final requestGeneration = _playRequestGeneration;
+    final pendingSync = _openQueue.then((_) async {
+      if (_disposed || syncGeneration != _queueSyncGeneration ||
+          requestGeneration != _playRequestGeneration) {
+        return;
+      }
+      final engine = _engine;
+      if (engine == null || engine.state.playlist.medias.isEmpty) return;
+
+      final desired = List<AudioSource>.unmodifiable(sources);
+      final desiredIds = desired.map((source) => source.id).toList();
+      if (desiredIds.any((id) => id == null) ||
+          desiredIds.toSet().length != desiredIds.length) {
+        return;
+      }
+
+      for (var target = 0; target < desired.length; target++) {
+        if (_disposed || syncGeneration != _queueSyncGeneration ||
+            requestGeneration != _playRequestGeneration) {
+          return;
+        }
+        final medias = engine.state.playlist.medias;
+        final targetId = desiredIds[target];
+        if (target < medias.length &&
+            medias[target].extras['musicOneTrackId'] == targetId) {
+          continue;
+        }
+        var found = -1;
+        for (var index = target + 1; index < medias.length; index++) {
+          if (medias[index].extras['musicOneTrackId'] == targetId) {
+            found = index;
+            break;
+          }
+        }
+        if (found >= 0) {
+          await engine.move(found, target);
+        } else {
+          await engine.add(_mediaForSource(desired[target]));
+          final last = engine.state.playlist.medias.length - 1;
+          if (last != target) await engine.move(last, target);
+        }
+      }
+
+      while (engine.state.playlist.medias.length > desired.length) {
+        await engine.remove(engine.state.playlist.medias.length - 1);
+      }
+      if (_disposed || syncGeneration != _queueSyncGeneration ||
+          requestGeneration != _playRequestGeneration) {
+        return;
+      }
+      _activeQueueSources = desired;
+      final currentId = engine.state.playlist.medias[
+        engine.state.playlist.index.clamp(
+          0,
+          engine.state.playlist.medias.length - 1,
+        ).toInt()
+      ].extras['musicOneTrackId'];
+      final actualIndex = desiredIds.indexOf(currentId as String?);
+      if (actualIndex >= 0) _activeQueueIndex = actualIndex;
+      await _applyRepeatMode(
+        engine,
+        repeatOne: repeatOne,
+        repeatAll: repeatAll,
+      );
+    });
+    _openQueue = pendingSync.catchError((Object _) {});
+    await pendingSync;
+  }
+
+  Future<void> setRepeatMode({
+    required bool repeatOne,
+    required bool repeatAll,
+  }) async {
+    final requestGeneration = _playRequestGeneration;
+    final pendingMode = _openQueue.then((_) async {
+      if (_disposed || requestGeneration != _playRequestGeneration) return;
+      final engine = _engine;
+      if (engine == null || engine.state.playlist.medias.isEmpty) return;
+      await _applyRepeatMode(
+        engine,
+        repeatOne: repeatOne,
+        repeatAll: repeatAll,
+      );
+    });
+    _openQueue = pendingMode.catchError((Object _) {});
+    await pendingMode;
   }
 
   Future<void> pause() async {
@@ -416,6 +597,8 @@ class AudioPlayer {
     _isLiveStream = false;
     _liveUrl = null;
     _activeNetworkUrl = null;
+    _activeQueueSources = <AudioSource>[];
+    _activeQueueIndex = 0;
     _liveReconnectPending = false;
     _hasSource = false;
     _isCompleted = false;
@@ -438,6 +621,7 @@ class AudioPlayer {
     _isLiveStream = false;
     _liveUrl = null;
     _activeNetworkUrl = null;
+    _activeQueueSources = <AudioSource>[];
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
@@ -450,5 +634,6 @@ class AudioPlayer {
     await _durationController.close();
     await _completeController.close();
     await _errorController.close();
+    await _playlistTrackController.close();
   }
 }
