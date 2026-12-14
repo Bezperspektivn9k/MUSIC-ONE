@@ -261,6 +261,8 @@ class AudioPlayer {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
+    // Let any already-running native open finish before disposing its engine.
+    await _openQueue;
     final engine = _engine;
     if (engine != null) await engine.dispose();
     await _stateController.close();
