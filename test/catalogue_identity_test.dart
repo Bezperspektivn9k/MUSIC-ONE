@@ -39,6 +39,22 @@ void main() {
       expect(first.matches(second), isTrue);
     });
 
+    test('registry enriches a provider identity when a verified MBID arrives', () {
+      final registry = CatalogueIdentityRegistry();
+      const initial = CatalogueEntityIdentity(
+        entityType: 'artist', source: 'jamendo', sourceId: '42');
+      const enriched = CatalogueEntityIdentity(
+        entityType: 'artist', source: 'jamendo', sourceId: '42',
+        musicBrainzId: 'verified-mbid');
+
+      registry.register(initial);
+      final result = registry.register(enriched);
+
+      expect(result.musicBrainzId, 'verified-mbid');
+      expect(registry.values, hasLength(1));
+      expect(registry.values.single.key, 'artist:musicbrainz:verified-mbid');
+    });
+
     test('registry keeps homonyms separate until verified by MBID', () {
       final registry = CatalogueIdentityRegistry();
       const first = CatalogueEntityIdentity(
