@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:media_kit/media_kit.dart' as media_kit;
 
@@ -115,7 +116,10 @@ class AudioPlayer {
       ..add(engine.stream.log.listen((entry) {
         // Preserve native MPV diagnostics in the flutter run console. These
         // lines are needed because access violations bypass Dart error hooks.
-        print('[MUSIC ONE MPV][${entry.level}][${entry.prefix}] ${entry.text}');
+        developer.log(
+          entry.text,
+          name: 'MUSIC ONE MPV ${entry.level} ${entry.prefix}',
+        );
       }))
       ..add(engine.stream.playlist.listen((playlist) {
         if (_syncingQueue || _openingMedia) return;
