@@ -2572,22 +2572,20 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       tracks.insert(insertAt, selectedTrack);
     }
 
-    final sources = <AudioSource>[];
-    for (final item in tracks) {
-      final offlineMatches =
-          _offlineTracks.where((download) => download.track.id == item.id);
-      String? offlinePath;
-      if (offlineMatches.isNotEmpty) {
-        final candidate = offlineMatches.first.path;
-        if (await File(candidate).exists()) offlinePath = candidate;
-      }
-      sources.add(
-        offlinePath == null
+    return Future.wait(
+      tracks.map((item) async {
+        final offlineMatches =
+            _offlineTracks.where((download) => download.track.id == item.id);
+        String? offlinePath;
+        if (offlineMatches.isNotEmpty) {
+          final candidate = offlineMatches.first.path;
+          if (await File(candidate).exists()) offlinePath = candidate;
+        }
+        return offlinePath == null
             ? UrlSource(item.audio, id: item.id)
-            : DeviceFileSource(offlinePath, id: item.id),
-      );
-    }
-    return sources;
+            : DeviceFileSource(offlinePath, id: item.id);
+      }),
+    );
   }
 
   Future<void> _syncNativeQueue() async {
@@ -2599,12 +2597,16 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         sources.isEmpty) return;
     final currentIndex = sources.indexWhere((source) => source.id == current.id);
     if (currentIndex < 0) return;
-    await _player.syncQueue(
-      sources,
-      currentIndex: currentIndex,
-      repeatOne: _repeatOne,
-      repeatAll: _repeatAll,
-    );
+    try {
+      await _player.syncQueue(
+        sources,
+        currentIndex: currentIndex,
+        repeatOne: _repeatOne,
+        repeatAll: _repeatAll,
+      );
+    } catch (error) {
+      debugPrint('MUSIC ONE native queue synchronization failed: $error');
+    }
   }
 
   void _handleNativePlaylistTrackChanged(String? trackId) {
