@@ -18,6 +18,7 @@ The redesign retains the existing Jamendo catalogue integration, playback engine
 
 ### Catalogue and music video sources
 - Music discovery now combines Jamendo with the Audius open catalogue for trending tracks, latest releases, and track search.
+- Audio discovery, latest releases, and track search go through a shared `MusicCatalogue` facade. Jamendo and Audius implement the same provider contract; one provider can fail without suppressing results from the other. Jamendo-specific artist, album, and genre endpoints remain behind a separate feature contract until equivalent providers are available.
 - Track source attribution and provider links are retained. Availability, playback permissions, and licensing remain subject to the terms and rights attached to each provider and upload; the app does not claim that every user-uploaded track is rights-cleared.
 - Music videos use the official YouTube embedded player. Search requires a YouTube Data API v3 key configured in the video panel. The user selects the exact matching result, and that choice is remembered per track; videos are embedded, not downloaded or re-hosted.
 - MUSIC ONE uses its own product identity, navigation labels, and visual assets.
