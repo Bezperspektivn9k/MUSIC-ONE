@@ -3,12 +3,16 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../music_track.dart';
+import '../../music_catalogue.dart';
 
 /// Read-only client for the Audius open music catalogue.
 /// Tracks remain attributed to their original Audius artist pages.
-class AudiusService {
+class AudiusService implements AudioCatalogueSource {
   static final http.Client _client = http.Client();
   static const String _apiRoot = 'https://api.audius.co/v1/';
+
+  @override
+  Future<List<MusicTrack>> getPopular() => getTrending();
 
   Future<List<MusicTrack>> getTrending({int limit = 50}) async {
     final rows = await _request('tracks/trending', {
