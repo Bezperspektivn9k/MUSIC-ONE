@@ -107,6 +107,70 @@ void main() {
     });
   });
 
+  group('MusicBrainz discography pagination', () {
+    test('loads every page instead of stopping at the first 100 releases', () async {
+      final offsets = <String>[];
+      final client = MockClient((request) async {
+        final offset = request.url.queryParameters['offset'] ?? '0';
+        offsets.add(offset);
+        final start = int.parse(offset);
+        final count = start == 0 ? 100 : 2;
+        final rows = List.generate(
+          count,
+          (index) => {
+            'id': 'release-${start + index}',
+            'title': 'Release ${start + index}',
+          },
+        );
+        return http.Response(
+          jsonEncode({'release-groups': rows}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final service = MusicBrainzService(
+        client: client,
+        minimumRequestInterval: Duration.zero,
+      );
+      addTearDown(service.dispose);
+
+      final releases = await service.getArtistReleaseGroups('artist-mbid');
+
+      expect(releases, hasLength(102));
+      expect(releases.first.id, 'release-0');
+      expect(releases.last.id, 'release-101');
+      expect(offsets, ['0', '100']);
+    });
+
+    test('stops after a short page and uses cached pages on repeat', () async {
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        return http.Response(
+          jsonEncode({
+            'release-groups': [
+              {'id': 'release-one', 'title': 'One'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final service = MusicBrainzService(
+        client: client,
+        minimumRequestInterval: Duration.zero,
+      );
+      addTearDown(service.dispose);
+
+      final first = await service.getArtistReleaseGroups('artist-mbid');
+      final second = await service.getArtistReleaseGroups('artist-mbid');
+
+      expect(first.single.id, 'release-one');
+      expect(second.single.id, 'release-one');
+      expect(requests, 1);
+    });
+  });
+
   group('CatalogueEntityIdentity', () {
     test('same MusicBrainz ID joins records from different providers', () {
       const jamendo = CatalogueEntityIdentity(
