@@ -37,7 +37,13 @@ class CatalogueIdentityRegistry {
 
   CatalogueEntityIdentity register(CatalogueEntityIdentity identity) {
     final existing = _identities.values.where(identity.matches).firstOrNull;
-    final resolved = existing ?? identity;
+    var resolved = existing ?? identity;
+    final incomingMbid = identity.musicBrainzId?.trim() ?? '';
+    final existingMbid = existing?.musicBrainzId?.trim() ?? '';
+    if (existing != null && existingMbid.isEmpty && incomingMbid.isNotEmpty) {
+      _identities.remove(existing.key);
+      resolved = identity;
+    }
     _identities[resolved.key] = resolved;
     return resolved;
   }
