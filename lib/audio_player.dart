@@ -182,6 +182,23 @@ class AudioPlayer {
         // The active open() future reports its own failure with the correct
         // request context; suppress ambiguous transition-time events.
         if (_openingMedia || _disposed || !_hasSource) return;
+        if (_isLiveStream && _liveUrl != null) {
+          final url = _liveUrl!;
+          final generation = _liveGeneration;
+          final controlGeneration = _userPlaybackControlGeneration;
+          unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
+            if (_disposed ||
+                _userPaused ||
+                generation != _liveGeneration ||
+                controlGeneration != _userPlaybackControlGeneration ||
+                url != _liveUrl ||
+                (engine.state.playing && !engine.state.buffering)) {
+              return;
+            }
+            unawaited(_recoverLiveStream(engine, url, generation));
+          }));
+          return;
+        }
         if (_activeNetworkUrl != null) {
           final requestGeneration = _playRequestGeneration;
           final controlGeneration = _userPlaybackControlGeneration;
@@ -425,9 +442,13 @@ class AudioPlayer {
         return;
       }
       _bufferingRecoveryAttempts++;
-      unawaited(_recoverNetworkSource(
-        'Network stream stopped advancing while buffering',
-      ));
+      if (_isLiveStream && _liveUrl != null) {
+        unawaited(_recoverLiveStream(engine, _liveUrl!, _liveGeneration));
+      } else {
+        unawaited(_recoverNetworkSource(
+          'Network stream stopped advancing while buffering',
+        ));
+      }
     });
   }
 
