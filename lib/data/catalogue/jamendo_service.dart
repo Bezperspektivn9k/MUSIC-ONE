@@ -34,6 +34,9 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
         'limit': '80',
       });
 
+  @override
+  Future<List<MusicTrack>> getLatest() => getNewReleases();
+
   Future<List<MusicTrack>> search(String query) => _request({
         'search': query,
         'limit': '40',
