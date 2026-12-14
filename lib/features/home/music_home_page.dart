@@ -1186,6 +1186,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _playlistSelectionMode = false;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
     _showMessage(addedCount > 0
         ? 'В очередь добавлено: $addedCount.'
         : 'Выбранные треки уже находятся в очереди.');
@@ -1429,7 +1430,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     await _savePlaylists();
-    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (queueMirrorsPlaylist) {
+      _schedulePlaybackSessionSave();
+      unawaited(_syncNativeQueue());
+    }
   }
 
   Future<void> _deletePlaylist(String name) async {
@@ -4661,7 +4665,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
     });
     await _savePlaylists();
-    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (queueMirrorsPlaylist) {
+      _schedulePlaybackSessionSave();
+      unawaited(_syncNativeQueue());
+    }
     if (mounted) _showMessage('Удалено недоступных треков: $removedCount.');
   }
 
@@ -4704,7 +4711,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       );
     });
     await _savePlaylists();
-    if (queueMirrorsPlaylist) _schedulePlaybackSessionSave();
+    if (queueMirrorsPlaylist) {
+      _schedulePlaybackSessionSave();
+      unawaited(_syncNativeQueue());
+    }
     if (mounted) _showMessage('Удалено повторов: $removedCount.');
   }
 
@@ -5771,6 +5781,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (_queueIndex < 0 && current != null) _queueIndex = 0;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
     _showMessage('В очередь добавлено: $added.');
   }
 
