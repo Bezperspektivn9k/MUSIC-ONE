@@ -573,6 +573,9 @@ class AudioPlayer {
       ].extras['musicOneTrackId'];
       final actualIndex = desiredIds.indexOf(currentId as String?);
       if (actualIndex >= 0) _activeQueueIndex = actualIndex;
+      if (!_playlistTrackController.isClosed) {
+        _playlistTrackController.add(currentId as String?);
+      }
       await _applyRepeatMode(
         engine,
         repeatOne: repeatOne,
