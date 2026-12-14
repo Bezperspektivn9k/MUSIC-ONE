@@ -356,7 +356,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _loadNewReleases() async {
     try {
-      final catalog = await _service.getNewReleases();
+      final catalogResults = await Future.wait([
+        _service.getNewReleases().catchError((_) => <MusicTrack>[]),
+        _audiusService.getLatest().catchError((_) => <MusicTrack>[]),
+      ]);
+      final catalog = _combineCatalogTracks(catalogResults[0], catalogResults[1]);
       final listened = _listeningHistory.map((event) => event.track.id).toSet();
       final now = DateTime.now();
       final fresh = catalog.where((track) {
@@ -1813,27 +1817,34 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     ));
   }
   Widget _trackMetadataLinks(MusicTrack track) {
+    final isAudius = track.source == 'audius';
     final linkStyle = TextStyle(color: _accent, fontSize: 12, decoration: TextDecoration.underline, decorationColor: _accent.withValues(alpha: 0.55));
+    final sourceStyle = const TextStyle(color: Colors.white38, fontSize: 10);
     return Wrap(
       spacing: 7,
       runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         InkWell(
-          onTap: track.artist.trim().isEmpty ? null : () => _openArtistFromTrack(track),
-          child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
+          onTap: track.artist.trim().isEmpty || isAudius ? null : () => _openArtistFromTrack(track),
+          child: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: isAudius ? const TextStyle(color: Colors.white70, fontSize: 12) : linkStyle),
         ),
+        const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
+        Text(isAudius ? 'Audius' : 'Jamendo', style: sourceStyle),
         if (track.genres.isNotEmpty) ...[
           const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
           Text(track.genres.take(2).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white54, fontSize: 11)),
         ],
-        const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
-        InkWell(
-          onTap: () => _openAlbumFromTrack(track),
-          child: Text(track.album.trim().isNotEmpty ? track.album : 'Релиз',
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
-        ),
+        if (!isAudius) ...[
+          const Text('·', style: TextStyle(color: Colors.white38, fontSize: 12)),
+          InkWell(
+            onTap: () => _openAlbumFromTrack(track),
+            child: Text(track.album.trim().isNotEmpty ? track.album : 'Релиз',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: linkStyle),
+          ),
+        ],
       ],
     );
   }
@@ -3309,7 +3320,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     Widget clipsSection() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('КЛИПЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
       const SizedBox(height: 12),
-      _messageState('Видеоклипы пока не индексируются', 'Jamendo предоставляет аудиокаталог, но не отдаёт проверенный список официальных клипов.'),
+      _messageState('Официальные клипы', 'Открой плеер композиции и включи раздел «Видеоклип», чтобы найти точное совпадение на YouTube.'),
       const SizedBox(height: 10),
       OutlinedButton.icon(
         onPressed: () => launchUrl(Uri.parse('https://www.youtube.com/results?search_query=${Uri.encodeComponent(artist.name)}+official+channel&sp=EgIQAg%253D%253D'), mode: LaunchMode.externalApplication),
@@ -4459,7 +4470,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 15),
           _settingsGroup('О ПРИЛОЖЕНИИ', [
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.21'), subtitle: const Text('Твоя музыкальная платформа')),
-            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
+            ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo + Audius · треки, исполнители и альбомы')),
             const Padding(padding: EdgeInsets.only(top: 5), child: Text('В приложении доступны разные музыкальные каталоги. Доступность и условия использования каждой композиции определяются лицензией и правилами её источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
         ],
