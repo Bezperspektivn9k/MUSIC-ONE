@@ -1,7 +1,37 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_one/domain/catalogue/catalogue_identity.dart';
+import 'package:music_one/domain/entities/catalog_entities.dart';
+import 'package:music_one/data/catalogue/musicbrainz_service.dart';
 
 void main() {
+  test('artist and album models retain verified MusicBrainz IDs', () {
+    final artist = MusicArtist.fromJson({
+      'id': 'jamendo-artist-1', 'name': 'Example', 'musicbrainz_id': 'artist-mbid',
+    });
+    final album = MusicAlbum.fromJson({
+      'id': 'jamendo-album-1', 'name': 'Release', 'artist_name': 'Example',
+      'musicbrainz_id': 'release-group-mbid',
+    });
+
+    expect(artist.musicBrainzId, 'artist-mbid');
+    expect(artist.toJson()['musicbrainz_id'], 'artist-mbid');
+    expect(album.musicBrainzId, 'release-group-mbid');
+  });
+
+  test('MusicBrainz parser reads artist credits and release metadata', () {
+    final release = MusicBrainzReleaseGroup.fromJson({
+      'id': 'release-mbid', 'title': 'Album', 'first-release-date': '2020',
+      'primary-type': 'Album', 'secondary-types': ['Compilation'],
+      'artist-credit': [
+        {'artist': {'id': 'artist-mbid', 'name': 'Example Artist'}},
+      ],
+    });
+
+    expect(release.id, 'release-mbid');
+    expect(release.firstReleaseDate, '2020');
+    expect(release.artists.single.id, 'artist-mbid');
+  });
+
   group('CatalogueEntityIdentity', () {
     test('same MusicBrainz ID joins records from different providers', () {
       const jamendo = CatalogueEntityIdentity(
