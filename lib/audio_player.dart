@@ -196,6 +196,7 @@ class AudioPlayer {
             }
             // mpv may report a failed prefetched item while the current song
             // is still playing. Let playlist index changes settle first.
+            if (engine.state.completed) return;
             if (_activeQueueSources.length > 1 &&
                 engine.state.playing &&
                 !engine.state.buffering) {
