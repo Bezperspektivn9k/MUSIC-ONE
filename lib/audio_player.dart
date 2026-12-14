@@ -90,6 +90,7 @@ class AudioPlayer {
   int _activeQueueIndex = 0;
   bool _repeatOneEnabled = false;
   bool _gaplessAudioConfigured = false;
+  bool _playlistPrefetchConfigured = false;
   bool _repeatAllEnabled = false;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
@@ -661,6 +662,13 @@ class AudioPlayer {
           'weak',
         );
         _gaplessAudioConfigured = true;
+      }
+      if (!_playlistPrefetchConfigured && engine.platform is media_kit.NativePlayer) {
+        await (engine.platform as media_kit.NativePlayer).setProperty(
+          'prefetch-playlist',
+          'yes',
+        );
+        _playlistPrefetchConfigured = true;
       }
       _userPaused = false;
       final controlGeneration = _userPlaybackControlGeneration;
