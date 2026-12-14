@@ -290,7 +290,7 @@ class AudioPlayer {
   }
 
   String? _sourceIdForMedia(media_kit.Media media) {
-    final storedId = media.extras['musicOneTrackId'] as String?;
+    final storedId = media.extras?['musicOneTrackId'] as String?;
     if (storedId != null) return storedId;
     for (final source in _activeQueueSources) {
       if (source.uri == media.uri) return source.id;
