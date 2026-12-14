@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class LocalDataMigrationRequiredException implements Exception {
+  const LocalDataMigrationRequiredException();
+}
+
 class AccountService {
   AccountService._();
   static const String _url = String.fromEnvironment('SUPABASE_URL');
   static const String _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const String _localDataOwnerKey = 'music_one_local_data_owner_id';
   static bool _initialized = false;
   static String? initializationError;
   static Timer? _autoSyncTimer;
@@ -21,6 +26,7 @@ class AccountService {
     try {
       await Supabase.initialize(url: _url, publishableKey: _key);
       _initialized = true;
+      // Legacy local data is never assigned to an account without confirmation.
       scheduleAutoSync(delay: Duration.zero);
     } catch (error) {
       initializationError = error.toString();
@@ -44,11 +50,42 @@ class AccountService {
 
   static bool _isSyncableKey(String key) =>
       (key.startsWith('music_one_') &&
+          key != _localDataOwnerKey &&
+          key != 'music_one_sync_dirty_user_id' &&
+          key != 'music_one_sync_dirty_keys' &&
           key != 'music_one_profile_avatar' &&
           key != 'music_one_profile_banner' &&
           key != 'music_one_playback_session' &&
           key != 'music_one_favorites_dirty') ||
       key == 'jamendo_favorites';
+
+  static bool _hasSyncableLocalData(SharedPreferences prefs) =>
+      prefs.getKeys().any(_isSyncableKey);
+
+  static Future<void> claimLocalDataForCurrentUser() async {
+    final user = currentUser;
+    if (user == null) {
+      throw StateError('Сначала войди в аккаунт MUSIC ONE.');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final owner = prefs.getString(_localDataOwnerKey);
+    if (owner != null && owner != user.id) {
+      throw StateError('Локальные данные принадлежат другому аккаунту.');
+    }
+    final keys = prefs.getKeys().where(_isSyncableKey).toList();
+    await prefs.setString(_localDataOwnerKey, user.id);
+    await prefs.setStringList('music_one_sync_dirty_keys', keys);
+    await prefs.setString('music_one_sync_dirty_user_id', user.id);
+  }
+
+  static Future<void> _clearSyncableLocalData(SharedPreferences prefs) async {
+    final keys = prefs.getKeys().where(_isSyncableKey).toList();
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+    await prefs.remove('music_one_sync_dirty_keys');
+    await prefs.remove('music_one_sync_dirty_user_id');
+  }
 
   static bool _isSyncableValue(Object? value) =>
       value is String ||
@@ -93,7 +130,9 @@ class AccountService {
     _autoSyncTimer = Timer(delay, () async {
       try {
         await syncLocalData();
-      } catch (_) {
+      } catch (error) {
+        // Unowned legacy data requires an explicit choice in the account panel.
+        if (error is LocalDataMigrationRequiredException) return;
         // Keep dirty keys locally and retry later; playback/UI must not fail.
         if (currentUser != null) {
           scheduleAutoSync(delay: const Duration(seconds: 30));
@@ -113,6 +152,17 @@ class AccountService {
     _syncInProgress = true;
     try {
       final prefs = await SharedPreferences.getInstance();
+
+      // Prevent one signed-in account's local library from being uploaded to another.
+      final localOwner = prefs.getString(_localDataOwnerKey);
+      if (localOwner == null && _hasSyncableLocalData(prefs)) {
+        throw const LocalDataMigrationRequiredException();
+      }
+      if (localOwner != null && localOwner != user.id) {
+        await _clearSyncableLocalData(prefs);
+      }
+      await prefs.setString(_localDataOwnerKey, user.id);
+
       final localPayload = <String, dynamic>{};
       for (final key in prefs.getKeys()) {
         if (!_isSyncableKey(key)) continue;
@@ -218,7 +268,13 @@ class AccountService {
   static Future<void> signOut() async {
     _autoSyncTimer?.cancel();
     final supabase = client;
-    if (supabase != null) await supabase.auth.signOut();
+    final user = supabase?.auth.currentUser;
+    if (supabase != null && user != null) {
+      // Keep the owner marker so a different account cannot inherit this library.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_localDataOwnerKey, user.id);
+      await supabase.auth.signOut();
+    }
   }
 
   static String friendlyError(Object error) {
