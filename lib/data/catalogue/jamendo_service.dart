@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/entities/catalog_entities.dart';
 import '../../music_track.dart';
+import '../../music_catalogue.dart';
 
 const String jamendoClientId = '426dc8d5';
 
@@ -13,7 +14,7 @@ class _JamendoResponseCacheEntry {
   const _JamendoResponseCacheEntry({required this.rows, required this.expiresAt});
 }
 
-class JamendoService {
+class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
   static final http.Client _client = http.Client();
   static final Map<String, _JamendoResponseCacheEntry> _responseCache = {};
   static final Map<String, Future<List<Map<String, dynamic>>>> _inFlightRequests = {};
