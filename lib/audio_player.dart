@@ -129,7 +129,7 @@ class AudioPlayer {
     }
     _subscriptions
       ..add(engine.stream.playlist.listen((playlist) {
-        if (_syncingQueue) return;
+        if (_syncingQueue || _openingMedia) return;
         final index = playlist.index;
         String? trackId;
         if (index >= 0 && index < playlist.medias.length) {
