@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:music_one/domain/catalogue/catalogue_identity.dart';
 import 'package:music_one/domain/entities/catalog_entities.dart';
 import 'package:music_one/data/catalogue/musicbrainz_service.dart';
@@ -48,6 +52,59 @@ void main() {
     expect(release.id, 'release-mbid');
     expect(release.firstReleaseDate, '2020');
     expect(release.artists.single.id, 'artist-mbid');
+  });
+
+  group('MusicBrainzService network resilience', () {
+    test('retries a temporary server failure and caches the successful result', () async {
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        if (requests == 1) {
+          return http.Response('temporarily unavailable', 503);
+        }
+        return http.Response(
+          jsonEncode({
+            'artists': [
+              {'id': 'artist-1', 'name': 'Example Artist'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final service = MusicBrainzService(client: client);
+      addTearDown(service.dispose);
+
+      final first = await service.searchArtists('Example Artist');
+      final second = await service.searchArtists('Example Artist');
+
+      expect(first.single.id, 'artist-1');
+      expect(second.single.name, 'Example Artist');
+      expect(requests, 2);
+    });
+
+    test('shares simultaneous identical requests', () async {
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        return http.Response(
+          jsonEncode({'artists': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final service = MusicBrainzService(client: client);
+      addTearDown(service.dispose);
+
+      final results = await Future.wait([
+        service.searchArtists('Concurrent Artist'),
+        service.searchArtists('Concurrent Artist'),
+      ]);
+
+      expect(results, hasLength(2));
+      expect(requests, 1);
+    });
   });
 
   group('CatalogueEntityIdentity', () {
