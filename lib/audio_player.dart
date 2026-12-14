@@ -59,6 +59,7 @@ class AudioPlayer {
   String? _activeNetworkUrl;
   bool _disposed = false;
   bool _openingMedia = false;
+  bool _networkRecoveryPending = false;
   Timer? _bufferingWatchdog;
   int _bufferingRecoveryAttempts = 0;
   Duration _lastProgressPosition = Duration.zero;
@@ -224,6 +225,7 @@ class AudioPlayer {
   }
 
   Future<void> _recoverNetworkSource(String originalError) async {
+    if (_networkRecoveryPending) return;
     final url = _activeNetworkUrl;
     final generation = _playRequestGeneration;
     final engine = _engine;
@@ -232,6 +234,7 @@ class AudioPlayer {
       return;
     }
 
+    _networkRecoveryPending = true;
     final resumeAt = _isLiveStream ? Duration.zero : engine.state.position;
     final pendingRecovery = _openQueue.then((_) async {
       if (_disposed || generation != _playRequestGeneration ||
@@ -279,7 +282,11 @@ class AudioPlayer {
       }
     });
     _openQueue = pendingRecovery.catchError((Object _) {});
-    await pendingRecovery;
+    try {
+      await pendingRecovery;
+    } finally {
+      _networkRecoveryPending = false;
+    }
   }
 
   Future<void> _recoverLiveStream(
