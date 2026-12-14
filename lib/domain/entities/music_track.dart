@@ -15,6 +15,7 @@ class MusicTrack {
   final String downloadUrl;
   final bool downloadAllowed;
   final bool downloadPermissionKnown;
+  final String source;
 
   const MusicTrack({
     required this.id,
@@ -33,7 +34,47 @@ class MusicTrack {
     this.downloadUrl = '',
     this.downloadAllowed = false,
     this.downloadPermissionKnown = false,
+    this.source = 'jamendo',
   });
+
+  factory MusicTrack.fromAudiusJson(Map<String, dynamic> json) {
+    final rawId = json['id']?.toString() ?? '';
+    final user = json['user'] is Map
+        ? Map<String, dynamic>.from(json['user'] as Map)
+        : <String, dynamic>{};
+    final artwork = json['artwork'] is Map
+        ? Map<String, dynamic>.from(json['artwork'] as Map)
+        : <String, dynamic>{};
+    final rawTags = json['tags'];
+    final tags = rawTags is List
+        ? rawTags.map((value) => value.toString().trim()).where((value) => value.isNotEmpty).toList()
+        : (rawTags?.toString() ?? '').split(',').map((value) => value.trim()).where((value) => value.isNotEmpty).toList();
+    final genre = json['genre']?.toString().trim() ?? '';
+    if (genre.isNotEmpty && !tags.contains(genre)) tags.insert(0, genre);
+    final mood = json['mood']?.toString().trim() ?? '';
+    if (mood.isNotEmpty && !tags.contains(mood)) tags.add(mood);
+    final artistName = (user['name'] ?? user['handle'] ?? 'Неизвестный исполнитель').toString();
+    final image = artwork['_480x480'] ?? artwork['_1000x1000'] ?? artwork['_150x150'] ?? '';
+    final permalink = json['permalink']?.toString() ?? '';
+    final duration = json['duration'];
+    return MusicTrack(
+      id: rawId.isEmpty ? '' : 'audius:$rawId',
+      title: json['title']?.toString() ?? 'Без названия',
+      artist: artistName,
+      artistId: user['id']?.toString() ?? '',
+      album: '',
+      genres: tags,
+      releaseDate: json['releaseDate']?.toString() ?? '',
+      image: image.toString(),
+      audio: rawId.isEmpty ? '' : 'https://api.audius.co/v1/tracks/$rawId/stream',
+      license: json['license']?.toString() ?? '',
+      shareUrl: permalink.isEmpty ? 'https://audius.co' : (permalink.startsWith('http') ? permalink : 'https://audius.co$permalink'),
+      duration: duration is num ? duration.round() : int.tryParse(duration?.toString() ?? '') ?? 0,
+      downloadAllowed: json['downloadable'] == true,
+      downloadPermissionKnown: json.containsKey('downloadable'),
+      source: 'audius',
+    );
+  }
 
   factory MusicTrack.fromJson(Map<String, dynamic> json) {
     final musicInfo = json['musicinfo'];
@@ -65,6 +106,7 @@ class MusicTrack {
             json['audiodownload_allowed']?.toString() == '1',
         downloadPermissionKnown: json.containsKey('audiodownload_allowed') &&
             json['audiodownload_allowed'] != null,
+        source: json['source']?.toString() ?? ((json['id']?.toString() ?? '').startsWith('audius:') ? 'audius' : 'jamendo'),
       );
   }
 
@@ -84,6 +126,7 @@ class MusicTrack {
         'duration': duration,
         'audiodownload': downloadUrl,
         'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
+        'source': source,
       };
 }
 
