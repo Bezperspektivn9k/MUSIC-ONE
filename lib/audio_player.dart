@@ -650,7 +650,10 @@ class AudioPlayer {
       Object? lastError;
       final maxAttempts = source is UrlSource ? 3 : 1;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
-        if (_disposed || requestGeneration != _playRequestGeneration) return;
+        if (_disposed || _userPaused ||
+            requestGeneration != _playRequestGeneration) {
+          return;
+        }
         if (attempt > 0) {
           await Future<void>.delayed(
             Duration(milliseconds: 500 * (1 << (attempt - 1))),
