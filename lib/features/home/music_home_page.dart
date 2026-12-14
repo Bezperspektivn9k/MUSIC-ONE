@@ -5399,8 +5399,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       displayName: _displayName,
       uiScale: _uiScale,
       onSelect: _reinventionSelectTab,
-      child: _currentPage(),
       miniPlayer: _miniPlayer(),
+      child: _currentPage(),
     );
   }
 }
