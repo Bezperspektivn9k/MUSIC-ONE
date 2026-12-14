@@ -676,56 +676,68 @@ class AudioPlayer {
       _lastProgressPosition = Duration.zero;
       _liveGeneration++;
       _liveReconnectPending = false;
-      _activeQueueSources = List<AudioSource>.unmodifiable(sources);
-      _activeQueueIndex = safeIndex;
-      final source = _activeQueueSources[safeIndex];
-      _isLiveStream = source is UrlSource && source.isLive;
-      _liveUrl = _isLiveStream ? source.uri : null;
-      _activeNetworkUrl = source is UrlSource ? source.uri : null;
-      _hasSource = true;
-      _isCompleted = false;
-      _isPlaying = false;
-      _emitState();
-
+      final source = sources[safeIndex];
       Object? lastError;
       final maxAttempts = source is UrlSource ? 3 : 1;
-      for (var attempt = 0; attempt < maxAttempts; attempt++) {
-        if (_disposed || _userPaused ||
-            requestGeneration != _playRequestGeneration) {
-          return;
-        }
-        if (attempt > 0) {
-          await Future<void>.delayed(
-            Duration(milliseconds: 500 * (1 << (attempt - 1))),
-          );
-        }
-        _openingMedia = true;
-        try {
-          await engine.open(
-            _playlistForSources(_activeQueueSources, index: safeIndex),
-            play: true,
-          );
-          await _applyRepeatMode(
-            engine,
-            repeatOne: repeatOne,
-            repeatAll: repeatAll,
-          );
-          if (controlGeneration != _userPlaybackControlGeneration &&
-              _userPaused) {
-            await engine.pause();
+      _openingMedia = true;
+      try {
+        // Keep the old source identity until the new open begins. This avoids
+        // attributing a late EOF/error from the old track to the new one.
+        _activeQueueSources = List<AudioSource>.unmodifiable(sources);
+        _activeQueueIndex = safeIndex;
+        _isLiveStream = source is UrlSource && source.isLive;
+        _liveUrl = _isLiveStream ? source.uri : null;
+        _activeNetworkUrl = source is UrlSource ? source.uri : null;
+        _hasSource = true;
+        _isCompleted = false;
+        _isPlaying = false;
+        _emitState();
+
+        for (var attempt = 0; attempt < maxAttempts; attempt++) {
+          if (_disposed || _userPaused ||
+              requestGeneration != _playRequestGeneration) {
+            return;
           }
-          lastError = null;
-          break;
-        } catch (error) {
-          lastError = error;
-          if (source is! UrlSource || !_isRetryableNetworkError(error)) {
-            rethrow;
+          if (attempt > 0) {
+            await Future<void>.delayed(
+              Duration(milliseconds: 500 * (1 << (attempt - 1))),
+            );
           }
-        } finally {
-          _openingMedia = false;
+          try {
+            await engine.open(
+              _playlistForSources(_activeQueueSources, index: safeIndex),
+              play: true,
+            );
+            await _applyRepeatMode(
+              engine,
+              repeatOne: repeatOne,
+              repeatAll: repeatAll,
+            );
+            if (controlGeneration != _userPlaybackControlGeneration &&
+                _userPaused) {
+              await engine.pause();
+            }
+            lastError = null;
+            break;
+          } catch (error) {
+            lastError = error;
+            if (source is! UrlSource || !_isRetryableNetworkError(error)) {
+              _hasSource = false;
+              _isPlaying = false;
+              _emitState();
+              rethrow;
+            }
+          }
         }
+      } finally {
+        _openingMedia = false;
       }
-      if (lastError != null) throw lastError;
+      if (lastError != null) {
+        _hasSource = false;
+        _isPlaying = false;
+        _emitState();
+        throw lastError;
+      }
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       if (_isLiveStream && !_durationController.isClosed) {
         _durationController.add(Duration.zero);
