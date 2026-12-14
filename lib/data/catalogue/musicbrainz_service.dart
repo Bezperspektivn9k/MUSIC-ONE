@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -154,9 +154,8 @@ class MusicBrainzService {
 
   MusicBrainzService({
     http.Client? client,
-    Duration minimumRequestInterval = _minimumInterval,
-  })  : _client = client ?? http.Client(),
-        _minimumRequestInterval = minimumRequestInterval;
+    this._minimumRequestInterval = _minimumInterval,
+  }) : _client = client ?? http.Client();
 
   Future<List<MusicBrainzArtist>> searchArtists(String query) async {
     final clean = query.trim();
@@ -350,3 +349,5 @@ class _CachedResponse {
   final DateTime expiresAt;
   const _CachedResponse(this.value, this.expiresAt);
 }
+
+
