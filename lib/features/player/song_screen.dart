@@ -296,6 +296,7 @@ class _SongScreenState extends State<SongScreen> {
       _videoApiKeyController.text = apiKey;
       _youtubeController = controller;
       _videoResults = const <YouTubeVideoMatch>[];
+      _videoLoading = false;
       _videoError = null;
       _videoSearchController.text = '${track.title} ${track.artist} official music video';
     });
