@@ -449,6 +449,7 @@ class AudioPlayer {
     if (_networkRecoveryPending) return;
     final url = _activeNetworkUrl;
     final generation = _playRequestGeneration;
+    final controlGeneration = _userPlaybackControlGeneration;
     final engine = _engine;
     if (url == null || engine == null || _disposed) {
       _emitError(originalError);
@@ -458,6 +459,7 @@ class AudioPlayer {
     _networkRecoveryPending = true;
     final pendingRecovery = _openQueue.then((_) async {
       if (_disposed || generation != _playRequestGeneration ||
+          controlGeneration != _userPlaybackControlGeneration ||
           url != _activeNetworkUrl) {
         return;
       }
@@ -472,6 +474,7 @@ class AudioPlayer {
           );
         }
         if (_disposed || generation != _playRequestGeneration ||
+            controlGeneration != _userPlaybackControlGeneration ||
             url != _activeNetworkUrl) {
           return;
         }
@@ -530,11 +533,17 @@ class AudioPlayer {
     int generation,
   ) async {
     if (_liveReconnectPending || _disposed) return;
+    final controlGeneration = _userPlaybackControlGeneration;
     _liveReconnectPending = true;
     final pendingReconnect = _openQueue.then((_) async {
       // Give transient end-of-stream notifications a moment to settle.
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      if (_disposed || generation != _liveGeneration || !_isLiveStream) return;
+      if (_disposed ||
+          generation != _liveGeneration ||
+          controlGeneration != _userPlaybackControlGeneration ||
+          !_isLiveStream) {
+        return;
+      }
       Object? lastError;
       for (var attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) {
@@ -542,7 +551,10 @@ class AudioPlayer {
             Duration(milliseconds: 600 * (1 << (attempt - 1))),
           );
         }
-        if (_disposed || generation != _liveGeneration || !_isLiveStream) {
+        if (_disposed ||
+            generation != _liveGeneration ||
+            controlGeneration != _userPlaybackControlGeneration ||
+            !_isLiveStream) {
           return;
         }
         _openingMedia = true;
