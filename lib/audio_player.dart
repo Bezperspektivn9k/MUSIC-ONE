@@ -181,7 +181,7 @@ class AudioPlayer {
         // attributed reliably to either item by media_kit's error stream.
         // The active open() future reports its own failure with the correct
         // request context; suppress ambiguous transition-time events.
-        if (_openingMedia || _disposed || !_hasSource) return;
+        if (_openingMedia || _disposed || _userPaused || !_hasSource) return;
         if (_isLiveStream && _liveUrl != null) {
           final url = _liveUrl!;
           final generation = _liveGeneration;
