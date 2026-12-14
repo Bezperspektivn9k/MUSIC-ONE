@@ -183,9 +183,12 @@ class AudioPlayer {
         if (_openingMedia || _disposed || !_hasSource) return;
         if (_activeNetworkUrl != null) {
           final requestGeneration = _playRequestGeneration;
+          final controlGeneration = _userPlaybackControlGeneration;
           final failedUrl = _activeNetworkUrl;
           unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
-            if (_disposed || requestGeneration != _playRequestGeneration ||
+            if (_disposed ||
+                requestGeneration != _playRequestGeneration ||
+                controlGeneration != _userPlaybackControlGeneration ||
                 failedUrl != _activeNetworkUrl) {
               return;
             }
@@ -198,6 +201,7 @@ class AudioPlayer {
               unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
                 if (_disposed ||
                     requestGeneration != _playRequestGeneration ||
+                    controlGeneration != _userPlaybackControlGeneration ||
                     failedUrl != _activeNetworkUrl) {
                   return;
                 }
