@@ -166,6 +166,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<void>? _completeSubscription;
   StreamSubscription<String>? _errorSubscription;
+  StreamSubscription<String?>? _playlistTrackSubscription;
+  StreamSubscription<AudioPlayerError>? _sourceErrorSubscription;
 
   bool get _isPlaying => _playerState == PlayerState.playing;
   List<MusicTrack> get _visibleCatalogResults =>
@@ -224,8 +226,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _durationSubscription = _player.onDurationChanged.listen((value) {
       if (mounted) setState(() => _duration = value);
     });
-    _errorSubscription = _player.onPlayerError.listen((message) {
-      final failedTrack = _currentTrack;
+    _sourceErrorSubscription = _player.onPlayerSourceError.listen((event) {
+      final failedTrack = _queue.where((item) => item.id == event.sourceId)
+          .firstOrNull ?? _currentTrack;
       if (failedTrack == null) return;
       if (failedTrack.id.startsWith('radio:')) {
         if (mounted) {
@@ -233,28 +236,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
         return;
       }
-      unawaited(_handlePlaybackFailure(failedTrack, message));
+      unawaited(_handlePlaybackFailure(failedTrack, event.message));
     });
+    _playlistTrackSubscription =
+        _player.onPlaylistTrackChanged.listen(_handleNativePlaylistTrackChanged);
     _completeSubscription = _player.onPlayerComplete.listen((_) async {
-      // A live radio stream must never advance the song queue or trigger
-      // "sleep after current track" when a server reports a false EOF.
+      // Native playlist playback advances to the next item itself. Completion
+      // is handled here only for the sleep-after-current-track feature.
       if (_currentTrack?.id.startsWith('radio:') ?? false) return;
-      if (_sleepAfterCurrentTrack) {
-        _sleepAfterCurrentTrack = false;
-        _sleepTimer?.cancel();
-        _sleepTimer = null;
-        if (mounted) setState(() => _sleepTimerEnd = null);
-        await _player.stop();
-        _showMessage('Таймер сна: воспроизведение остановлено после трека.');
-        await _savePlaybackSession();
-        return;
-      }
-      if (_repeatOne && _currentTrack != null) {
-        // Replaying the same track is not a new listening-history entry.
-        _playTrack(_currentTrack!, resetQueue: false, recordPlay: false);
-      } else {
-        _playNext();
-      }
+      if (!_sleepAfterCurrentTrack) return;
+      _sleepAfterCurrentTrack = false;
+      _sleepTimer?.cancel();
+      _sleepTimer = null;
+      if (mounted) setState(() => _sleepTimerEnd = null);
+      await _player.stop();
+      _showMessage('Таймер сна: воспроизведение остановлено после трека.');
+      await _savePlaybackSession();
     });
   }
 
@@ -270,6 +267,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     _durationSubscription?.cancel();
     _completeSubscription?.cancel();
     _errorSubscription?.cancel();
+    _playlistTrackSubscription?.cancel();
+    _sourceErrorSubscription?.cancel();
     _searchController.dispose();
     _librarySearchController.dispose();
     _playlistSearchController.dispose();
@@ -728,6 +727,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _queue.add(track);
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
     _showMessage('Добавлено в очередь.');
   }
 
@@ -753,6 +753,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
     _showMessage('Добавлено следующим треком.');
   }
 
@@ -764,6 +765,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _queueIndex = current == null ? -1 : 0;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
   }
 
   void _setShuffle(bool value) {
@@ -783,6 +785,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _shuffle = value;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
   }
 
   void _setRepeatOne(bool value) {
@@ -791,6 +794,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (value) _repeatAll = false;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_player.setRepeatMode(
+      repeatOne: _repeatOne,
+      repeatAll: _repeatAll,
+    ));
   }
 
   void _setRepeatAll(bool value) {
@@ -799,6 +806,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (value) _repeatOne = false;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_player.setRepeatMode(
+      repeatOne: _repeatOne,
+      repeatAll: _repeatAll,
+    ));
   }
 
   Future<void> _saveRecent() async {
@@ -2533,6 +2544,104 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     await _playTrack(collection.first, resetQueue: false);
   }
 
+  Future<List<AudioSource>> _buildNativeQueueSources(
+    MusicTrack selectedTrack,
+  ) async {
+    if (selectedTrack.id.startsWith('radio:')) {
+      return [
+        UrlSource(
+          selectedTrack.audio,
+          isLive: true,
+          id: selectedTrack.id,
+        ),
+      ];
+    }
+
+    final tracks = _queue
+        .where((item) =>
+            !_blacklistedTrackIds.contains(item.id) &&
+            !_failedPlaybackTrackIds.contains(item.id))
+        .toList();
+    if (!tracks.any((item) => item.id == selectedTrack.id)) {
+      final insertAt = _queueIndex.clamp(0, tracks.length).toInt();
+      tracks.insert(insertAt, selectedTrack);
+    }
+
+    final sources = <AudioSource>[];
+    for (final item in tracks) {
+      final offlineMatches =
+          _offlineTracks.where((download) => download.track.id == item.id);
+      String? offlinePath;
+      if (offlineMatches.isNotEmpty) {
+        final candidate = offlineMatches.first.path;
+        if (await File(candidate).exists()) offlinePath = candidate;
+      }
+      sources.add(
+        offlinePath == null
+            ? UrlSource(item.audio, id: item.id)
+            : DeviceFileSource(offlinePath, id: item.id),
+      );
+    }
+    return sources;
+  }
+
+  Future<void> _syncNativeQueue() async {
+    final current = _currentTrack;
+    if (current == null || current.id.startsWith('radio:')) return;
+    final sources = await _buildNativeQueueSources(current);
+    if (!mounted || sources.isEmpty) return;
+    final currentIndex = sources.indexWhere((source) => source.id == current.id);
+    if (currentIndex < 0) return;
+    await _player.syncQueue(
+      sources,
+      currentIndex: currentIndex,
+      repeatOne: _repeatOne,
+      repeatAll: _repeatAll,
+    );
+  }
+
+  void _handleNativePlaylistTrackChanged(String? trackId) {
+    if (!mounted || trackId == null) return;
+    final queueIndex = _queue.indexWhere((item) => item.id == trackId);
+    if (queueIndex < 0) return;
+    final track = _queue[queueIndex];
+    if (_blacklistedTrackIds.contains(track.id) ||
+        _failedPlaybackTrackIds.contains(track.id)) {
+      _queueIndex = queueIndex;
+      unawaited(_playNext(excludedTrackIds: _failedPlaybackTrackIds));
+      return;
+    }
+    if (_currentTrack?.id == track.id) {
+      if (_queueIndex != queueIndex) {
+        setState(() => _queueIndex = queueIndex);
+        _schedulePlaybackSessionSave();
+      }
+      return;
+    }
+    setState(() {
+      _currentTrack = track;
+      _queueIndex = queueIndex;
+      _position = Duration.zero;
+      _positionNotifier.value = Duration.zero;
+      _duration = Duration.zero;
+    });
+    _updateArtworkTheme(track);
+    _recentTracks.removeWhere((item) => item.id == track.id);
+    _recentTracks.insert(0, track);
+    _playCount++;
+    _listeningHistory.insert(
+      0,
+      ListeningEvent(track: track, playedAt: DateTime.now()),
+    );
+    _refreshHomeMixes();
+    if (_listeningHistory.length > 500) {
+      _listeningHistory = _listeningHistory.take(500).toList();
+    }
+    unawaited(_saveRecent());
+    unawaited(_saveListeningHistory());
+    _schedulePlaybackSessionSave();
+  }
+
   Future<void> _playTrack(
     MusicTrack track, {
     bool resetQueue = true,
@@ -2596,21 +2705,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       // here only adds another native round-trip before every track/station.
       await _player.setVolume(_volumePercent / 100);
       if (!mounted || requestGeneration != _playbackRequestGeneration) return;
-      final isRadio = track.id.startsWith('radio:');
-      String? offlinePath;
-      if (!isRadio) {
-        final offlineMatches =
-            _offlineTracks.where((item) => item.track.id == track.id).toList();
-        offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
-      }
-      final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
+      final sources = await _buildNativeQueueSources(track);
       if (!mounted || requestGeneration != _playbackRequestGeneration) return;
-      final source = useOfflineFile
-          ? DeviceFileSource(offlinePath)
-          : UrlSource(track.audio, isLive: track.id.startsWith('radio:'));
-      // Radio streams go straight to the shared engine without a filesystem
-      // lookup; normal tracks still prefer a valid downloaded copy.
-      await _player.play(source);
+      final initialIndex = sources.indexWhere((source) => source.id == track.id);
+      if (initialIndex < 0) {
+        throw StateError('Selected track is missing from the native playback queue.');
+      }
+      await _player.playQueue(
+        sources,
+        initialIndex: initialIndex,
+        repeatOne: track.id.startsWith('radio:') ? false : _repeatOne,
+        repeatAll: track.id.startsWith('radio:') ? false : _repeatAll,
+      );
       if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       await _player.setPlaybackRate(_playbackRate);
       if (!mounted || requestGeneration != _playbackRequestGeneration) return;
@@ -2761,6 +2867,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (_queue.isEmpty) _queueIndex = -1;
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
   }
 
   void _reorderQueue(int oldIndex, int newIndex) {
@@ -2778,6 +2885,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
     });
     _schedulePlaybackSessionSave();
+    unawaited(_syncNativeQueue());
   }
 
   Future<void> _setPlaybackRate(double value) async {
