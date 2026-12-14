@@ -167,7 +167,7 @@ class AudioPlayer {
     final message = error.toString().toLowerCase();
     // Authentication, authorization, missing resources and unsupported
     // formats will not become healthy by repeating the same request.
-    if (RegExp(r'\\b(400|401|403|404|410)\\b').hasMatch(message) ||
+    if (RegExp(r'\b(400|401|403|404|410)\b').hasMatch(message) ||
         message.contains('unsupported') ||
         message.contains('invalid data') ||
         message.contains('unknown format')) {
