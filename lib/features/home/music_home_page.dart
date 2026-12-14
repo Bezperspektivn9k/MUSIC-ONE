@@ -2671,10 +2671,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _showMessage('Трек «${track.title}» недоступен. Пропускаем его и продолжаем очередь.');
     await _playNext(excludedTrackIds: _failedPlaybackTrackIds);
+    _schedulePlaybackSessionSave();
   }
 
   Future<void> _playNext({Set<String> excludedTrackIds = const <String>{}}) async {
     if (_queue.isEmpty) return;
+    // A track that failed during this queue run must not be retried by
+    // repeat-all or by a later manual skip. A new user-selected queue clears
+    // this set in _playTrack(resetQueue: true).
+    final unavailableTrackIds = <String>{
+      ..._failedPlaybackTrackIds,
+      ...excludedTrackIds,
+    };
     var next = _queueIndex + 1;
     var checked = 0;
     while (checked < _queue.length) {
@@ -2684,7 +2692,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       }
       final candidate = _queue[next];
       if (!_blacklistedTrackIds.contains(candidate.id) &&
-          !excludedTrackIds.contains(candidate.id)) {
+          !unavailableTrackIds.contains(candidate.id)) {
         _queueIndex = next;
         await _playTrack(candidate, resetQueue: false);
         return;
@@ -2718,7 +2726,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         }
       }
       final candidate = _queue[previous];
-      if (!_blacklistedTrackIds.contains(candidate.id)) {
+      if (!_blacklistedTrackIds.contains(candidate.id) &&
+          !_failedPlaybackTrackIds.contains(candidate.id)) {
         _queueIndex = previous;
         await _playTrack(candidate, resetQueue: false);
         return;
