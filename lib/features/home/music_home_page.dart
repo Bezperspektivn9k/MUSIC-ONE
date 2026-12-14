@@ -84,6 +84,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   final Set<String> _selectedPlaylistTrackIds = {};
   List<MusicTrack> _queue = [];
   final Set<String> _failedPlaybackTrackIds = <String>{};
+  int _playbackRequestGeneration = 0;
   List<MusicTrack> _personalRecommendations = [];
   List<MusicTrack> _dailyMix = [];
   List<MusicTrack> _monthlyMix = [];
@@ -2535,6 +2536,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _showMessage('Этот трек находится в чёрном списке.');
       return;
     }
+    final requestGeneration = ++_playbackRequestGeneration;
     if (recordPlay) {
       _recentTracks.removeWhere((item) => item.id == track.id);
       _recentTracks.insert(0, track);
@@ -2587,6 +2589,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       // Player.open replaces the current media itself; an explicit stop()
       // here only adds another native round-trip before every track/station.
       await _player.setVolume(_volumePercent / 100);
+      if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       final isRadio = track.id.startsWith('radio:');
       String? offlinePath;
       if (!isRadio) {
@@ -2595,15 +2598,19 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         offlinePath = offlineMatches.isEmpty ? null : offlineMatches.first.path;
       }
       final useOfflineFile = offlinePath != null && await File(offlinePath).exists();
+      if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       final source = useOfflineFile
           ? DeviceFileSource(offlinePath)
           : UrlSource(track.audio, isLive: track.id.startsWith('radio:'));
       // Radio streams go straight to the shared engine without a filesystem
       // lookup; normal tracks still prefer a valid downloaded copy.
       await _player.play(source);
+      if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       await _player.setPlaybackRate(_playbackRate);
+      if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       if (resumeAt > Duration.zero) {
         await _player.seek(resumeAt);
+        if (!mounted || requestGeneration != _playbackRequestGeneration) return;
         _position = resumeAt;
       _positionNotifier.value = resumeAt;
       }
@@ -2612,6 +2619,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _pendingResumePosition = Duration.zero;
       _schedulePlaybackSessionSave();
     } catch (error) {
+      if (!mounted || requestGeneration != _playbackRequestGeneration) return;
       if (track.id.startsWith('radio:')) {
         if (mounted) {
           setState(() {
