@@ -12,6 +12,8 @@ class MusicTrack {
   final String license;
   final String shareUrl;
   final int duration;
+  /// Position in the source album, when supplied by the catalogue.
+  final int trackNumber;
   final String downloadUrl;
   final bool downloadAllowed;
   final bool downloadPermissionKnown;
@@ -31,6 +33,7 @@ class MusicTrack {
     required this.license,
     required this.shareUrl,
     required this.duration,
+    this.trackNumber = 0,
     this.downloadUrl = '',
     this.downloadAllowed = false,
     this.downloadPermissionKnown = false,
@@ -70,6 +73,7 @@ class MusicTrack {
       license: json['license']?.toString() ?? '',
       shareUrl: permalink.isEmpty ? 'https://audius.co' : (permalink.startsWith('http') ? permalink : 'https://audius.co$permalink'),
       duration: duration is num ? duration.round() : int.tryParse(duration?.toString() ?? '') ?? 0,
+      trackNumber: int.tryParse((json['position'] ?? json['track_number'] ?? json['track_position'] ?? '').toString()) ?? 0,
       downloadAllowed: json['downloadable'] == true,
       downloadPermissionKnown: json.containsKey('downloadable'),
       source: 'audius',
@@ -100,6 +104,7 @@ class MusicTrack {
         license: json['license_ccurl']?.toString() ?? '',
         shareUrl: json['shareurl']?.toString() ?? '',
         duration: int.tryParse(json['duration']?.toString() ?? '') ?? 0,
+        trackNumber: int.tryParse((json['position'] ?? json['track_number'] ?? json['track_position'] ?? '').toString()) ?? 0,
         downloadUrl: json['audiodownload']?.toString() ?? '',
         downloadAllowed: json['audiodownload_allowed'] == true ||
             json['audiodownload_allowed']?.toString().toLowerCase() == 'true' ||
@@ -124,6 +129,7 @@ class MusicTrack {
         'license_ccurl': license,
         'shareurl': shareUrl,
         'duration': duration,
+        'position': trackNumber > 0 ? trackNumber : null,
         'audiodownload': downloadUrl,
         'audiodownload_allowed': downloadPermissionKnown ? downloadAllowed : null,
         'source': source,
