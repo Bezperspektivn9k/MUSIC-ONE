@@ -3732,7 +3732,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
         else if (_musicBrainzError != null)
           Padding(padding: const EdgeInsets.only(top: 10), child: Text(
-            'MusicBrainz временно недоступен: ' + _musicBrainzError!,
+            'MusicBrainz временно недоступен: $_musicBrainzError',
             style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
           ))
         else if (_musicBrainzReleaseMatches.isEmpty)
