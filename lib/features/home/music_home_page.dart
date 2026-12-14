@@ -2643,6 +2643,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     } else if (_playerState == PlayerState.paused) {
       await _player.resume();
     } else {
+      _failedPlaybackTrackIds.remove(_currentTrack!.id);
       await _playTrack(_currentTrack!, resetQueue: false);
     }
   }
@@ -2691,7 +2692,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       next++;
       checked++;
     }
-    _showMessage('В очереди остались только треки из чёрного списка.');
+    _showMessage('В очереди больше нет доступных треков для воспроизведения.');
   }
 
   Future<void> _playPrevious() async {
