@@ -3903,84 +3903,214 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     final tracks = _searchResults;
     final date = album.releaseDate.trim();
     final artist = album.artist.trim();
+    final matchedRelease = _musicBrainzReleaseMatches.isNotEmpty
+        ? _musicBrainzReleaseMatches.first
+        : null;
+    final releaseDate = matchedRelease?.firstReleaseDate.trim().isNotEmpty == true
+        ? matchedRelease!.firstReleaseDate.trim()
+        : date;
+    final releaseYear = releaseDate.length >= 4
+        ? releaseDate.substring(0, 4)
+        : '';
+    final releaseType = matchedRelease?.primaryType.trim().isNotEmpty == true
+        ? matchedRelease!.primaryType.trim()
+        : 'Альбом';
+    final secondaryTypes = matchedRelease?.secondaryTypes ?? const <String>[];
+
+    Widget albumArtwork(double size) => GestureDetector(
+      onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: album.image.isNotEmpty
+              ? Image.network(
+                  album.image,
+                  fit: BoxFit.cover,
+                  cacheWidth: 640,
+                  cacheHeight: 640,
+                  errorBuilder: (_, _, _) => _coverPlaceholder(),
+                )
+              : _coverPlaceholder(),
+        ),
+      ),
+    );
+
+    Widget albumDetails({required bool centered}) => Column(
+      crossAxisAlignment:
+          centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        Text(
+          album.id.isEmpty ? 'ОТДЕЛЬНЫЙ РЕЛИЗ' : releaseType.toUpperCase(),
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: TextStyle(
+            color: _accent,
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.6,
+          ),
+        ),
+        const SizedBox(height: 9),
+        Text(
+          album.name,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: const TextStyle(
+            fontSize: 27,
+            height: 1.08,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -.6,
+          ),
+        ),
+        if (artist.isNotEmpty) ...[
+          const SizedBox(height: 9),
+          InkWell(
+            onTap: () {
+              final matching = tracks.isNotEmpty ? tracks.first : null;
+              if (matching != null) {
+                _openArtistFromTrack(matching);
+              } else if (album.artistId.isNotEmpty) {
+                final artistInfo = MusicArtist(
+                  id: album.artistId,
+                  name: artist,
+                  image: '',
+                );
+                unawaited(_openCatalogTracks(
+                  () => _service.getArtistTracks(
+                    album.artistId,
+                    artistName: artist,
+                  ),
+                  artist,
+                  artist: artistInfo,
+                ));
+              }
+            },
+            child: Text(
+              artist,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              style: TextStyle(
+                color: _accent,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.underline,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 11),
+        Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            if (releaseYear.isNotEmpty)
+              _catalogMetadataChip(Icons.calendar_today_rounded, releaseYear),
+            _catalogMetadataChip(
+              Icons.music_note_rounded,
+              tracks.isEmpty
+                  ? 'Треки загружаются'
+                  : '${tracks.length} треков',
+            ),
+            ...secondaryTypes.take(2).map(
+              (type) => _catalogMetadataChip(Icons.label_outline_rounded, type),
+            ),
+          ],
+        ),
+        const SizedBox(height: 17),
+        Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton.icon(
+              onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Слушать'),
+            ),
+            OutlinedButton.icon(
+              onPressed: tracks.isEmpty
+                  ? null
+                  : () => _playCollection(tracks, shuffle: true),
+              icon: const Icon(Icons.shuffle_rounded),
+              label: const Text('Перемешать'),
+            ),
+          ],
+        ),
+      ],
+    );
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
-        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-          onPressed: _closeArtistPage,
-          icon: const Icon(Icons.arrow_back_rounded), label: const Text('Назад к каталогу'))),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [_accent.withValues(alpha: .28), const Color(0xFF10242D)]),
-            border: Border.all(color: _accent.withValues(alpha: .24))),
-          child: Column(children: [
-            GestureDetector(
-              onTap: album.image.isEmpty ? null : () => _showProfileImage(album.image),
-              child: ClipRRect(borderRadius: BorderRadius.circular(17), child: SizedBox(
-                width: 190, height: 190,
-                child: album.image.isNotEmpty
-                  ? Image.network(album.image, fit: BoxFit.cover,
-                    cacheWidth: 384,
-                    cacheHeight: 384,
-                      errorBuilder: (_, _, _) => _coverPlaceholder())
-                  : _coverPlaceholder())),
-            ),
-            const SizedBox(height: 17),
-            Text(album.id.isEmpty ? 'СИНГЛ / ОТДЕЛЬНЫЙ РЕЛИЗ' : 'АЛЬБОМ',
-              style: TextStyle(color: _accent, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.6)),
-            const SizedBox(height: 8),
-            Text(album.name, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-            if (artist.isNotEmpty) ...[
-              const SizedBox(height: 7),
-              InkWell(
-                onTap: () {
-                  final matching = tracks.isNotEmpty ? tracks.first : null;
-                  if (matching != null) {
-                    _openArtistFromTrack(matching);
-                  } else if (album.artistId.isNotEmpty) {
-                    final artistInfo = MusicArtist(
-                      id: album.artistId,
-                      name: artist,
-                      image: '',
-                    );
-                    unawaited(_openCatalogTracks(
-                      () => _service.getArtistTracks(album.artistId, artistName: artist),
-                      artist,
-                      artist: artistInfo,
-                    ));
-                  }
-                },
-                child: Text(artist, style: TextStyle(color: _accent, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Text(date.isNotEmpty ? 'Дата релиза: $date' : 'Дата релиза не указана в каталоге',
-              style: const TextStyle(color: Colors.white60, fontSize: 12)),
-            const SizedBox(height: 15),
-            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-              FilledButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks),
-                icon: const Icon(Icons.play_arrow_rounded), label: const Text('Слушать')),
-              OutlinedButton.icon(onPressed: tracks.isEmpty ? null : () => _playCollection(tracks, shuffle: true),
-                icon: const Icon(Icons.shuffle_rounded), label: const Text('Перемешать')),
-            ]),
-          ]),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _closeArtistPage,
+            icon: const Icon(Icons.arrow_back_rounded),
+            label: const Text('Назад к каталогу'),
+          ),
         ),
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 620;
+          return Container(
+            padding: EdgeInsets.all(wide ? 24 : 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  _accent.withValues(alpha: .28),
+                  const Color(0xFF10242D),
+                  const Color(0xFF171B24),
+                ],
+              ),
+              border: Border.all(color: _accent.withValues(alpha: .24)),
+            ),
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      albumArtwork(220),
+                      const SizedBox(width: 26),
+                      Expanded(child: albumDetails(centered: false)),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      albumArtwork(190),
+                      const SizedBox(height: 20),
+                      albumDetails(centered: true),
+                    ],
+                  ),
+          );
+        }),
         _musicBrainzAlbumSection(album),
         const SizedBox(height: 22),
-        Text('ТРЕКИ РЕЛИЗА · ${tracks.length}',
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        Text(
+          'ТРЕКИ РЕЛИЗА · ${tracks.length}',
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 10),
         if (_catalogLoading && tracks.isEmpty)
-          const Center(child: Padding(padding: EdgeInsets.all(25), child: CircularProgressIndicator()))
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(25),
+              child: CircularProgressIndicator(),
+            ),
+          )
         else if (_catalogError != null && tracks.isEmpty)
           _messageState('Не удалось загрузить релиз', _catalogError!)
         else if (tracks.isEmpty)
-          _messageState('Треков пока нет', 'Каталог не вернул композиции этого релиза.')
+          _messageState(
+            'Треков пока нет',
+            'Каталог не вернул композиции этого релиза. Метаданные альбома не означают, что аудио доступно для прослушивания.',
+          )
         else
           _trackContent(tracks, showCatalogHeader: false),
         if (album.shareUrl.trim().isNotEmpty) ...[
@@ -3990,6 +4120,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       ],
     );
   }
+
+  Widget _catalogMetadataChip(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: .07),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white.withValues(alpha: .09)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: Colors.white60),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _searchPage() {
     if (_catalogDetailArtist != null) return _artistPage(_catalogDetailArtist!);
