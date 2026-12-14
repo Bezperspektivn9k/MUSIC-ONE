@@ -79,6 +79,7 @@ class AudioPlayer {
   int _bufferingRecoveryAttempts = 0;
   Duration _lastProgressPosition = Duration.zero;
   int _playRequestGeneration = 0;
+  int _userPlaybackControlGeneration = 0;
   int _queueSyncGeneration = 0;
   List<AudioSource> _activeQueueSources = <AudioSource>[];
   int _activeQueueIndex = 0;
@@ -209,6 +210,35 @@ class AudioPlayer {
               return;
             }
             unawaited(_recoverNetworkSource(message));
+          }));
+          return;
+        }
+        if (_activeQueueSources.length > 1 && engine.state.playing) {
+          final requestGeneration = _playRequestGeneration;
+          final controlGeneration = _userPlaybackControlGeneration;
+          final sourceId = _activeQueueIndex >= 0 &&
+                  _activeQueueIndex < _activeQueueSources.length
+              ? _activeQueueSources[_activeQueueIndex].id
+              : null;
+          final position = engine.state.position;
+          unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
+            final currentSourceId = _activeQueueIndex >= 0 &&
+                    _activeQueueIndex < _activeQueueSources.length
+                ? _activeQueueSources[_activeQueueIndex].id
+                : null;
+            if (_disposed ||
+                requestGeneration != _playRequestGeneration ||
+                controlGeneration != _userPlaybackControlGeneration ||
+                sourceId != currentSourceId ||
+                engine.state.completed ||
+                engine.state.position != position) {
+              return;
+            }
+            _hasSource = false;
+            _isPlaying = false;
+            _isCompleted = false;
+            _emitState();
+            _emitError(message);
           }));
           return;
         }
@@ -754,11 +784,13 @@ class AudioPlayer {
   }
 
   Future<void> pause() async {
+    _userPlaybackControlGeneration++;
     final engine = _engine;
     if (engine != null) await engine.pause();
   }
 
   Future<void> resume() async {
+    _userPlaybackControlGeneration++;
     final engine = _engine;
     if (engine != null) await engine.play();
   }
