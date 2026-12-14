@@ -242,9 +242,13 @@ class AudioPlayer {
     _hasSource = false;
     _isCompleted = false;
     _isPlaying = false;
-    final engine = _engine;
-    if (engine != null) await engine.stop();
-    _emitState();
+    final pendingStop = _openQueue.then((_) async {
+      final engine = _engine;
+      if (engine != null) await engine.stop();
+      _emitState();
+    });
+    _openQueue = pendingStop.catchError((Object _) {});
+    await pendingStop;
   }
 
   Future<void> dispose() async {
