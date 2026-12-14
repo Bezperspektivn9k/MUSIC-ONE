@@ -639,17 +639,14 @@ class AudioPlayer {
       ).toInt();
       final currentId = _sourceIdForMedia(playlist.medias[playlistIndex]);
       final actualIndex = desiredIds.indexOf(currentId);
-      if (actualIndex >= 0) {
-        _activeQueueIndex = actualIndex;
-        final currentSource = desired[actualIndex];
-        _activeNetworkUrl =
-            currentSource is UrlSource ? currentSource.uri : null;
-        _isLiveStream =
-            currentSource is UrlSource && currentSource.isLive;
-        _liveUrl = _isLiveStream ? currentSource.uri : null;
-      } else {
-        _activeQueueIndex = currentIndex;
-      }
+      final resolvedIndex = actualIndex >= 0 ? actualIndex : currentIndex;
+      _activeQueueIndex = resolvedIndex;
+      final currentSource = desired[resolvedIndex];
+      _activeNetworkUrl =
+          currentSource is UrlSource ? currentSource.uri : null;
+      _isLiveStream =
+          currentSource is UrlSource && currentSource.isLive;
+      _liveUrl = _isLiveStream ? currentSource.uri : null;
       if (!_playlistTrackController.isClosed) {
         _playlistTrackController.add(currentId);
       }
