@@ -88,11 +88,52 @@ class _AccountPanelState extends State<AccountPanel> {
     try {
       await AccountService.updatePublicProfile(displayName: widget.displayName, bio: widget.bio);
       final restored = await AccountService.syncLocalData();
+      if (!mounted) return;
       _notify(restored
           ? 'Облачные данные загружены. Перезапусти приложение, чтобы обновить все экраны.'
           : 'Локальные данные сохранены в облаке. Их можно загрузить на другом устройстве.');
     } catch (error) {
-      _notify(AccountService.friendlyError(error), error: true);
+      if (error is LocalDataMigrationRequiredException) {
+        if (!mounted) return;
+        final migrate = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Перенести локальные данные?'),
+            content: const Text(
+              'На этом устройстве есть данные MUSIC ONE, которые ещё не привязаны к аккаунту. '
+              'Если они принадлежат другому человеку или другому аккаунту, выбери «Отмена». '
+              'Переносить их можно только если это твоя собственная медиатека.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Перенести мои данные'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (migrate == true) {
+          try {
+            await AccountService.claimLocalDataForCurrentUser();
+            final restored = await AccountService.syncLocalData();
+            if (!mounted) return;
+            _notify(restored
+                ? 'Облачные данные синхронизированы.'
+                : 'Твои локальные данные перенесены в облако.');
+          } catch (migrationError) {
+            _notify(AccountService.friendlyError(migrationError), error: true);
+          }
+        } else {
+          _notify('Перенос отменён. Данные не отправлялись в этот аккаунт.');
+        }
+      } else {
+        _notify(AccountService.friendlyError(error), error: true);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
