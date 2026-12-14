@@ -21,6 +21,7 @@ import '../../core/audio/volume_preference_store.dart';
 import '../../core/collections/music_collection_utils.dart';
 import '../../data/catalogue/jamendo_service.dart';
 import '../../data/catalogue/audius_service.dart';
+import '../../music_catalogue.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../../features/player/song_screen.dart';
 import '../../library_experience.dart';
@@ -40,7 +41,11 @@ class MusicHomePage extends StatefulWidget {
 
 class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
-  final AudiusService _audiusService = AudiusService();
+  late final MusicCatalogue _catalogue = MusicCatalogue(
+    jamendo: _service,
+    audius: AudiusService(),
+    jamendoFeatures: _service,
+  );
   final AudioPlayer _player = AudioPlayer();
   final OfflineDownloadService _offlineService = OfflineDownloadService();
   final TextEditingController _searchController = TextEditingController();
@@ -356,11 +361,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
   Future<void> _loadNewReleases() async {
     try {
-      final catalogResults = await Future.wait([
-        _service.getNewReleases().catchError((_) => <MusicTrack>[]),
-        _audiusService.getLatest().catchError((_) => <MusicTrack>[]),
-      ]);
-      final catalog = _combineCatalogTracks(catalogResults[0], catalogResults[1]);
+      final catalog = await _catalogue.getNewReleases();
       final listened = _listeningHistory.map((event) => event.track.id).toSet();
       final now = DateTime.now();
       final fresh = catalog.where((track) {
@@ -1552,11 +1553,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _error = null;
     });
     try {
-      final results = await Future.wait([
-        _service.getPopular().catchError((_) => <MusicTrack>[]),
-        _audiusService.getTrending().catchError((_) => <MusicTrack>[]),
-      ]);
-      final tracks = _combineCatalogTracks(results[0], results[1]);
+      final tracks = await _catalogue.getPopular();
       if (!mounted || requestId != _popularRequestId) return;
       if (tracks.isEmpty) throw Exception('Не удалось загрузить музыку из доступных каталогов.');
       setState(() {
@@ -2051,11 +2048,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _searchError = null;
     });
     try {
-      final results = await Future.wait([
-        _service.search(query.trim()).catchError((_) => <MusicTrack>[]),
-        _audiusService.search(query.trim()).catchError((_) => <MusicTrack>[]),
-      ]);
-      final tracks = _combineCatalogTracks(results[0], results[1]);
+      final tracks = await _catalogue.search(query.trim());
       if (!mounted || requestId != _searchRequestId) return;
       if (tracks.isEmpty) throw Exception('По этому запросу ничего не найдено в подключённых каталогах.');
       setState(() {
