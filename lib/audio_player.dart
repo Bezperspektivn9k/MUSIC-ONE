@@ -456,7 +456,8 @@ class AudioPlayer {
     final generation = _playRequestGeneration;
     final controlGeneration = _userPlaybackControlGeneration;
     final engine = _engine;
-    if (url == null || engine == null || _disposed || _userPaused) {
+    if (_disposed || _userPaused) return;
+    if (url == null || engine == null) {
       _emitError(originalError);
       return;
     }
@@ -504,8 +505,9 @@ class AudioPlayer {
               url != _activeNetworkUrl) {
             return;
           }
-          if (controlGeneration != _userPlaybackControlGeneration) {
-            if (!engine.state.playing) await engine.pause();
+          if (controlGeneration != _userPlaybackControlGeneration ||
+              _userPaused) {
+            if (_userPaused) await engine.pause();
             return;
           }
           if (!_isLiveStream && resumeAt > Duration.zero) {
@@ -580,8 +582,9 @@ class AudioPlayer {
             ),
             play: true,
           );
-          if (controlGeneration != _userPlaybackControlGeneration) {
-            if (!engine.state.playing) await engine.pause();
+          if (controlGeneration != _userPlaybackControlGeneration ||
+              _userPaused) {
+            if (_userPaused) await engine.pause();
             return;
           }
           await _applyRepeatMode(
@@ -626,6 +629,7 @@ class AudioPlayer {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
       _userPaused = false;
+      final controlGeneration = _userPlaybackControlGeneration;
       await _engineConfiguration;
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       _cancelBufferingWatchdog();
@@ -663,6 +667,10 @@ class AudioPlayer {
             repeatOne: repeatOne,
             repeatAll: repeatAll,
           );
+          if (controlGeneration != _userPlaybackControlGeneration &&
+              _userPaused) {
+            await engine.pause();
+          }
           lastError = null;
           break;
         } catch (error) {
