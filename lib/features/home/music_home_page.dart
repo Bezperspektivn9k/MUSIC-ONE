@@ -246,18 +246,10 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     _playlistTrackSubscription =
         _player.onPlaylistTrackChanged.listen(_handleNativePlaylistTrackChanged);
-    _completeSubscription = _player.onPlayerComplete.listen((_) async {
-      // Native playlist playback advances to the next item itself. Completion
-      // is handled here only for the sleep-after-current-track feature.
-      if (_currentTrack?.id.startsWith('radio:') ?? false) return;
-      if (!_sleepAfterCurrentTrack) return;
-      _sleepAfterCurrentTrack = false;
-      _sleepTimer?.cancel();
-      _sleepTimer = null;
-      if (mounted) setState(() => _sleepTimerEnd = null);
-      await _player.stop();
-      _showMessage('Таймер сна: воспроизведение остановлено после трека.');
-      await _savePlaybackSession();
+    _completeSubscription = _player.onPlayerComplete.listen((_) {
+      // The final item (and single-track repeat) may complete without a
+      // playlist-index change, so keep this fallback for the sleep timer.
+      unawaited(_stopAfterCurrentTrack());
     });
   }
 
@@ -2613,8 +2605,30 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _stopAfterCurrentTrack() async {
+    if (!_sleepAfterCurrentTrack ||
+        (_currentTrack?.id.startsWith('radio:') ?? false)) {
+      return;
+    }
+    _sleepAfterCurrentTrack = false;
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    if (mounted) setState(() => _sleepTimerEnd = null);
+    await _player.stop();
+    _showMessage('Таймер сна: воспроизведение остановлено после трека.');
+    await _savePlaybackSession();
+  }
+
   void _handleNativePlaylistTrackChanged(String? trackId) {
     if (!mounted || trackId == null) return;
+    if (_sleepAfterCurrentTrack &&
+        _currentTrack != null &&
+        _currentTrack!.id != trackId) {
+      // A native playlist transition is the per-track EOF signal. Stop at
+      // this boundary instead of waiting for the entire queue to finish.
+      unawaited(_stopAfterCurrentTrack());
+      return;
+    }
     final queueIndex = _queue.indexWhere((item) => item.id == trackId);
     if (queueIndex < 0) return;
     final track = _queue[queueIndex];
