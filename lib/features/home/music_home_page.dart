@@ -316,16 +316,6 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             return null;
           }
         }).whereType<MusicArtist>().toList();
-        final rawSavedAlbums = prefs.getString('music_one_saved_albums');
-        if (rawSavedAlbums != null) {
-          try {
-            _savedAlbums = (jsonDecode(rawSavedAlbums) as List<dynamic>)
-                .whereType<Map>()
-                .map((item) => MusicAlbum.fromJson(Map<String, dynamic>.from(item)))
-                .where((album) => album.id.isNotEmpty)
-                .toList();
-          } catch (_) { _savedAlbums = []; }
-        }
         final rawPlaylists = prefs.getString('music_one_playlists');
         if (rawPlaylists != null) {
           try {
@@ -2938,7 +2928,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                   errorBuilder: (_, _, _) => _coverPlaceholder()) : _coverPlaceholder())),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(track.trackNumber > 0 ? '${track.trackNumber}. ${track.title}' : track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
               ])),
             ]),
@@ -4093,6 +4083,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         ),
         if (albumGenres.isNotEmpty) ...[
           const SizedBox(height: 10),
+          Text('ЖАНРЫ ТРЕКОВ', textAlign: centered ? TextAlign.center : TextAlign.start,
+            style: const TextStyle(color: Colors.white38, fontSize: 8, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, alignment: centered ? WrapAlignment.center : WrapAlignment.start,
             children: albumGenres.take(5).map((genre) => _catalogMetadataChip(Icons.sell_outlined, genre)).toList()),
         ],
@@ -5861,7 +5854,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                       : _coverPlaceholder(),
                 ),
               ),
-              title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(track.trackNumber > 0 ? '${track.trackNumber}. ${track.title}' : track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: _trackMetadataLinks(track),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (_playlistSelectionMode &&
