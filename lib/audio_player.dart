@@ -180,7 +180,22 @@ class AudioPlayer {
         // request context; suppress ambiguous transition-time events.
         if (_openingMedia) return;
         if (_activeNetworkUrl != null && _hasSource) {
-          unawaited(_recoverNetworkSource(message));
+          final requestGeneration = _playRequestGeneration;
+          final failedUrl = _activeNetworkUrl;
+          unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
+            if (_disposed || requestGeneration != _playRequestGeneration ||
+                failedUrl != _activeNetworkUrl) {
+              return;
+            }
+            // mpv may report a failed prefetched item while the current song
+            // is still playing. Let playlist index changes settle first.
+            if (_activeQueueSources.length > 1 &&
+                engine.state.playing &&
+                !engine.state.buffering) {
+              return;
+            }
+            unawaited(_recoverNetworkSource(message));
+          }));
           return;
         }
         _hasSource = false;
