@@ -20,6 +20,7 @@ import '../../catalogue_tools.dart';
 import '../../core/audio/volume_preference_store.dart';
 import '../../core/collections/music_collection_utils.dart';
 import '../../data/catalogue/jamendo_service.dart';
+import '../../data/catalogue/audius_service.dart';
 import '../../domain/entities/catalog_entities.dart';
 import '../../features/player/song_screen.dart';
 import '../../library_experience.dart';
@@ -39,6 +40,7 @@ class MusicHomePage extends StatefulWidget {
 
 class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserver {
   final JamendoService _service = JamendoService();
+  final AudiusService _audiusService = AudiusService();
   final AudioPlayer _player = AudioPlayer();
   final OfflineDownloadService _offlineService = OfflineDownloadService();
   final TextEditingController _searchController = TextEditingController();
@@ -1546,8 +1548,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _error = null;
     });
     try {
-      final tracks = await _service.getPopular();
+      final results = await Future.wait([
+        _service.getPopular().catchError((_) => <MusicTrack>[]),
+        _audiusService.getTrending().catchError((_) => <MusicTrack>[]),
+      ]);
+      final tracks = _combineCatalogTracks(results[0], results[1]);
       if (!mounted || requestId != _popularRequestId) return;
+      if (tracks.isEmpty) throw Exception('Не удалось загрузить музыку из доступных каталогов.');
       setState(() {
         _popular = tracks;
         _loading = false;
@@ -1992,6 +1999,22 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     }
   }
 
+  List<MusicTrack> _combineCatalogTracks(
+    List<MusicTrack> jamendoTracks,
+    List<MusicTrack> audiusTracks,
+  ) {
+    final combined = <MusicTrack>[];
+    final seenIds = <String>{};
+    final seenVersions = <String>{};
+    for (final track in [...jamendoTracks, ...audiusTracks]) {
+      final id = track.id.trim();
+      final versionKey = '${track.title.trim().toLowerCase()}::${track.artist.trim().toLowerCase()}';
+      if (id.isEmpty || !seenIds.add(id) || !seenVersions.add(versionKey)) continue;
+      combined.add(track);
+    }
+    return combined;
+  }
+
   Future<void> _search(String query) async {
     if (_catalogDetailArtist != null || _catalogDetailAlbum != null) {
       setState(() {
@@ -2014,8 +2037,13 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _searchError = null;
     });
     try {
-      final tracks = await _service.search(query.trim());
+      final results = await Future.wait([
+        _service.search(query.trim()).catchError((_) => <MusicTrack>[]),
+        _audiusService.search(query.trim()).catchError((_) => <MusicTrack>[]),
+      ]);
+      final tracks = _combineCatalogTracks(results[0], results[1]);
       if (!mounted || requestId != _searchRequestId) return;
+      if (tracks.isEmpty) throw Exception('По этому запросу ничего не найдено в подключённых каталогах.');
       setState(() {
         _searchResults = tracks;
         _searching = false;
