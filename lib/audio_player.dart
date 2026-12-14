@@ -56,6 +56,7 @@ class AudioPlayer {
   bool _liveReconnectPending = false;
   int _liveGeneration = 0;
   String? _liveUrl;
+  String? _activeNetworkUrl;
   bool _disposed = false;
   bool _openingMedia = false;
   int _playRequestGeneration = 0;
@@ -101,6 +102,10 @@ class AudioPlayer {
         // The active open() future reports its own failure with the correct
         // request context; suppress ambiguous transition-time events.
         if (_openingMedia) return;
+        if (_activeNetworkUrl != null && _hasSource) {
+          unawaited(_recoverNetworkSource(message));
+          return;
+        }
         _hasSource = false;
         _isPlaying = false;
         _isCompleted = false;
@@ -158,6 +163,78 @@ class AudioPlayer {
         },
       );
 
+  bool _isRetryableNetworkError(Object error) {
+    final message = error.toString().toLowerCase();
+    // Authentication, authorization, missing resources and unsupported
+    // formats will not become healthy by repeating the same request.
+    if (RegExp(r'\\b(400|401|403|404|410)\\b').hasMatch(message) ||
+        message.contains('unsupported') ||
+        message.contains('invalid data') ||
+        message.contains('unknown format')) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _recoverNetworkSource(String originalError) async {
+    final url = _activeNetworkUrl;
+    final generation = _playRequestGeneration;
+    final engine = _engine;
+    if (url == null || engine == null || _disposed) {
+      if (!_errorController.isClosed) _errorController.add(originalError);
+      return;
+    }
+
+    final resumeAt = _isLiveStream ? Duration.zero : engine.state.position;
+    final pendingRecovery = _openQueue.then((_) async {
+      if (_disposed || generation != _playRequestGeneration ||
+          url != _activeNetworkUrl) {
+        return;
+      }
+      Object? lastError = originalError;
+      for (var attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 600 * (1 << (attempt - 1))),
+          );
+        }
+        if (_disposed || generation != _playRequestGeneration ||
+            url != _activeNetworkUrl) {
+          return;
+        }
+        try {
+          _openingMedia = true;
+          await engine.open(_mediaForUrl(url), play: true);
+          if (_disposed || generation != _playRequestGeneration ||
+              url != _activeNetworkUrl) {
+            return;
+          }
+          if (!_isLiveStream && resumeAt > Duration.zero) {
+            await engine.seek(resumeAt);
+          }
+          _isPlaying = true;
+          _isCompleted = false;
+          _emitState();
+          return;
+        } catch (error) {
+          lastError = error;
+          if (!_isRetryableNetworkError(error)) break;
+        } finally {
+          _openingMedia = false;
+        }
+      }
+      if (!_disposed && generation == _playRequestGeneration &&
+          !_errorController.isClosed) {
+        _hasSource = false;
+        _isPlaying = false;
+        _emitState();
+        _errorController.add('Network playback recovery failed: $lastError');
+      }
+    });
+    _openQueue = pendingRecovery.catchError((Object _) {});
+    await pendingRecovery;
+  }
+
   Future<void> _recoverLiveStream(
     media_kit.Player engine,
     String url,
@@ -189,6 +266,7 @@ class AudioPlayer {
       _liveReconnectPending = false;
       _isLiveStream = source is UrlSource && source.isLive;
       _liveUrl = _isLiveStream ? source.uri : null;
+      _activeNetworkUrl = source is UrlSource ? source.uri : null;
       _hasSource = true;
       _isCompleted = false;
       _isPlaying = false;
@@ -196,12 +274,30 @@ class AudioPlayer {
       final media = source is UrlSource
           ? _mediaForUrl(source.uri)
           : media_kit.Media(source.uri);
-      _openingMedia = true;
-      try {
-        await engine.open(media, play: true);
-      } finally {
-        _openingMedia = false;
+      Object? lastError;
+      final maxAttempts = source is UrlSource ? 3 : 1;
+      for (var attempt = 0; attempt < maxAttempts; attempt++) {
+        if (_disposed || requestGeneration != _playRequestGeneration) return;
+        if (attempt > 0) {
+          await Future<void>.delayed(
+            Duration(milliseconds: 500 * (1 << (attempt - 1))),
+          );
+        }
+        _openingMedia = true;
+        try {
+          await engine.open(media, play: true);
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (source is! UrlSource || !_isRetryableNetworkError(error)) {
+            rethrow;
+          }
+        } finally {
+          _openingMedia = false;
+        }
       }
+      if (lastError != null) throw lastError;
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       if (_isLiveStream && !_durationController.isClosed) {
         _durationController.add(Duration.zero);
@@ -238,6 +334,7 @@ class AudioPlayer {
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
+    _activeNetworkUrl = null;
     _liveReconnectPending = false;
     _hasSource = false;
     _isCompleted = false;
@@ -258,6 +355,7 @@ class AudioPlayer {
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
+    _activeNetworkUrl = null;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
