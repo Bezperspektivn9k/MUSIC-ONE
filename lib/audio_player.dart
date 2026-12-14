@@ -192,6 +192,17 @@ class AudioPlayer {
             if (_activeQueueSources.length > 1 &&
                 engine.state.playing &&
                 !engine.state.buffering) {
+              final position = engine.state.position;
+              unawaited(Future<void>.delayed(const Duration(seconds: 5), () {
+                if (_disposed ||
+                    requestGeneration != _playRequestGeneration ||
+                    failedUrl != _activeNetworkUrl) {
+                  return;
+                }
+                if (engine.state.position == position) {
+                  unawaited(_recoverNetworkSource(message));
+                }
+              }));
               return;
             }
             unawaited(_recoverNetworkSource(message));
