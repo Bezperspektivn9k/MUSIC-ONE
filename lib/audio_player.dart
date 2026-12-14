@@ -93,6 +93,29 @@ class AudioPlayer {
     initializeAudioEngine();
     final engine = media_kit.Player();
     _engine = engine;
+    final platform = engine.platform;
+    if (platform is media_kit.NativePlayer) {
+      // Configure mpv before initialization: keep the audio output alive
+      // across playlist entries and start opening the next URL in advance.
+      unawaited(
+        platform
+            .setProperty(
+              'gapless-audio',
+              'weak',
+              waitForInitialization: false,
+            )
+            .catchError((Object _) {}),
+      );
+      unawaited(
+        platform
+            .setProperty(
+              'prefetch-playlist',
+              'yes',
+              waitForInitialization: false,
+            )
+            .catchError((Object _) {}),
+      );
+    }
     _subscriptions
       ..add(engine.stream.playlist.listen((playlist) {
         final index = playlist.index;
