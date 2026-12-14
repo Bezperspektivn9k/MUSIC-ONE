@@ -2056,8 +2056,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const SizedBox(height: 14),
           LayoutBuilder(builder: (context, constraints) {
             const cardWidth = 148.0;
-            final columns = (constraints.maxWidth / cardWidth).floor().clamp(1, 8);
-            final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+            final columns =
+                (constraints.maxWidth / cardWidth).floor().clamp(1, 8).toInt();
+            final width =
+                ((constraints.maxWidth - (columns - 1) * 12) / columns)
+                    .toDouble();
             return Wrap(
               spacing: 12,
               runSpacing: 16,
