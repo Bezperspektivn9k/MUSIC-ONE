@@ -100,31 +100,24 @@ class AudioPlayer {
       // Configure mpv before initialization: keep the audio output alive
       // across playlist entries and start opening the next URL in advance.
       _engineConfiguration = () async {
-        try {
-          await platform.setProperty(
-            'gapless-audio',
-            'weak',
-            waitForInitialization: false,
-          );
-          await platform.setProperty(
-            'prefetch-playlist',
-            'yes',
-            waitForInitialization: false,
-          );
-          // Playlist loading in libmpv uses a URI list, so apply the common
+        final options = <String, String>{
+          'gapless-audio': 'weak',
+          'prefetch-playlist': 'yes',
+          // Playlist loading in libmpv uses a URI list, so apply common
           // request headers globally rather than relying on per-Media headers.
-          await platform.setProperty(
-            'user-agent',
-            'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
-            waitForInitialization: false,
-          );
-          await platform.setProperty(
-            'http-header-fields',
-            'Accept: */*',
-            waitForInitialization: false,
-          );
-        } catch (_) {
-          // Older bundled libmpv builds may not expose playlist prefetch.
+          'user-agent': 'Mozilla/5.0 (compatible; MUSIC-ONE/1.0)',
+          'http-header-fields': 'Accept: */*',
+        };
+        for (final option in options.entries) {
+          try {
+            await platform.setProperty(
+              option.key,
+              option.value,
+              waitForInitialization: false,
+            );
+          } catch (_) {
+            // Keep other playback configuration even if one option is absent.
+          }
         }
       }();
     }
