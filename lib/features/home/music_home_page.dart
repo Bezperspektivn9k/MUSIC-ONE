@@ -1914,11 +1914,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         backgroundColor: const Color(0xFF202027),
         title: const Text('Связать профили?'),
         content: Text(
-          'Подтверди, что "' + artist.name + '" и запись MusicBrainz "' +
-          candidate.name + '" — один и тот же исполнитель. ' +
-          (candidate.disambiguation.isEmpty ? '' : 'Уточнение: ' + candidate.disambiguation + '. ') +
-          (candidate.country.isEmpty ? '' : 'Страна: ' + candidate.country + '. ') +
-          'После подтверждения MUSIC ONE будет использовать этот ID для дискографии.',
+          `Подтверди, что "${artist.name}" и запись MusicBrainz "${candidate.name}" — один и тот же исполнитель. ${candidate.disambiguation.isEmpty ? '' : 'Уточнение: ${candidate.disambiguation}. '}${candidate.country.isEmpty ? '' : 'Страна: ${candidate.country}. '}После подтверждения MUSIC ONE будет использовать этот ID для дискографии.`,
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
@@ -1928,7 +1924,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
     if (accepted != true || !mounted || _catalogDetailArtist?.id != artist.id) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('music_one_artist_mbid:' + artist.id, candidate.id);
+    await prefs.setString('music_one_artist_mbid:${artist.id}', candidate.id);
     if (!mounted) return;
     final linked = MusicArtist(
       id: artist.id, name: artist.name, image: artist.image,
@@ -1990,7 +1986,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const Padding(padding: EdgeInsets.all(14), child: Center(child: CircularProgressIndicator()))
         else if (_musicBrainzError != null)
           Padding(padding: const EdgeInsets.only(top: 10), child: Text(
-            'MusicBrainz временно недоступен: ' + _musicBrainzError!,
+            'MusicBrainz временно недоступен: $_musicBrainzError',
             style: const TextStyle(color: Colors.orangeAccent, fontSize: 11),
           ))
         else if (!linked && _musicBrainzArtistMatches.isEmpty)
@@ -2006,7 +2002,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               if (candidate.disambiguation.isNotEmpty) candidate.disambiguation,
               if (candidate.country.isNotEmpty) candidate.country,
               if (candidate.type.isNotEmpty) candidate.type,
-              if (candidate.score != null) 'Совпадение ' + candidate.score.toString() + '%',
+              if (candidate.score != null) 'Совпадение ${candidate.score}%',
             ].join(' · '), style: const TextStyle(color: Colors.white54, fontSize: 10)),
             trailing: TextButton(
               onPressed: () => _confirmMusicBrainzArtistMatch(artist, candidate),
@@ -2033,7 +2029,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               tooltip: 'Открыть MusicBrainz',
               onPressed: () => _artistExternalLink(
                 'MusicBrainz',
-                'https://musicbrainz.org/release-group/' + release.id,
+                'https://musicbrainz.org/release-group/${release.id}',
               ),
               icon: const Icon(Icons.open_in_new_rounded, size: 17),
             ),
@@ -3648,7 +3644,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     });
     try {
       final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString('music_one_album_mbid:' + albumId) ?? '';
+      final saved = prefs.getString('music_one_album_mbid:$albumId') ?? '';
       if (saved.isNotEmpty) {
         final rows = await _musicBrainz.searchReleaseGroups(album.name, artist: album.artist);
         if (!mounted || _catalogDetailAlbum?.id != albumId) return;
@@ -3693,10 +3689,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         backgroundColor: const Color(0xFF202027),
         title: const Text('Связать релизы?'),
         content: Text(
-          'Подтверди, что "' + album.name + '" исполнителя "' + album.artist +
-          '" соответствует релизу "' + candidate.title + '". ' +
-          (candidate.firstReleaseDate.isEmpty ? '' : 'Дата: ' + candidate.firstReleaseDate + '. ') +
-          'Это свяжет метаданные, но не добавит аудиофайлы.',
+          `Подтверди, что "${album.name}" исполнителя "${album.artist}" соответствует релизу "${candidate.title}". ${candidate.firstReleaseDate.isEmpty ? '' : 'Дата: ${candidate.firstReleaseDate}. '}Это свяжет метаданные, но не добавит аудиофайлы.`,
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
@@ -3706,7 +3699,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     );
     if (accepted != true || !mounted || _catalogDetailAlbum?.id != album.id) return;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('music_one_album_mbid:' + album.id, candidate.id);
+    await prefs.setString('music_one_album_mbid:${album.id}', candidate.id);
     if (!mounted) return;
     setState(() {
       _catalogDetailAlbum = MusicAlbum(
