@@ -622,8 +622,10 @@ class AudioPlayer {
           _openingMedia = false;
         }
       }
-      if (!_disposed && generation == _liveGeneration &&
-          !_errorController.isClosed) {
+      if (!_disposed && generation == _liveGeneration) {
+        _hasSource = false;
+        _isPlaying = false;
+        _emitState();
         _emitError('Live radio reconnect failed: $lastError');
       }
     });
