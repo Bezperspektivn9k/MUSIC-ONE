@@ -26,6 +26,10 @@ This checklist covers the OBSIDIAN / SIGNAL reinvention and its Windows and Andr
 
 - [ ] Confirm the production Supabase project URL and publishable key are supplied through the documented build configuration.
 - [ ] Confirm Row Level Security is enabled and the user-data table policies are deployed.
+- [ ] Confirm `anon` and `PUBLIC` have no table grants on `public.user_data`; only `authenticated` has select/insert/update.
+- [ ] Test account isolation with two separate test accounts, including sign-out from A and sign-in to B on the same device.
+- [ ] Verify legacy unowned local data requires explicit migration confirmation and is never silently uploaded.
+- [ ] Configure production email confirmation, SMTP, password policy, leaked-password protection, and auth rate limits/CAPTCHA.
 - [ ] Never include a Supabase service-role key or other server secret in the client application.
 - [ ] Test cloud restore on a clean second installation; same-device sign-in is not sufficient to prove restore behavior.
 
