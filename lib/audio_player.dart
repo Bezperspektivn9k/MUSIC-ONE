@@ -21,6 +21,7 @@ class AudioPlayerError {
 sealed class AudioSource {
   const AudioSource();
   String get uri;
+  String? get id;
 }
 
 class DeviceFileSource extends AudioSource {
