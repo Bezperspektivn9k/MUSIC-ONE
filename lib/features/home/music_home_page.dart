@@ -2145,6 +2145,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
               shortUrl: details.shortUrl.trim().isNotEmpty
                   ? details.shortUrl
                   : selectedArtist.shortUrl,
+              musicBrainzId: _catalogDetailArtist?.musicBrainzId.isNotEmpty == true
+                  ? _catalogDetailArtist!.musicBrainzId
+                  : selectedArtist.musicBrainzId,
             );
           });
         } catch (_) {
