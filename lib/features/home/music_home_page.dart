@@ -3354,7 +3354,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             const SizedBox(height: 7),
             Text(artist.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
-            const Text('Музыкальный каталог · Jamendo', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            const Text('Открытый каталог · Jamendo + Audius', style: TextStyle(color: Colors.white54, fontSize: 12)),
             if (artist.website.trim().isNotEmpty || artist.shareUrl.trim().isNotEmpty || artist.shortUrl.trim().isNotEmpty) ...[
               const SizedBox(height: 13),
               Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
@@ -4460,7 +4460,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           _settingsGroup('О ПРИЛОЖЕНИИ', [
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.music_note_rounded, color: _accent), title: const Text('MUSIC ONE 2.21'), subtitle: const Text('Твоя музыкальная платформа')),
             ListTile(contentPadding: EdgeInsets.zero, leading: Icon(Icons.library_music_outlined, color: _accent), title: const Text('Каталог'), subtitle: const Text('Jamendo · треки, исполнители и альбомы')),
-            const Padding(padding: EdgeInsets.only(top: 5), child: Text('Каталог предоставляется Jamendo. Доступность отдельных треков и права на их использование определяются лицензией источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
+            const Padding(padding: EdgeInsets.only(top: 5), child: Text('В приложении доступны разные музыкальные каталоги. Доступность и условия использования каждой композиции определяются лицензией и правилами её источника. Экспорт плейлистов переносит список композиций, но не сами аудиофайлы.', style: TextStyle(color: Colors.white38, fontSize: 11))),
           ]),
         ],
       );
