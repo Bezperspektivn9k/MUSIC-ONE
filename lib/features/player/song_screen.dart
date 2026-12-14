@@ -270,6 +270,20 @@ class _SongScreenState extends State<SongScreen> {
   String _videoPreferenceKey(MusicTrack track) =>
       'music_one_youtube_video_${track.id}';
 
+  Future<WebViewController> _createYoutubeController(
+    String videoId, {
+    bool autoplay = false,
+  }) async {
+    final controller = WebViewController();
+    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await controller.setBackgroundColor(Colors.black);
+    final autoplayQuery = autoplay ? '&autoplay=1' : '';
+    await controller.loadRequest(Uri.parse(
+      'https://www.youtube.com/embed/$videoId?playsinline=1&controls=1&rel=0$autoplayQuery',
+    ));
+    return controller;
+  }
+
   Future<void> _loadVideoForCurrentTrack() async {
     final track = widget.getCurrentTrack();
     final prefs = await SharedPreferences.getInstance();
@@ -282,13 +296,17 @@ class _SongScreenState extends State<SongScreen> {
       await widget.onPlayPause();
     }
     WebViewController? controller;
-    if (savedVideoId.isNotEmpty) {
-      controller = WebViewController();
-      await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-      await controller.setBackgroundColor(Colors.black);
-      await controller.loadRequest(Uri.parse(
-        'https://www.youtube.com/embed/$savedVideoId?playsinline=1&controls=1&rel=0',
-      ));
+    try {
+      if (savedVideoId.isNotEmpty) {
+        controller = await _createYoutubeController(savedVideoId);
+      }
+    } catch (error) {
+      if (!mounted || widget.getCurrentTrack().id != track.id) return;
+      setState(() {
+        _videoLoading = false;
+        _videoError = 'Не удалось открыть видео: ${error.toString().replaceFirst('Exception: ', '')}';
+      });
+      return;
     }
     if (!mounted || widget.getCurrentTrack().id != track.id) return;
     setState(() {
@@ -353,12 +371,15 @@ class _SongScreenState extends State<SongScreen> {
     _youtubeController = null;
     _audioWasPlayingBeforeVideo = widget.isPlaying();
     if (_audioWasPlayingBeforeVideo) await widget.onPlayPause();
-    final controller = WebViewController();
-    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await controller.setBackgroundColor(Colors.black);
-    await controller.loadRequest(Uri.parse(
-      'https://www.youtube.com/embed/${match.videoId}?autoplay=1&playsinline=1&controls=1&rel=0',
-    ));
+    WebViewController controller;
+    try {
+      controller = await _createYoutubeController(match.videoId, autoplay: true);
+    } catch (error) {
+      if (mounted) setState(() {
+        _videoError = 'Не удалось открыть видео: ${error.toString().replaceFirst('Exception: ', '')}';
+      });
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_videoPreferenceKey(track), match.videoId);
     if (!mounted || widget.getCurrentTrack().id != track.id) {
