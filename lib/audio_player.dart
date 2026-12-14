@@ -54,6 +54,8 @@ class AudioPlayer {
       StreamController<Duration>.broadcast();
   final StreamController<void> _completeController =
       StreamController<void>.broadcast();
+  final StreamController<String?> _trackCompleteController =
+      StreamController<String?>.broadcast();
   final StreamController<String> _errorController =
       StreamController<String>.broadcast();
   final StreamController<String?> _playlistTrackController =
@@ -167,8 +169,18 @@ class AudioPlayer {
           }
           return;
         }
+        // A completion event from the previous media can arrive while a new
+        // playlist is being opened. Its identity is ambiguous in that window.
+        if (completed && _openingMedia) return;
         _isCompleted = completed;
         if (completed) {
+          final sourceId = _activeQueueIndex >= 0 &&
+                  _activeQueueIndex < _activeQueueSources.length
+              ? _activeQueueSources[_activeQueueIndex].id
+              : null;
+          if (!_trackCompleteController.isClosed) {
+            _trackCompleteController.add(sourceId);
+          }
           _isPlaying = false;
           _emitState();
           if (!_completeController.isClosed) _completeController.add(null);
@@ -306,6 +318,8 @@ class AudioPlayer {
   Stream<Duration> get onPositionChanged => _positionController.stream;
   Stream<Duration> get onDurationChanged => _durationController.stream;
   Stream<void> get onPlayerComplete => _completeController.stream;
+  Stream<String?> get onPlayerTrackComplete =>
+      _trackCompleteController.stream;
   Stream<String> get onPlayerError => _errorController.stream;
   Stream<String?> get onPlaylistTrackChanged => _playlistTrackController.stream;
   Stream<AudioPlayerError> get onPlayerSourceError =>
@@ -924,6 +938,7 @@ class AudioPlayer {
     await _positionController.close();
     await _durationController.close();
     await _completeController.close();
+    await _trackCompleteController.close();
     await _errorController.close();
     await _playlistTrackController.close();
     await _sourceErrorController.close();
