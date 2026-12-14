@@ -83,6 +83,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   bool _playlistSelectionMode = false;
   final Set<String> _selectedPlaylistTrackIds = {};
   List<MusicTrack> _queue = [];
+  final Set<String> _failedPlaybackTrackIds = <String>{};
   List<MusicTrack> _personalRecommendations = [];
   List<MusicTrack> _dailyMix = [];
   List<MusicTrack> _monthlyMix = [];
@@ -223,10 +224,9 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       if (mounted) setState(() => _duration = value);
     });
     _errorSubscription = _player.onPlayerError.listen((message) {
-      if (!mounted) return;
-      debugPrint('MUSIC ONE media engine error: $message');
-      setState(() => _playerState = PlayerState.stopped);
-      _showMessage('Не удалось воспроизвести аудио. Проверь ссылку или подключение и попробуй другой источник.');
+      final failedTrack = _currentTrack;
+      if (failedTrack == null || failedTrack.id.startsWith('radio:')) return;
+      unawaited(_handlePlaybackFailure(failedTrack, message));
     });
     _completeSubscription = _player.onPlayerComplete.listen((_) async {
       // A live radio stream must never advance the song queue or trigger
@@ -2548,6 +2548,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _saveListeningHistory();
     }
     if (resetQueue) {
+      _failedPlaybackTrackIds.clear();
       final activePlaylist = _activePlaylistName == '__favorites__'
           ? _favorites
           : _activePlaylistName == '__recent__'
@@ -2611,24 +2612,18 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
       _pendingResumePosition = Duration.zero;
       _schedulePlaybackSessionSave();
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _playerState = PlayerState.stopped;
-          _position = Duration.zero;
-          _positionNotifier.value = Duration.zero;
-          _duration = Duration.zero;
-        });
-        final details = error.toString();
-        debugPrint('MUSIC ONE playback error [${track.id}]: $details');
-        if (!track.id.startsWith('radio:')) {
-          _showMessage(details.contains('80072EE2') || details.contains('Failed to set source')
-              ? 'Не удалось подключиться к аудиосерверу. Он может быть временно недоступен — попробуй другую станцию или трек.'
-              : 'Не удалось воспроизвести аудио. Проверь подключение и попробуй ещё раз.');
+      if (track.id.startsWith('radio:')) {
+        if (mounted) {
+          setState(() {
+            _playerState = PlayerState.stopped;
+            _position = Duration.zero;
+            _positionNotifier.value = Duration.zero;
+            _duration = Duration.zero;
+          });
         }
+        rethrow;
       }
-      // Let the radio section try the station's original URL if its resolved
-      // redirect is stale or blocked by the stream host.
-      if (track.id.startsWith('radio:')) rethrow;
+      await _handlePlaybackFailure(track, error.toString());
     }
   }
 
@@ -2653,12 +2648,31 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
   }
 
   Future<void> _playQueueTrack(MusicTrack track) async {
+    _failedPlaybackTrackIds.remove(track.id);
     final index = _queue.indexWhere((item) => item.id == track.id);
     if (index >= 0) _queueIndex = index;
     await _playTrack(track, resetQueue: false);
   }
 
-  Future<void> _playNext() async {
+  Future<void> _handlePlaybackFailure(MusicTrack track, String details) async {
+    if (!mounted || track.id.startsWith('radio:') ||
+        _currentTrack?.id != track.id ||
+        !_failedPlaybackTrackIds.add(track.id)) {
+      return;
+    }
+
+    debugPrint('MUSIC ONE media engine error [${track.id}]: $details');
+    setState(() {
+      _playerState = PlayerState.stopped;
+      _position = Duration.zero;
+      _positionNotifier.value = Duration.zero;
+      _duration = Duration.zero;
+    });
+    _showMessage('Трек «${track.title}» недоступен. Пропускаем его и продолжаем очередь.');
+    await _playNext(excludedTrackIds: _failedPlaybackTrackIds);
+  }
+
+  Future<void> _playNext({Set<String> excludedTrackIds = const <String>{}}) async {
     if (_queue.isEmpty) return;
     var next = _queueIndex + 1;
     var checked = 0;
@@ -2668,7 +2682,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
         next = 0;
       }
       final candidate = _queue[next];
-      if (!_blacklistedTrackIds.contains(candidate.id)) {
+      if (!_blacklistedTrackIds.contains(candidate.id) &&
+          !excludedTrackIds.contains(candidate.id)) {
         _queueIndex = next;
         await _playTrack(candidate, resetQueue: false);
         return;
