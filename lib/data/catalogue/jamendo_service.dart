@@ -24,6 +24,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
   static const String _baseUrl = 'https://api.jamendo.com/v3.0/tracks/';
   static const String _apiRoot = 'https://api.jamendo.com/v3.0/';
 
+  @override
   Future<List<MusicTrack>> getPopular() => _request({
         'order': 'popularity_week',
         'limit': '30',
@@ -37,18 +38,21 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
   @override
   Future<List<MusicTrack>> getLatest() => getNewReleases();
 
+  @override
   Future<List<MusicTrack>> search(String query) => _request({
         'search': query,
         'limit': '40',
         'order': 'relevance',
       });
 
+  @override
   Future<List<MusicTrack>> getTracksByGenre(String genre) => _request({
         'tags': genre,
         'limit': '40',
         'boost': 'popularity_month',
       });
 
+  @override
   Future<List<MusicTrack>> getGenreRecommendations(List<String> genres) async {
     final batches = await Future.wait(
       genres.take(8).map((genre) async {
@@ -72,6 +76,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return collected.take(24).toList();
   }
 
+  @override
   Future<List<MusicTrack>> getArtistRecommendations(List<MusicArtist> artists) async {
     final collected = <MusicTrack>[];
     final seen = <String>{};
@@ -104,16 +109,19 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return collected;
   }
 
+  @override
   Future<List<MusicArtist>> searchArtists(String query) async {
     final rows = await _requestEndpoint('artists/', {'namesearch': query, 'limit': '30'});
     return rows.map(MusicArtist.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
+  @override
   Future<List<MusicAlbum>> searchAlbums(String query) async {
     final rows = await _requestEndpoint('albums/', {'namesearch': query, 'limit': '30', 'order': 'popularity_week'});
     return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
+  @override
   Future<MusicArtist?> getArtist(String id) async {
     if (id.trim().isEmpty) return null;
     final rows = await _requestEndpoint('artists/', {'id': id, 'limit': '1', 'hasimage': 'true'});
@@ -122,6 +130,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return artist.id.isEmpty ? null : artist;
   }
 
+  @override
   Future<MusicAlbum?> getAlbum(String id) async {
     if (id.trim().isEmpty) return null;
     final rows = await _requestEndpoint('albums/', {'id': id, 'limit': '1'});
@@ -130,6 +139,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return album.id.isEmpty ? null : album;
   }
 
+  @override
   Future<ArtistMusicInfo> getArtistMusicInfo(String id) async {
     final rows = await _requestEndpoint('artists/musicinfo/', {'id': id, 'limit': '1'});
     if (rows.isEmpty) return const ArtistMusicInfo(tags: [], description: '');
@@ -142,6 +152,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return ArtistMusicInfo(tags: tags, description: description);
   }
 
+  @override
   Future<List<MusicArtist>> getSimilarArtists(List<String> tags, String currentArtistId) async {
     final batches = await Future.wait(
       tags.take(3).map((tag) async {
@@ -171,6 +182,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return results;
   }
 
+  @override
   Future<List<MusicAlbum>> getArtistAlbums(String id) async {
     if (id.trim().isEmpty) return [];
     final rows = await _requestEndpoint('albums/', {
@@ -179,6 +191,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
     return rows.map(MusicAlbum.fromJson).where((item) => item.id.isNotEmpty).toList();
   }
 
+  @override
   Future<List<MusicTrack>> getArtistTracks(String id, {String artistName = ''}) async {
     if (id.trim().isEmpty) return [];
     final rows = await _requestEndpoint('artists/tracks/', {
@@ -198,6 +211,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
         .toList();
   }
 
+  @override
   Future<List<MusicTrack>> getAlbumTracks(String id) async {
     if (id.trim().isEmpty) return [];
     List<Map<String, dynamic>> rows;
