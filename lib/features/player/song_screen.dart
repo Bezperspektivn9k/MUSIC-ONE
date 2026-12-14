@@ -1221,7 +1221,7 @@ class _SongScreenState extends State<SongScreen> {
                         children: [
                           const Text('NOW PLAYING / 001', style: TextStyle(fontSize: 10, color: Color(0xFF858B95), letterSpacing: 2, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 3),
-                          Text('SIGNAL PLAYER', style: TextStyle(fontSize: 10, color: widget.accent, letterSpacing: 2.4, fontWeight: FontWeight.w900)),
+                          Text('MUSIC ONE PLAYER', style: TextStyle(fontSize: 10, color: widget.accent, letterSpacing: 2.4, fontWeight: FontWeight.w900)),
                         ],
                       ),
                       const Spacer(),
