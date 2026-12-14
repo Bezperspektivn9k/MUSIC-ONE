@@ -117,7 +117,6 @@ class _SongScreenState extends State<SongScreen> {
   YoutubePlayerController? _youtubeController;
   List<YouTubeVideoMatch> _videoResults = const <YouTubeVideoMatch>[];
   String _youtubeApiKey = '';
-  String? _activeVideoId;
   bool _videoLoading = false;
   String? _videoError;
   bool _audioWasPlayingBeforeVideo = false;
@@ -153,7 +152,6 @@ class _SongScreenState extends State<SongScreen> {
     if (trackChanged && _showVideo) {
       _youtubeController?.close();
       _youtubeController = null;
-      _activeVideoId = null;
       _audioWasPlayingBeforeVideo = false;
       _loadVideoForCurrentTrack();
     }
@@ -203,7 +201,6 @@ class _SongScreenState extends State<SongScreen> {
         _videoApiKeyController.text = _youtubeApiKey;
       });
       if (_showLyrics) _loadLyrics();
-      if (_showVideo) _loadVideoForCurrentTrack();
       if (_showVideo) _loadVideoForCurrentTrack();
     } catch (_) {}
   }
@@ -281,6 +278,10 @@ class _SongScreenState extends State<SongScreen> {
     final savedVideoId = prefs.getString(_videoPreferenceKey(track)) ?? '';
     if (!mounted || widget.getCurrentTrack().id != track.id) return;
     _youtubeController?.close();
+    if (savedVideoId.isNotEmpty && widget.isPlaying()) {
+      _audioWasPlayingBeforeVideo = true;
+      await widget.onPlayPause();
+    }
     final controller = savedVideoId.isEmpty
         ? null
         : YoutubePlayerController.fromVideoId(
@@ -291,7 +292,6 @@ class _SongScreenState extends State<SongScreen> {
     setState(() {
       _youtubeApiKey = apiKey;
       _videoApiKeyController.text = apiKey;
-      _activeVideoId = savedVideoId.isEmpty ? null : savedVideoId;
       _youtubeController = controller;
       _videoResults = const <YouTubeVideoMatch>[];
       _videoError = null;
@@ -364,7 +364,6 @@ class _SongScreenState extends State<SongScreen> {
     }
     setState(() {
       _youtubeController = controller;
-      _activeVideoId = match.videoId;
       _videoResults = const <YouTubeVideoMatch>[];
       _videoError = null;
     });
@@ -380,7 +379,6 @@ class _SongScreenState extends State<SongScreen> {
       if (mounted) {
         setState(() {
           _youtubeController = null;
-          _activeVideoId = null;
         });
       }
       if (_audioWasPlayingBeforeVideo && !widget.isPlaying()) {
@@ -414,7 +412,6 @@ class _SongScreenState extends State<SongScreen> {
                 _youtubeController?.close();
                 if (mounted) setState(() {
                   _youtubeController = null;
-                  _activeVideoId = null;
                   _videoResults = const <YouTubeVideoMatch>[];
                 });
               },
@@ -1124,6 +1121,37 @@ class _SongScreenState extends State<SongScreen> {
     );
   }
 
+  Widget _queueSection() {
+    return _panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.queue_music_rounded, color: Color(0xFFFFD34E), size: 19),
+                    SizedBox(width: 9),
+                    Text('Далее в очереди', style: TextStyle(fontSize: 15, letterSpacing: .2, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Очистить очередь',
+                visualDensity: VisualDensity.compact,
+                onPressed: widget.onClearQueue,
+                icon: const Icon(Icons.clear_all_rounded, color: Color(0xFF858B95), size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _queuePanel(),
+        ],
+      ),
+    );
+  }
+
   Widget _panel({required Widget child, EdgeInsets padding = const EdgeInsets.all(18)}) {
     return Container(
       padding: padding,
@@ -1233,7 +1261,7 @@ class _SongScreenState extends State<SongScreen> {
                                             ],
                                             if (_showQueue) ...[
                                               const SizedBox(height: 14),
-                                              _panel(child: _queuePanel()),
+                                              _queueSection(),
                                             ],
                                           ],
                                         ),
