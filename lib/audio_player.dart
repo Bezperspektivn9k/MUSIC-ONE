@@ -59,6 +59,8 @@ class AudioPlayer {
   String? _activeNetworkUrl;
   bool _disposed = false;
   bool _openingMedia = false;
+  Timer? _bufferingWatchdog;
+  int _bufferingRecoveryAttempts = 0;
   int _playRequestGeneration = 0;
   Future<void> _openQueue = Future<void>.value();
   double _volume = 100;
@@ -112,8 +114,20 @@ class AudioPlayer {
         _emitState();
         if (!_errorController.isClosed) _errorController.add(message);
       }))
+      ..add(engine.stream.buffering.listen((buffering) {
+        if (!buffering) {
+          _bufferingWatchdog?.cancel();
+          _bufferingWatchdog = null;
+          _bufferingRecoveryAttempts = 0;
+        } else if (_activeNetworkUrl != null && _hasSource) {
+          _scheduleBufferingWatchdog(engine);
+        }
+      }))
       ..add(engine.stream.position.listen((value) {
         if (!_positionController.isClosed) _positionController.add(value);
+        if (engine.state.buffering && _activeNetworkUrl != null) {
+          _scheduleBufferingWatchdog(engine);
+        }
       }))
       ..add(engine.stream.duration.listen((value) {
         if (!_durationController.isClosed) {
@@ -162,6 +176,35 @@ class AudioPlayer {
           'Accept': '*/*',
         },
       );
+
+  void _scheduleBufferingWatchdog(media_kit.Player engine) {
+    if (_bufferingRecoveryAttempts >= 2 || _disposed) return;
+    _bufferingWatchdog?.cancel();
+    final generation = _playRequestGeneration;
+    final url = _activeNetworkUrl;
+    final position = engine.state.position;
+    _bufferingWatchdog = Timer(const Duration(seconds: 15), () {
+      if (_disposed || generation != _playRequestGeneration ||
+          url == null || url != _activeNetworkUrl ||
+          !engine.state.buffering) {
+        return;
+      }
+      if (engine.state.position != position) {
+        _scheduleBufferingWatchdog(engine);
+        return;
+      }
+      _bufferingRecoveryAttempts++;
+      unawaited(_recoverNetworkSource(
+        'Network stream stopped advancing while buffering',
+      ));
+    });
+  }
+
+  void _cancelBufferingWatchdog() {
+    _bufferingWatchdog?.cancel();
+    _bufferingWatchdog = null;
+    _bufferingRecoveryAttempts = 0;
+  }
 
   bool _isRetryableNetworkError(Object error) {
     final message = error.toString().toLowerCase();
@@ -262,6 +305,7 @@ class AudioPlayer {
     final pendingOpen = _openQueue.then((_) async {
       if (_disposed || requestGeneration != _playRequestGeneration) return;
       final engine = _ensureEngine();
+      _cancelBufferingWatchdog();
       _liveGeneration++;
       _liveReconnectPending = false;
       _isLiveStream = source is UrlSource && source.isLive;
@@ -331,6 +375,7 @@ class AudioPlayer {
 
   Future<void> stop() async {
     _playRequestGeneration++;
+    _cancelBufferingWatchdog();
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
@@ -352,6 +397,7 @@ class AudioPlayer {
     if (_disposed) return;
     _disposed = true;
     _playRequestGeneration++;
+    _cancelBufferingWatchdog();
     _liveGeneration++;
     _isLiveStream = false;
     _liveUrl = null;
