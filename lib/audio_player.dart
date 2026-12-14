@@ -136,19 +136,18 @@ class AudioPlayer {
           trackId = _sourceIdForMedia(playlist.medias[index]);
         }
         if (trackId != null) {
-          AudioSource? source;
           final sourceIndex = _activeQueueSources.indexWhere(
             (item) => item.id == trackId,
           );
           if (sourceIndex >= 0) {
             _activeQueueIndex = sourceIndex;
-            source = _activeQueueSources[sourceIndex];
-          }
-          _activeNetworkUrl = source is UrlSource ? source.uri : null;
-          _isLiveStream = source is UrlSource && source.isLive;
-          _liveUrl = _isLiveStream ? source.uri : null;
-          if (_isLiveStream && !_durationController.isClosed) {
-            _durationController.add(Duration.zero);
+            final source = _activeQueueSources[sourceIndex];
+            _activeNetworkUrl = source is UrlSource ? source.uri : null;
+            _isLiveStream = source is UrlSource && source.isLive;
+            _liveUrl = _isLiveStream ? source.uri : null;
+            if (_isLiveStream && !_durationController.isClosed) {
+              _durationController.add(Duration.zero);
+            }
           }
         }
         if (!_playlistTrackController.isClosed) {
