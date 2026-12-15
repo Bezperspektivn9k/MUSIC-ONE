@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -59,9 +59,11 @@ class MusicBrainzReleaseGroup {
     if (credits is List) {
       for (final credit in credits) {
         if (credit is Map && credit['artist'] is Map) {
-          artists.add(MusicBrainzArtist.fromJson(
-            Map<String, dynamic>.from(credit['artist'] as Map),
-          ));
+          artists.add(
+            MusicBrainzArtist.fromJson(
+              Map<String, dynamic>.from(credit['artist'] as Map),
+            ),
+          );
         }
       }
     }
@@ -156,9 +158,10 @@ class MusicBrainzService {
 
   MusicBrainzService({
     http.Client? client,
-    this._minimumRequestInterval = _minimumInterval,
+    Duration minimumRequestInterval = _minimumInterval,
     DateTime Function()? now,
   })  : _client = client ?? http.Client(),
+        _minimumRequestInterval = minimumRequestInterval,
         _now = now ?? DateTime.now;
 
   Future<List<MusicBrainzArtist>> searchArtists(String query) async {
@@ -169,7 +172,9 @@ class MusicBrainzService {
     if (rows is! List) return const [];
     return rows
         .whereType<Map>()
-        .map((row) => MusicBrainzArtist.fromJson(Map<String, dynamic>.from(row)))
+        .map(
+          (row) => MusicBrainzArtist.fromJson(Map<String, dynamic>.from(row)),
+        )
         .where((artist) => artist.id.isNotEmpty && artist.name.isNotEmpty)
         .toList(growable: false);
   }
@@ -188,9 +193,10 @@ class MusicBrainzService {
     if (rows is! List) return const [];
     return rows
         .whereType<Map>()
-        .map((row) => MusicBrainzReleaseGroup.fromJson(
-              Map<String, dynamic>.from(row),
-            ))
+        .map(
+          (row) =>
+              MusicBrainzReleaseGroup.fromJson(Map<String, dynamic>.from(row)),
+        )
         .where((release) => release.id.isNotEmpty && release.title.isNotEmpty)
         .toList(growable: false);
   }
@@ -238,10 +244,8 @@ class MusicBrainzService {
     String resource,
     Map<String, String> parameters,
   ) async {
-    final uri = Uri.parse('$_root$resource/').replace(queryParameters: {
-      ...parameters,
-      'fmt': 'json',
-    });
+    final uri = Uri.parse('$_root$resource/')
+        .replace(queryParameters: {...parameters, 'fmt': 'json'});
     final key = uri.toString();
     final cached = _cache[key];
     if (cached != null) {
@@ -283,10 +287,7 @@ class MusicBrainzService {
             throw const FormatException('Invalid MusicBrainz response');
           }
           final value = Map<String, dynamic>.from(decoded);
-          _cache[key] = _CachedResponse(
-            value,
-            _now().add(_cacheDuration),
-          );
+          _cache[key] = _CachedResponse(value, _now().add(_cacheDuration));
           _pruneCache();
           return value;
         }
@@ -362,5 +363,3 @@ class _CachedResponse {
   final DateTime expiresAt;
   const _CachedResponse(this.value, this.expiresAt);
 }
-
-
