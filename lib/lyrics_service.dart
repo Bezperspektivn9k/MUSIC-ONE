@@ -73,30 +73,29 @@ class TrackLyrics {
   });
 
   factory TrackLyrics.fromJson(Map<String, dynamic> json) => TrackLyrics(
-        trackName: json['trackName']?.toString() ?? json['name']?.toString() ?? '',
-        artistName: json['artistName']?.toString() ?? '',
-        albumName: json['albumName']?.toString() ?? '',
-        instrumental: json['instrumental'] == true,
-        plainLyrics: json['plainLyrics']?.toString() ?? '',
-        syncedLyrics: json['syncedLyrics']?.toString() ?? '',
-      );
+    trackName: json['trackName']?.toString() ?? json['name']?.toString() ?? '',
+    artistName: json['artistName']?.toString() ?? '',
+    albumName: json['albumName']?.toString() ?? '',
+    instrumental: json['instrumental'] == true,
+    plainLyrics: json['plainLyrics']?.toString() ?? '',
+    syncedLyrics: json['syncedLyrics']?.toString() ?? '',
+  );
 
   Map<String, dynamic> toJson() => {
-        'trackName': trackName,
-        'artistName': artistName,
-        'albumName': albumName,
-        'instrumental': instrumental,
-        'plainLyrics': plainLyrics,
-        'syncedLyrics': syncedLyrics,
-      };
+    'trackName': trackName,
+    'artistName': artistName,
+    'albumName': albumName,
+    'instrumental': instrumental,
+    'plainLyrics': plainLyrics,
+    'syncedLyrics': syncedLyrics,
+  };
 
   List<LyricsLine> get timedLines => parseSyncedLyrics(syncedLyrics);
 }
 
 List<LyricsLine> parseSyncedLyrics(String source) {
   final result = <LyricsLine>[];
-  final timestampPattern =
-      RegExp(r'\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]');
+  final timestampPattern = RegExp(r'\[(\d{2}):(\d{2})(?:\.(\d{1,3}))?\]');
   for (final rawLine in source.split('\n')) {
     final matches = timestampPattern.allMatches(rawLine).toList();
     if (matches.isEmpty) continue;
@@ -112,14 +111,16 @@ List<LyricsLine> parseSyncedLyrics(String source) {
       final seconds = int.tryParse(match.group(2) ?? '') ?? 0;
       final fraction = (match.group(3) ?? '0').padRight(3, '0');
       final milliseconds = int.tryParse(fraction) ?? 0;
-      result.add(LyricsLine(
-        timestamp: Duration(
-          minutes: minutes,
-          seconds: seconds,
-          milliseconds: milliseconds,
+      result.add(
+        LyricsLine(
+          timestamp: Duration(
+            minutes: minutes,
+            seconds: seconds,
+            milliseconds: milliseconds,
+          ),
+          text: text,
         ),
-        text: text,
-      ));
+      );
     }
   }
   result.sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -166,8 +167,8 @@ int activeLyricsCharacterIndex(
   final end = lineIndex + 1 < lines.length
       ? lines[lineIndex + 1].timestamp
       : trackDuration > start
-          ? trackDuration
-          : start + Duration(seconds: runeCount < 32 ? 4 : (runeCount / 8).ceil());
+      ? trackDuration
+      : start + Duration(seconds: runeCount < 32 ? 4 : (runeCount / 8).ceil());
   final spanMicros = (end - start).inMicroseconds;
   if (spanMicros <= 0) return 0;
 
@@ -180,7 +181,8 @@ class LyricsService {
   static const _baseUrl = 'https://lrclib.net/api';
   static const _cachePrefix = 'music_one_lyrics_cache_';
   static final http.Client _client = http.Client();
-  static const _userAgent = 'MUSIC ONE/2.3 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
+  static const _userAgent =
+      'MUSIC ONE/2.3 (https://github.com/Bezperspektivn9k/MUSIC-ONE)';
 
   Future<void> _pruneCache(SharedPreferences prefs) async {
     final cache = <String, String>{};
@@ -204,7 +206,9 @@ class LyricsService {
     final cleanArtist = artist.trim();
     if (cleanTitle.isEmpty || cleanArtist.isEmpty) return null;
 
-    final cacheKey = Uri.encodeComponent('$cleanTitle|$cleanArtist|$album|$durationSeconds');
+    final cacheKey = Uri.encodeComponent(
+      '$cleanTitle|$cleanArtist|$album|$durationSeconds',
+    );
     SharedPreferences? prefs;
     try {
       prefs = await SharedPreferences.getInstance();
@@ -217,7 +221,9 @@ class LyricsService {
         final record = Map<String, dynamic>.from(jsonDecode(cached) as Map);
         final savedAt = DateTime.tryParse(record['savedAt']?.toString() ?? '');
         final notFound = record['notFound'] == true;
-        final maxAge = notFound ? const Duration(days: 1) : const Duration(days: 30);
+        final maxAge = notFound
+            ? const Duration(days: 1)
+            : const Duration(days: 30);
         if (savedAt != null && DateTime.now().difference(savedAt) < maxAge) {
           if (notFound) return null;
           final data = record['lyrics'];
@@ -242,7 +248,11 @@ class LyricsService {
         'duration': durationSeconds.toString(),
       };
       final response = await _client
-          .get(Uri.parse('$_baseUrl/get').replace(queryParameters: exactParameters), headers: headers)
+          .get(
+            Uri.parse('$_baseUrl/get')
+                .replace(queryParameters: exactParameters),
+            headers: headers,
+          )
           .timeout(const Duration(seconds: 12));
       if (response.statusCode == 200) {
         final candidate = _decodeLyrics(response.body);
@@ -289,7 +299,10 @@ class LyricsService {
       if (album.trim().isNotEmpty) 'album_name': album.trim(),
     };
     final response = await _client
-        .get(Uri.parse('$_baseUrl/search').replace(queryParameters: parameters), headers: headers)
+        .get(
+          Uri.parse('$_baseUrl/search').replace(queryParameters: parameters),
+          headers: headers,
+        )
         .timeout(const Duration(seconds: 12));
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
@@ -300,8 +313,14 @@ class LyricsService {
     for (final item in decoded) {
       if (item is! Map) continue;
       final record = Map<String, dynamic>.from(item);
-      if (_normalize(record['trackName']?.toString() ?? record['name']?.toString() ?? '') == _normalize(title) &&
-          _normalize(record['artistName']?.toString() ?? '') == _normalize(artist)) {
+      if (_normalize(
+                record['trackName']?.toString() ??
+                    record['name']?.toString() ??
+                    '',
+              ) ==
+              _normalize(title) &&
+          _normalize(record['artistName']?.toString() ?? '') ==
+              _normalize(artist)) {
         return TrackLyrics.fromJson(record);
       }
     }
@@ -314,7 +333,8 @@ class LyricsService {
     return TrackLyrics.fromJson(Map<String, dynamic>.from(decoded));
   }
 
-  String _normalize(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+  String _normalize(String value) => value.toLowerCase().replaceAll(
+    RegExp(r'[^\p{L}\p{N}]', unicode: true),
+    '',
+  );
 }

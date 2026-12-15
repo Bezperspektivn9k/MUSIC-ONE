@@ -6194,6 +6194,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 1040;
       final radio = track.id.startsWith('radio:');
+      final volumeSliderWidth =
+          (constraints.maxWidth * 0.20).clamp(110.0, 220.0);
       final artwork = ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox(
@@ -6327,18 +6329,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
       final playbackControls = Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           IconButton(
             tooltip: 'Предыдущий трек',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _playPrevious,
             icon: const Icon(Icons.skip_previous_rounded, size: 21),
           ),
           IconButton(
             tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _togglePlayback,
-            iconSize: 30,
+            iconSize: 24,
             color: const Color(0xFFFFD34E),
             icon: Icon(_isPlaying
                 ? Icons.pause_circle_filled_rounded
@@ -6347,6 +6354,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           IconButton(
             tooltip: 'Следующий трек',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _playNext,
             icon: const Icon(Icons.skip_next_rounded, size: 21),
           ),
@@ -6359,7 +6368,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const Icon(Icons.volume_down_rounded,
               size: 17, color: Color(0xFF858B95)),
           SizedBox(
-            width: wide ? 148 : 112,
+            width: volumeSliderWidth,
             child: Slider(
               min: 0,
               max: 100,
@@ -6481,16 +6490,17 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         ),
                       ],
                     ),
-                    if (!radio)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: progressControl(),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: progressControl(),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: volumeControl,
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: progressControl(),
+                    ),
                   ],
                 ),
         ),

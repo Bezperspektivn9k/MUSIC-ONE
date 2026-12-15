@@ -39,8 +39,8 @@ class YouTubeVideoService {
   final Map<String, Future<List<YouTubeVideoMatch>>> _inFlight = {};
 
   YouTubeVideoService({http.Client? client})
-      : _client = client ?? _sharedClient,
-        _ownsClient = client != null;
+    : _client = client ?? _sharedClient,
+      _ownsClient = client != null;
 
   Future<List<YouTubeVideoMatch>> search({
     required String query,
@@ -94,7 +94,9 @@ class YouTubeVideoService {
       'q': query,
       'key': apiKey,
     });
-    final response = await _client.get(uri).timeout(const Duration(seconds: 18));
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 18));
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (response.statusCode != 200) {
       final error = decoded is Map ? decoded['error'] : null;
@@ -105,27 +107,33 @@ class YouTubeVideoService {
       throw const FormatException('Неожиданный ответ YouTube API');
     }
 
-    return (decoded['items'] as List).whereType<Map>().map((item) {
-      final id = item['id'] is Map ? item['id']['videoId']?.toString() ?? '' : '';
-      final snippet = item['snippet'] is Map
-          ? Map<String, dynamic>.from(item['snippet'] as Map)
-          : <String, dynamic>{};
-      final thumbnails = snippet['thumbnails'] is Map
-          ? Map<String, dynamic>.from(snippet['thumbnails'] as Map)
-          : <String, dynamic>{};
-      final medium = thumbnails['medium'] is Map
-          ? Map<String, dynamic>.from(thumbnails['medium'] as Map)
-          : <String, dynamic>{};
-      final high = thumbnails['high'] is Map
-          ? Map<String, dynamic>.from(thumbnails['high'] as Map)
-          : <String, dynamic>{};
-      return YouTubeVideoMatch(
-        videoId: id,
-        title: snippet['title']?.toString() ?? '',
-        channel: snippet['channelTitle']?.toString() ?? '',
-        thumbnailUrl: (high['url'] ?? medium['url'] ?? '').toString(),
-      );
-    }).where((match) => match.videoId.isNotEmpty).toList(growable: false);
+    return (decoded['items'] as List)
+        .whereType<Map>()
+        .map((item) {
+          final id = item['id'] is Map
+              ? item['id']['videoId']?.toString() ?? ''
+              : '';
+          final snippet = item['snippet'] is Map
+              ? Map<String, dynamic>.from(item['snippet'] as Map)
+              : <String, dynamic>{};
+          final thumbnails = snippet['thumbnails'] is Map
+              ? Map<String, dynamic>.from(snippet['thumbnails'] as Map)
+              : <String, dynamic>{};
+          final medium = thumbnails['medium'] is Map
+              ? Map<String, dynamic>.from(thumbnails['medium'] as Map)
+              : <String, dynamic>{};
+          final high = thumbnails['high'] is Map
+              ? Map<String, dynamic>.from(thumbnails['high'] as Map)
+              : <String, dynamic>{};
+          return YouTubeVideoMatch(
+            videoId: id,
+            title: snippet['title']?.toString() ?? '',
+            channel: snippet['channelTitle']?.toString() ?? '',
+            thumbnailUrl: (high['url'] ?? medium['url'] ?? '').toString(),
+          );
+        })
+        .where((match) => match.videoId.isNotEmpty)
+        .toList(growable: false);
   }
 
   void dispose() {
