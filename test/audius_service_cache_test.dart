@@ -75,4 +75,26 @@ void main() {
       service.dispose();
     }
   });
+  test('Audius catalogue defaults request up to 100 tracks per batch', () async {
+    final requestedUris = <Uri>[];
+    final client = MockClient((request) async {
+      requestedUris.add(request.url);
+      return http.Response('{"data":[]}', 200);
+    });
+    final service = AudiusService(client: client);
+
+    try {
+      await service.getTrending();
+      await service.getLatest();
+      await service.search('ambient');
+
+      expect(
+        requestedUris.map((uri) => uri.queryParameters['limit']),
+        everyElement('100'),
+      );
+    } finally {
+      service.dispose();
+    }
+  });
+
 }
