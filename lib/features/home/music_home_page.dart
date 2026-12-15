@@ -6194,6 +6194,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 1040;
       final radio = track.id.startsWith('radio:');
+      final volumeSliderWidth =
+          (constraints.maxWidth * 0.20).clamp(110.0, 220.0);
       final artwork = ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox(
@@ -6359,7 +6361,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           const Icon(Icons.volume_down_rounded,
               size: 17, color: Color(0xFF858B95)),
           SizedBox(
-            width: wide ? 148 : 112,
+            width: volumeSliderWidth,
             child: Slider(
               min: 0,
               max: 100,
@@ -6481,43 +6483,11 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         ),
                       ],
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 2.5,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 4,
-                                ),
-                                overlayShape:
-                                    SliderComponentShape.noOverlay,
-                                activeTrackColor: const Color(0xFFFFD34E),
-                                thumbColor: const Color(0xFFFFD34E),
-                                inactiveTrackColor:
-                                    const Color(0xFF34343D),
-                              ),
-                              child: Slider(
-                                min: 0,
-                                max: 100,
-                                value: _volumePercent
-                                    .toDouble()
-                                    .clamp(0, 100)
-                                    .toDouble(),
-                                onChanged: (value) =>
-                                    _setVolume(value.round()),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.volume_up_rounded,
-                            size: 17,
-                            color: Color(0xFF858B95),
-                          ),
-                        ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: volumeControl,
                       ),
                     ),
                     Padding(
