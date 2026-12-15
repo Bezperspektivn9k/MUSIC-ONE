@@ -16,10 +16,31 @@ class YouTubeVideoMatch {
   });
 }
 
+class _YouTubeSearchCacheEntry {
+  final List<YouTubeVideoMatch> results;
+  final DateTime expiresAt;
+
+  const _YouTubeSearchCacheEntry({
+    required this.results,
+    required this.expiresAt,
+  });
+}
+
 /// Uses the official YouTube Data API search endpoint. The selected result is
 /// still played through YouTube's official IFrame player in the app.
 class YouTubeVideoService {
-  static final http.Client _client = http.Client();
+  static final http.Client _sharedClient = http.Client();
+  static const int _maxCachedSearches = 24;
+  static const Duration _cacheDuration = Duration(minutes: 5);
+
+  final http.Client _client;
+  final bool _ownsClient;
+  final Map<String, _YouTubeSearchCacheEntry> _cache = {};
+  final Map<String, Future<List<YouTubeVideoMatch>>> _inFlight = {};
+
+  YouTubeVideoService({http.Client? client})
+      : _client = client ?? _sharedClient,
+        _ownsClient = client != null;
 
   Future<List<YouTubeVideoMatch>> search({
     required String query,
@@ -27,17 +48,51 @@ class YouTubeVideoService {
   }) async {
     final cleanKey = apiKey.trim();
     final cleanQuery = query.trim();
-    if (cleanKey.isEmpty) throw Exception('Добавь YouTube API key в настройках видеоклипа.');
+    if (cleanKey.isEmpty) {
+      throw Exception('Добавь YouTube API key в настройках видеоклипа.');
+    }
     if (cleanQuery.isEmpty) return const <YouTubeVideoMatch>[];
 
+    // The key is kept only in this in-memory cache key and is never persisted.
+    final cacheKey = '$cleanKey\u0000${cleanQuery.toLowerCase()}';
+    final now = DateTime.now();
+    final cached = _cache[cacheKey];
+    if (cached != null) {
+      if (cached.expiresAt.isAfter(now)) return cached.results;
+      _cache.remove(cacheKey);
+    }
+
+    final pending = _inFlight[cacheKey];
+    if (pending != null) return pending;
+
+    final request = _fetch(cleanQuery, cleanKey);
+    _inFlight[cacheKey] = request;
+    try {
+      final results = await request;
+      _cache[cacheKey] = _YouTubeSearchCacheEntry(
+        results: results,
+        expiresAt: DateTime.now().add(_cacheDuration),
+      );
+      while (_cache.length > _maxCachedSearches) {
+        _cache.remove(_cache.keys.first);
+      }
+      return results;
+    } finally {
+      if (identical(_inFlight[cacheKey], request)) {
+        _inFlight.remove(cacheKey);
+      }
+    }
+  }
+
+  Future<List<YouTubeVideoMatch>> _fetch(String query, String apiKey) async {
     final uri = Uri.https('www.googleapis.com', '/youtube/v3/search', {
       'part': 'snippet',
       'type': 'video',
       'videoEmbeddable': 'true',
       'videoSyndicated': 'true',
       'maxResults': '8',
-      'q': cleanQuery,
-      'key': cleanKey,
+      'q': query,
+      'key': apiKey,
     });
     final response = await _client.get(uri).timeout(const Duration(seconds: 18));
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -71,5 +126,9 @@ class YouTubeVideoService {
         thumbnailUrl: (high['url'] ?? medium['url'] ?? '').toString(),
       );
     }).where((match) => match.videoId.isNotEmpty).toList(growable: false);
+  }
+
+  void dispose() {
+    if (_ownsClient) _client.close();
   }
 }

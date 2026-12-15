@@ -144,9 +144,11 @@ class MusicBrainzService {
   static const Duration _cacheDuration = Duration(hours: 6);
   static const int _maxAttempts = 3;
   static const Duration _requestTimeout = Duration(seconds: 20);
+  static const int _maxCacheEntries = 64;
 
   final http.Client _client;
   final Duration _minimumRequestInterval;
+  final DateTime Function() _now;
   final Map<String, _CachedResponse> _cache = {};
   final Map<String, Future<Map<String, dynamic>>> _inFlight = {};
   Future<void> _queue = Future<void>.value();
@@ -155,7 +157,9 @@ class MusicBrainzService {
   MusicBrainzService({
     http.Client? client,
     this._minimumRequestInterval = _minimumInterval,
-  }) : _client = client ?? http.Client();
+    DateTime Function()? now,
+  })  : _client = client ?? http.Client(),
+        _now = now ?? DateTime.now;
 
   Future<List<MusicBrainzArtist>> searchArtists(String query) async {
     final clean = query.trim();
@@ -241,7 +245,7 @@ class MusicBrainzService {
     final key = uri.toString();
     final cached = _cache[key];
     if (cached != null) {
-      if (cached.expiresAt.isAfter(DateTime.now())) return cached.value;
+      if (cached.expiresAt.isAfter(_now())) return cached.value;
       _cache.remove(key);
     }
 
@@ -281,8 +285,9 @@ class MusicBrainzService {
           final value = Map<String, dynamic>.from(decoded);
           _cache[key] = _CachedResponse(
             value,
-            DateTime.now().add(_cacheDuration),
+            _now().add(_cacheDuration),
           );
+          _pruneCache();
           return value;
         }
 
@@ -304,6 +309,14 @@ class MusicBrainzService {
       }
     }
     throw StateError('MusicBrainz request exhausted its retry attempts');
+  }
+
+  void _pruneCache() {
+    final now = _now();
+    _cache.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
+    while (_cache.length > _maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
   }
 
   bool _isRetryableStatus(int statusCode) =>
