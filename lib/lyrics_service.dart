@@ -221,7 +221,9 @@ class LyricsService {
         if (savedAt != null && DateTime.now().difference(savedAt) < maxAge) {
           if (notFound) return null;
           final data = record['lyrics'];
-          if (data is Map) return TrackLyrics.fromJson(Map<String, dynamic>.from(data));
+          if (data is Map) {
+            return TrackLyrics.fromJson(Map<String, dynamic>.from(data));
+          }
         }
       } catch (_) {
         try {
