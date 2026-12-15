@@ -27,12 +27,12 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
   @override
   Future<List<MusicTrack>> getPopular() => _request({
         'order': 'popularity_week',
-        'limit': '30',
+        'limit': '100',
       });
 
   Future<List<MusicTrack>> getNewReleases() => _request({
         'order': 'releasedate_desc',
-        'limit': '80',
+        'limit': '100',
       });
 
   @override
@@ -41,7 +41,7 @@ class JamendoService implements AudioCatalogueSource, JamendoCatalogueFeatures {
   @override
   Future<List<MusicTrack>> search(String query) => _request({
         'search': query,
-        'limit': '40',
+        'limit': '100',
         'order': 'relevance',
       });
 
