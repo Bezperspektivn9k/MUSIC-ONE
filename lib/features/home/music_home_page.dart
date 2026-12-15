@@ -6363,7 +6363,7 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
             child: Slider(
               min: 0,
               max: 100,
-              value: _volumePercent.toDouble().clamp(0, 100),
+              value: _volumePercent.toDouble().clamp(0, 100).toDouble(),
               onChanged: (value) => _setVolume(value.round()),
             ),
           ),
