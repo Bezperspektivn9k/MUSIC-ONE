@@ -37,7 +37,7 @@ class AudiusService implements AudioCatalogueSource {
   @override
   Future<List<MusicTrack>> getPopular() => getTrending();
 
-  Future<List<MusicTrack>> getTrending({int limit = 50}) async {
+  Future<List<MusicTrack>> getTrending({int limit = 100}) async {
     final rows = await _request('tracks/trending', {
       'time': 'week',
       'limit': limit.clamp(1, 100).toString(),
@@ -46,7 +46,7 @@ class AudiusService implements AudioCatalogueSource {
   }
 
   @override
-  Future<List<MusicTrack>> getLatest({int limit = 50}) async {
+  Future<List<MusicTrack>> getLatest({int limit = 100}) async {
     final rows = await _request('tracks/latest', {
       'limit': limit.clamp(1, 100).toString(),
     });
@@ -54,7 +54,7 @@ class AudiusService implements AudioCatalogueSource {
   }
 
   @override
-  Future<List<MusicTrack>> search(String query, {int limit = 30}) async {
+  Future<List<MusicTrack>> search(String query, {int limit = 100}) async {
     final clean = query.trim();
     if (clean.length < 2) return const <MusicTrack>[];
     final rows = await _request('tracks/search', {
