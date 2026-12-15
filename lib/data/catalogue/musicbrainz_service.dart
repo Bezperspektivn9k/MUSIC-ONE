@@ -156,10 +156,9 @@ class MusicBrainzService {
 
   MusicBrainzService({
     http.Client? client,
-    Duration minimumRequestInterval = _minimumInterval,
+    this._minimumRequestInterval = _minimumInterval,
     DateTime Function()? now,
   })  : _client = client ?? http.Client(),
-        _minimumRequestInterval = minimumRequestInterval,
         _now = now ?? DateTime.now;
 
   Future<List<MusicBrainzArtist>> searchArtists(String query) async {
