@@ -6481,16 +6481,49 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
                         ),
                       ],
                     ),
-                    if (!radio)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: progressControl(),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: progressControl(),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 2.5,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 4,
+                                ),
+                                overlayShape:
+                                    SliderComponentShape.noOverlay,
+                                activeTrackColor: const Color(0xFFFFD34E),
+                                thumbColor: const Color(0xFFFFD34E),
+                                inactiveTrackColor:
+                                    const Color(0xFF34343D),
+                              ),
+                              child: Slider(
+                                min: 0,
+                                max: 100,
+                                value: _volumePercent
+                                    .toDouble()
+                                    .clamp(0, 100)
+                                    .toDouble(),
+                                onChanged: (value) =>
+                                    _setVolume(value.round()),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(
+                            Icons.volume_up_rounded,
+                            size: 17,
+                            color: Color(0xFF858B95),
+                          ),
+                        ],
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: progressControl(),
+                    ),
                   ],
                 ),
         ),
