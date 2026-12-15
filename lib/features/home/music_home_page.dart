@@ -6329,18 +6329,23 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
 
       final playbackControls = Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           IconButton(
             tooltip: 'Предыдущий трек',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _playPrevious,
             icon: const Icon(Icons.skip_previous_rounded, size: 21),
           ),
           IconButton(
             tooltip: _isPlaying ? 'Пауза' : 'Воспроизвести',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _togglePlayback,
-            iconSize: 30,
+            iconSize: 24,
             color: const Color(0xFFFFD34E),
             icon: Icon(_isPlaying
                 ? Icons.pause_circle_filled_rounded
@@ -6349,6 +6354,8 @@ class _MusicHomePageState extends State<MusicHomePage> with WidgetsBindingObserv
           IconButton(
             tooltip: 'Следующий трек',
             visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
             onPressed: _playNext,
             icon: const Icon(Icons.skip_next_rounded, size: 21),
           ),
